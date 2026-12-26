@@ -1,4 +1,5 @@
 import React from 'react';
+import { useRealtimeNotifications } from './hooks/useRealtimeNotifications';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -232,10 +233,11 @@ const RouteNavigationHandler = () => {
 
 // Route Guard for Owner SaaS Routes (with edge-case pending redirect)
 const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const location = useLocation();
   const { currentUser } = useAppStore();
 
   if (!currentUser) {
-    return <Navigate to="/dang-nhap?returnUrl=/chu-tro" replace />;
+    return <Navigate to={`/dang-nhap?returnUrl=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />;
   }
 
   if (currentUser.role !== 'owner') {
@@ -277,7 +279,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
 
   if (!currentUser) {
-    const returnUrl = encodeURIComponent(location.pathname + location.search);
+    const returnUrl = encodeURIComponent(location.pathname + location.search + location.hash);
     return <Navigate to={`/dang-nhap?returnUrl=${returnUrl}`} replace />;
   }
 
@@ -304,7 +306,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               </Button>
             </Link>
             <Link
-              to={`/dang-nhap?returnUrl=${encodeURIComponent(location.pathname + location.search)}`}
+              to={`/dang-nhap?returnUrl=${encodeURIComponent(location.pathname + location.search + location.hash)}`}
               className="w-full"
             >
               <Button variant="primary" size="sm" className="w-full text-xs">
@@ -330,6 +332,7 @@ const HomeRoute: React.FC = () => {
 };
 
 const AppContent: React.FC = () => {
+  useRealtimeNotifications(true);
   const location = useLocation();
   const isChatRoute =
     location.pathname.startsWith('/tin-nhan') ||

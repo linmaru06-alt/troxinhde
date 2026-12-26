@@ -508,7 +508,7 @@ export const ChatPage: React.FC = () => {
       try {
         const { data: conv, error } = await supabase
           .from('conversations')
-          .select('id, participant_1, participant_2, room_id, last_message, last_message_at, unread_count_p1, unread_count_p2, created_at, rooms(id, name, price)')
+          .select('id, participant_1, participant_2, room_id, last_message, last_message_at, unread_count_p1, unread_count_p2, created_at, rooms(id, title, price)')
           .eq('id', activeConversationId)
           .maybeSingle();
 
@@ -521,11 +521,12 @@ export const ChatPage: React.FC = () => {
 
         const loadedConv: Conversation = {
           ...conv,
+          rooms: Array.isArray(conv.rooms) ? conv.rooms[0] : conv.rooms,
           unread_count: 0,
           other_name: otherProf?.full_name || KNOWN_USER_NAMES[otherId]?.name || 'Người dùng Trọ Xinh',
           other_avatar: otherProf?.avatar_url || KNOWN_USER_NAMES[otherId]?.avatar || '/images/user-avatar.jpg',
-          p1: isMe ? undefined : (otherProf ? { ...otherProf, name: otherProf.full_name || '' } : undefined),
-          p2: isMe ? (otherProf ? { ...otherProf, name: otherProf.full_name || '' } : undefined) : undefined,
+          p1: isMe ? undefined : (otherProf ? { id: otherProf.id, avatar_url: otherProf.avatar_url ?? undefined, name: otherProf.full_name || '', full_name: otherProf.full_name ?? undefined } : undefined),
+          p2: isMe ? (otherProf ? { id: otherProf.id, avatar_url: otherProf.avatar_url ?? undefined, name: otherProf.full_name || '', full_name: otherProf.full_name ?? undefined } : undefined) : undefined,
         };
 
         if (isMounted) {
@@ -1394,7 +1395,7 @@ export const ChatPage: React.FC = () => {
   }, [adminConversation, currentUser?.id]);
 
   const chatMainContent = (
-    <div className="w-full h-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6 py-2 sm:py-3 flex flex-col min-h-0 overflow-hidden flex-1">
+    <div style={{ maxHeight: viewportHeight ?? '100dvh' }} className="w-full h-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6 py-2 sm:py-3 flex flex-col min-h-0 overflow-hidden flex-1">
       <div className="bg-white rounded-2xl md:rounded-3xl border border-gray-200 shadow-md flex overflow-hidden w-full h-full flex-1 min-h-0">
         {/* Cột trái: Danh sách cuộc trò chuyện thật từ Supabase */}
         <aside

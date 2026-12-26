@@ -97,13 +97,9 @@ try {
     path.resolve("src/pages/MapViewPage.tsx"),
     "utf-8",
   );
-  const hasCleanupEffect = fileContent.includes("delete cardRefs.current[id]");
-  const tracksFilteredRooms = fileContent.includes(
-    "const currentIds = new Set(filteredRooms.map((r) => r.id))",
-  );
-
+  const cleanups = fileContent.match(/else delete cardRefs\.current\[id\]/g) ?? [];
   assert(
-    hasCleanupEffect && tracksFilteredRooms,
+    cleanups.length === 2 && fileContent.includes('room:${room.id}') && fileContent.includes('rm:${rm.id}'),
     "MapViewPage: Tự động xóa tham chiếu cardRefs không còn trên DOM khi đổi bộ lọc",
   );
 } catch (e) {
@@ -126,20 +122,18 @@ try {
   assert(false, `Không thể đọc main.tsx: ${e.message}`);
 }
 
-// Test 5: Kiểm tra cơ chế giới hạn trần LRU Cap 50 mục trong useAppStore.ts
+// Test 5: Kiểm tra dọn khóa yêu cầu lưu tin trong useAppStore.ts
 console.log(
-  "\nTest 5: Kiểm tra cơ chế giới hạn trần LRU Cap 50 mục trong useAppStore.ts",
+  "\nTest 5: Kiểm tra dọn khóa yêu cầu lưu tin trong useAppStore.ts",
 );
 try {
   const fileContent = fs.readFileSync(
     path.resolve("src/store/useAppStore.ts"),
     "utf-8",
   );
-  const hasCapRoom = fileContent.includes(".slice(0, 50)");
-
   assert(
-    hasCapRoom,
-    "useAppStore: Áp dụng LRU Cap 50 mục gần nhất, chặn LocalStorage & RAM phình to vô hạn",
+    fileContent.includes('pendingSaves.delete(key)') && fileContent.includes('finally {'),
+    'useAppStore: Giải phóng khóa khi hoàn tất yêu cầu lưu tin',
   );
 } catch (e) {
   assert(false, `Không thể đọc useAppStore.ts: ${e.message}`);

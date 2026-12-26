@@ -13,15 +13,17 @@ export interface ViewingRequestItem {
   ownerId: string;
   date: string;
   timeSlot: string;
-  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành';
+  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ';
   rawStatus: string;
   note: string;
   ownerResponseNote?: string;
   createdAt: string;
 }
 
-function mapDbStatusToVietnamese(status?: string): 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' {
+function mapDbStatusToVietnamese(status?: string): 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ' {
   const clean = (status || '').toLowerCase().trim();
+  if (clean === 'rescheduled') return 'Đổi giờ';
+  if (clean.startsWith('cancelled_') || clean === 'expired') return 'Đã hủy';
   if (clean === 'confirmed' || clean === 'approved' || clean === 'đã xác nhận') {
     return 'Đã xác nhận';
   }
@@ -35,6 +37,8 @@ function mapDbStatusToVietnamese(status?: string): 'Chờ chủ trọ xác nhậ
 }
 
 function mapVietnameseStatusToDb(status: string): string {
+  if (['confirmed', 'completed', 'cancelled', 'cancelled_by_renter', 'cancelled_by_owner', 'rescheduled', 'pending'].includes(status)) return status;
+  if (status === 'Đổi giờ') return 'rescheduled';
   if (status === 'Đã xác nhận') return 'confirmed';
   if (status === 'Đã hủy') return 'cancelled';
   if (status === 'Đã hoàn thành') return 'completed';
@@ -156,97 +160,17 @@ export async function getOwnerViewingRequests(ownerId?: string | null, roomIds?:
 }
 
 /**
- * DEEP MODULE: Cập nhật trạng thái lịch hẹn xem phòng và tự động gửi thông báo cho khách thuê
- */
-export async function updateViewingRequestStatus(
-  requestId: string,
-  newStatus: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | string,
-  responseNote?: string
-): Promise<{ success: boolean; error?: string }> {
-  if (!isSupabaseConfigured || !requestId) {
-    return { success: false, error: 'Chưa cấu hình Supabase hoặc thiếu requestId' };
-  }
-
-  const dbStatus = mapVietnameseStatusToDb(newStatus);
-
-  try {
-    // 1. Cập nhật trạng thái trong viewing_requests
-    const { data: updatedReq, error: updateErr } = await supabase
-      .from('viewing_requests')
-      .update({
-        status: dbStatus,
-        owner_response_note: responseNote ? responseNote.trim() : null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', requestId)
-      .select(`
-        id,
-        renter_id,
-        room_id,
-        requested_date,
-        requested_time,
-        rooms (title, name)
-      `)
-      .single();
-
-    if (updateErr) {
-      console.error('[BookingsAPI] Lỗi cập nhật viewing_requests:', updateErr);
-      return { success: false, error: updateErr.message };
-    }
-
-    // 2. Tự động bắn thông báo thời gian thực vào bảng notifications cho khách thuê
-    if (updatedReq?.renter_id) {
-      try {
-        const roomName = (updatedReq.rooms as any)?.title || (updatedReq.rooms as any)?.name || 'phòng trọ';
-        const displayStatus = mapDbStatusToVietnamese(dbStatus);
-
-        await supabase.from('notifications').insert({
-          user_id: updatedReq.renter_id,
-          type: 'booking_update',
-          title: `Lịch hẹn xem phòng: ${displayStatus} 📋`,
-          body: `Lịch hẹn xem "${roomName}" vào ${updatedReq.requested_date || ''} (${updatedReq.requested_time || ''}) đã chuyển sang trạng thái: ${displayStatus}.`,
-          cta_url: '/lich-hen',
-          cta_label: 'Xem lịch hẹn',
-          is_read: false,
-        });
-      } catch (notifErr) {
-        console.warn('[BookingsAPI] Lỗi gửi notification cho khách thuê:', notifErr);
-      }
-    }
-
-    return { success: true };
-  } catch (err: any) {
-    console.error('[BookingsAPI] Exception trong updateViewingRequestStatus:', err);
-    return { success: false, error: err?.message || 'Có lỗi xảy ra khi cập nhật lịch hẹn' };
-  }
-}
-
-/**
  * DEEP MODULE TRỤ CỘT 2: Lấy danh sách các khung giờ đã có người đặt trong một ngày cụ thể của phòng trọ
  */
 export async function getOccupiedSlots(roomId: string, date: string): Promise<string[]> {
   if (!isSupabaseConfigured || !roomId || !date) return [];
 
   try {
-    const { data, error } = await supabase
-      .from('viewing_requests')
-      .select('requested_time, time_slot')
-      .eq('room_id', roomId)
-      .eq('requested_date', date)
-      .in('status', ['pending', 'confirmed']);
-
-    if (error) {
-      console.warn('[BookingsAPI] Lỗi lấy occupied slots:', error);
-      return [];
-    }
-
-    const occupied = new Set<string>();
-    (data || []).forEach((row) => {
-      if (row.requested_time) occupied.add(row.requested_time);
-      if (row.time_slot) occupied.add(row.time_slot);
+    const { data, error } = await supabase.rpc('occupied_viewing_slots', {
+      p_room_id: roomId, p_requested_date: date,
     });
-
-    return Array.from(occupied);
+    if (error) throw error;
+    return (data || []).map((row: { requested_time: string }) => row.requested_time);
   } catch (err) {
     console.warn('[BookingsAPI] Exception khi lấy occupied slots:', err);
     return [];
@@ -284,62 +208,15 @@ export async function bookViewingSlotAtomic(params: {
       p_message: params.message || null,
     });
 
-    if (!rpcErr && rpcData) {
-      if (rpcData.success) {
-        return { success: true, bookingId: rpcData.booking_id };
-      } else {
-        return {
-          success: false,
-          errorCode: rpcData.error_code,
-          error: rpcData.message || 'Khung giờ này vừa có người đặt trước!',
-        };
-      }
-    }
-
-    // 2. Fallback nếu RPC chưa chạy trong DB: dùng INSERT trực tiếp với kiểm tra va chạm
-    const { count: conflictCount } = await supabase
-      .from('viewing_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('room_id', params.roomId)
-      .eq('requested_date', params.requestedDate)
-      .eq('requested_time', params.requestedTime)
-      .in('status', ['pending', 'confirmed']);
-
-    if (conflictCount && conflictCount > 0) {
+    if (rpcErr || !rpcData?.success || !rpcData.booking_id) {
+      const conflict = rpcErr?.code === '23505' || rpcErr?.message?.includes('SLOT_ALREADY_BOOKED');
       return {
         success: false,
-        errorCode: 'SLOT_ALREADY_BOOKED',
-        error: 'Khung giờ này vừa có người đặt trước. Vui lòng chọn khung giờ khác!',
+        errorCode: conflict ? 'SLOT_ALREADY_BOOKED' : rpcData?.error_code || rpcErr?.code,
+        error: rpcData?.message || 'Chưa xác nhận được lịch. Hãy kiểm tra Lịch hẹn trước khi thử lại.',
       };
     }
-
-    const { data: inserted, error: insertErr } = await supabase
-      .from('viewing_requests')
-      .insert({
-        room_id: params.roomId,
-        renter_id: cleanRenterId,
-        owner_id: cleanOwnerId,
-        requested_date: params.requestedDate,
-        requested_time: params.requestedTime,
-        contact_phone: params.contactPhone,
-        message: params.message || null,
-        status: 'pending',
-      })
-      .select('id')
-      .single();
-
-    if (insertErr) {
-      if (insertErr.code === '23505' || insertErr.message?.includes('duplicate key') || insertErr.message?.includes('idx_unique_active_viewing_slot')) {
-        return {
-          success: false,
-          errorCode: 'SLOT_ALREADY_BOOKED',
-          error: 'Khung giờ này vừa có người đặt trước. Vui lòng chọn khung giờ khác!',
-        };
-      }
-      return { success: false, error: insertErr.message };
-    }
-
-    return { success: true, bookingId: inserted?.id };
+    return { success: true, bookingId: rpcData.booking_id };
   } catch (err: any) {
     console.error('[BookingsAPI] Exception trong bookViewingSlotAtomic:', err);
     return { success: false, error: err?.message || 'Có lỗi xảy ra khi đặt lịch' };
@@ -362,7 +239,7 @@ export interface OwnerBookingFlatDTO {
   ownerId: string;
   date: string;
   timeSlot: string;
-  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành';
+  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ';
   rawStatus: string;
   displayStatus: string;
   statusBadgeColor: string;
@@ -539,21 +416,7 @@ export async function transitionBookingStatus(params: {
       }
     }
 
-    // 2. Fallback nếu RPC chưa khởi tạo trên Supabase DB: Cập nhật trực tiếp
-    const { error: updateErr } = await supabase
-      .from('viewing_requests')
-      .update({
-        status: cleanNextStatus,
-        owner_response_note: params.note ? params.note.trim() : null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', params.bookingId);
-
-    if (updateErr) {
-      return { success: false, error: updateErr.message };
-    }
-
-    return { success: true };
+    return { success: false, error: rpcErr?.message || 'Chưa xác nhận được thay đổi lịch hẹn.' };
   } catch (err: any) {
     console.error('[BookingsAPI] Exception trong transitionBookingStatus:', err);
     return { success: false, error: err?.message || 'Có lỗi xảy ra khi chuyển trạng thái' };

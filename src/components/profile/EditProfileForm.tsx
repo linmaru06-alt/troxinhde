@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/useAppStore';
+import { auth } from '../../lib/firebase';
 import { syncUserToSupabase, fetchUserProfileFromSupabase, updateUserProfile } from '../../lib/supabaseAuthSync';
 import { uploadToStorage } from '../../lib/storage';
 import { uploadImage } from '../../lib/cloudinary';
@@ -530,8 +531,6 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({
       }
     });
 
-    // 3. Debug console.log payload để kiểm tra dữ liệu gửi đi
-    console.log("Upsert Payload:", updatePayload);
 
     // 4. Gắn ID chính xác và gọi API lưu hồ sơ
     const res = await updateUserProfile(currentUser.id, updatePayload);

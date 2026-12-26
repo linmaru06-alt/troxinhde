@@ -89,6 +89,8 @@ export const AdminModerationPage: React.FC = () => {
     title: string;
     description: string;
     entityName?: string;
+    variant?: 'warning' | 'danger' | 'primary';
+    confirmText?: string;
     onConfirm: (reason: string) => Promise<void>;
   }>({
     isOpen: false,
@@ -1375,6 +1377,8 @@ export const AdminModerationPage: React.FC = () => {
         title={confirmModal.title}
         description={confirmModal.description}
         type={confirmModal.type}
+        variant={confirmModal.variant}
+        confirmText={confirmModal.confirmText}
         entityName={confirmModal.entityName}
       />
     </div>

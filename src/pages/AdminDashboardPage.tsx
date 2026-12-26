@@ -83,6 +83,8 @@ export const AdminDashboardPage: React.FC = () => {
     title: string;
     description: string;
     entityName?: string;
+    variant?: 'warning' | 'danger' | 'primary';
+    confirmText?: string;
     onConfirm: (reason: string) => Promise<void>;
   }>({
     isOpen: false,
@@ -877,6 +879,8 @@ export const AdminDashboardPage: React.FC = () => {
         title={confirmModalState.title}
         description={confirmModalState.description}
         type={confirmModalState.type}
+        variant={confirmModalState.variant}
+        confirmText={confirmModalState.confirmText}
         entityName={confirmModalState.entityName}
       />
     </div>

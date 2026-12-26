@@ -494,7 +494,7 @@ export const PricingPage: React.FC = () => {
                         {boost.priceXu} Xu
                       </div>
                       <div className="text-xs font-semibold text-gray-500 mt-1">
-                        {boost.durationDays} ngày
+                        {boost.days} ngày
                       </div>
                     </div>
 
@@ -592,7 +592,7 @@ export const PricingPage: React.FC = () => {
           {/* 3 Cards Dịch vụ 3 (K23) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
             {K23_PLAN_CATALOG.map((plan) => {
-              const isPopular = plan.isPopular;
+              const isPopular = plan.popular;
               const isYearly = k23BillingCycle === 'yearly';
               const pricing = calculateK23AmountXu(plan.code, k23BillingCycle);
               const displayXu = isYearly ? plan.priceYearlyXu : plan.priceMonthlyXu;

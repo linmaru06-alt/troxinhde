@@ -1,3 +1,4 @@
+import { timeSlots } from '../lib/viewingSlots';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -47,7 +48,7 @@ import { RepostRoomModal } from '../components/k23/rooms/RepostRoomModal';
 import { ListingVerificationModal } from '../components/k23/trust/ListingVerificationModal';
 import { calculateListingStatus } from '../utils/listingLifecycle';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { getOwnerViewingRequests, updateViewingRequestStatus, ViewingRequestItem } from '../lib/api/bookings';
+import { getOwnerViewingRequests, transitionBookingStatus, ViewingRequestItem } from '../lib/api/bookings';
 
 export const OwnerDashboardPage: React.FC = () => {
   const {
@@ -127,7 +128,10 @@ export const OwnerDashboardPage: React.FC = () => {
   };
 
   const handleUpdateBookingStatus = async (bookingId: string, status: any, note?: string) => {
-    const res = await updateViewingRequestStatus(bookingId, status, note);
+    const res = await transitionBookingStatus({
+      bookingId, nextStatus: status, note, actorId: currentUser?.id,
+      actorRole: 'owner', actorName: currentUser?.name,
+    });
     if (res.success) {
       setCloudBookings((prev) =>
         (prev || []).map((b) => (b.id === bookingId ? { ...b, status } : b))
@@ -172,7 +176,7 @@ export const OwnerDashboardPage: React.FC = () => {
 
   // Tổng số phòng của tất cả các tòa nhà đã được admin duyệt
   const approvedRooms = scopedRooms.filter(
-    (r) => (r.status === 'Còn trống' || r.status === 'Đã cho thuê') && r.status !== 'Chờ duyệt' && r.status !== 'Bị từ chối' && r.status !== 'Hết hạn'
+    (r) => (r.status === 'Còn trống' || r.status === 'Đã cho thuê')
   );
   const totalApprovedRooms = approvedRooms.length;
   const availableRooms = scopedRooms.filter((r) => r.status === 'Còn trống').length;
@@ -531,8 +535,6 @@ export const OwnerDashboardPage: React.FC = () => {
                             ? 'bg-emerald-100 text-emerald-800'
                             : currentStatus === 'Đã hủy'
                             ? 'bg-rose-100 text-rose-800'
-                            : currentStatus === 'Đổi giờ'
-                            ? 'bg-blue-100 text-blue-800'
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
@@ -578,7 +580,7 @@ export const OwnerDashboardPage: React.FC = () => {
                         <button
                           onClick={() => {
                             setRescheduleId(b.id);
-                            setRescheduleTime(b.timeSlot);
+                            setRescheduleTime('');
                           }}
                           className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-xl text-xs font-bold transition cursor-pointer"
                         >
@@ -596,15 +598,21 @@ export const OwnerDashboardPage: React.FC = () => {
                   
                   {rescheduleId === b.id && (
                     <div className="w-full bg-blue-50/50 p-3 rounded-xl border border-blue-100 mt-3 flex items-center gap-2">
-                      <input 
-                        type="text" 
-                        value={rescheduleTime} 
+                      <select
+                        aria-label="Giờ hẹn mới cùng ngày"
+                        value={rescheduleTime}
                         onChange={(e) => setRescheduleTime(e.target.value)}
-                        placeholder="Vd: 10:30 - 11:30"
-                        className="flex-1 text-xs p-2 rounded-lg border border-blue-200 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                      />
+                        className="min-w-0 flex-1 text-xs p-2 rounded-lg border border-blue-200"
+                      >
+                        <option value="">Chọn giờ cùng ngày</option>
+                        {timeSlots.map(({label, period}) => {
+                          const slot = `${label} (${period})`;
+                          return <option key={slot} disabled={slot === b.timeSlot}>{slot}</option>;
+                        })}
+                      </select>
                       <button 
                         onClick={() => {
+                          if (!rescheduleTime) return;
                           handleUpdateBookingStatus(b.id, 'Đổi giờ', rescheduleTime);
                           setRescheduleId(null);
                         }}
@@ -660,9 +668,7 @@ export const OwnerDashboardPage: React.FC = () => {
           <div className="space-y-4">
             {(filteredRooms || []).map((room) => {
               const isApproved =
-                (room?.status === 'Còn trống' || room?.status === 'Đã cho thuê') &&
-                room?.status !== 'Chờ duyệt' &&
-                room?.status !== 'Bị từ chối';
+                (room?.status === 'Còn trống' || room?.status === 'Đã cho thuê');
               const isNeedsInfo = room?.status === 'Bị từ chối' || Boolean(room?.rejectionReason);
               const isPending = room?.status === 'Chờ duyệt';
 

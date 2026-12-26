@@ -12,7 +12,7 @@ import {
   deleteStaffAssignment,
 } from '../../lib/api/k23Staff';
 
-export function useK23StaffPermissions() {
+export function useK23StaffPermissions(enabled = true) {
   const { currentUser, showToast } = useAppStore();
   const ownerId = currentUser?.id || 'user_owner_1';
 
@@ -25,15 +25,16 @@ export function useK23StaffPermissions() {
       const data = await getStaffAssignments(ownerId);
       setAssignments(data);
     } catch (err) {
-      console.error('[useK23StaffPermissions] Failed to load staff:', err);
+      setAssignments([]);
+      showToast('Không tải được phân công nhân sự', 'Kiểm tra cấu hình K23.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [ownerId]);
+  }, [ownerId, showToast]);
 
   useEffect(() => {
-    loadAssignments();
-  }, [loadAssignments]);
+    if (enabled) loadAssignments();
+  }, [enabled, loadAssignments]);
 
   const addStaff = async (params: CreateStaffAssignmentParams) => {
     try {

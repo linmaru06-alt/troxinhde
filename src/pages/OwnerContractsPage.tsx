@@ -53,6 +53,7 @@ import { IssueManagementModal } from '../components/k23/issues/IssueManagementMo
 import { TenantDocumentCabinetModal } from '../components/k23/tenants/TenantDocumentCabinetModal';
 import { ZaloReminderModal } from '../components/k23/zalo/ZaloReminderModal';
 import { ESignatureModal } from '../components/k23/contracts/ESignatureModal';
+import { getInvoices } from '../lib/api/k23Invoices';
 import { Invoice } from '../types/k23';
 import { extractZaloDataFromInvoice } from '../utils/zaloTemplateBuilder';
 
@@ -174,8 +175,8 @@ export const OwnerContractsPage: React.FC = () => {
     (rooms || []).forEach((r) => {
       map.set(r.id, {
         roomId: r.id,
-        roomNumber: r.room_number || r.title || 'Phòng',
-        buildingName: r.building_name || 'Tòa nhà Trọ Xinh',
+        roomNumber: r.roomNumber || r.title || 'Phòng',
+        buildingName: r.buildingName || 'Tòa nhà Trọ Xinh',
         floor: r.floor || 'Tầng 1',
         contracts: [],
         tenants: [],
@@ -183,7 +184,7 @@ export const OwnerContractsPage: React.FC = () => {
         hasExpiring: false,
         hasExpired: false,
         hasActive: false,
-        capacity: r.max_occupants || 2,
+        capacity: r.maxOccupants || 2,
       });
     });
 
@@ -256,8 +257,8 @@ export const OwnerContractsPage: React.FC = () => {
     const roomContracts = contracts.filter((c) => c.room_id === selectedRoomId);
     return {
       roomId: selectedRoomId,
-      roomNumber: roomObj?.room_number || roomObj?.title || `Phòng ${selectedRoomId}`,
-      buildingName: roomObj?.building_name || 'Tòa nhà Trọ Xinh',
+      roomNumber: roomObj?.roomNumber || roomObj?.title || `Phòng ${selectedRoomId}`,
+      buildingName: roomObj?.buildingName || 'Tòa nhà Trọ Xinh',
       floor: roomObj?.floor || 'Tầng 1',
       contracts: roomContracts,
       tenants: roomContracts.map((c) => c.tenant).filter(Boolean) as K23Tenant[],
@@ -265,7 +266,7 @@ export const OwnerContractsPage: React.FC = () => {
       hasExpiring: roomContracts.some((c) => c.status === 'expiring_soon'),
       hasExpired: roomContracts.some((c) => c.status === 'expired'),
       hasActive: roomContracts.some((c) => c.status === 'active'),
-      capacity: roomObj?.max_occupants || 2,
+      capacity: roomObj?.maxOccupants || 2,
     };
   }, [roomGridData, selectedRoomId, rooms, contracts]);
 
@@ -327,31 +328,19 @@ export const OwnerContractsPage: React.FC = () => {
     }
   };
 
-  const handleOpenZaloForContract = (contract: K23Contract) => {
-    const dummyInvoice: Invoice = {
-      id: contract.id,
-      room_id: contract.room_id,
-      room_number: contract.room?.room_number || 'Phòng',
-      building_name: contract.room?.building_name || 'Tòa nhà',
-      tenant_name: contract.tenant?.full_name || 'Khách thuê',
-      tenant_phone: contract.tenant?.phone || '',
-      billing_month: new Date().toISOString().slice(0, 7),
-      rent_fee: contract.rent_amount,
-      electric_old: 0,
-      electric_new: 0,
-      electric_kwh: 0,
-      electric_rate: 3500,
-      electric_fee: 0,
-      water_type: 'head',
-      water_fee: 100000,
-      service_fee: 100000,
-      other_fees: 0,
-      total_amount: contract.rent_amount + 200000,
-      status: 'pending',
-      due_date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(contract.payment_due_day || 5).padStart(2, '0')}`,
-      created_at: new Date().toISOString(),
-    };
-    setZaloTargetInvoice(dummyInvoice);
+  const handleOpenZaloForContract = async (contract: K23Contract) => {
+    try {
+      const invoices = await getInvoices({ ownerId: contract.owner_id });
+      const invoice = invoices.find(i => i.contract_id === contract.id &&
+        i.status !== 'paid' && i.status !== 'draft' && i.remaining > 0);
+      if (!invoice) {
+        useAppStore.getState().showToast('Chưa có hóa đơn cần thu', 'Hãy lập hóa đơn trước khi nhắc thanh toán.', 'info');
+        return;
+      }
+      setZaloTargetInvoice(invoice);
+    } catch {
+      useAppStore.getState().showToast('Không tải được hóa đơn', 'Vui lòng thử lại.', 'error');
+    }
   };
 
   const handleCreateContractSuccess = async (params: CreateContractParams) => {
@@ -753,7 +742,7 @@ export const OwnerContractsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          setTargetRoomIdForAdd(activeRoomId || null);
+                          setTargetRoomIdForAdd(selectedRoomId || null);
                           setIsCreateModalOpen(true);
                         }}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -779,7 +768,7 @@ export const OwnerContractsPage: React.FC = () => {
                       <Button
                         variant="primary"
                         onClick={() => {
-                          setTargetRoomIdForAdd(activeRoomId || null);
+                          setTargetRoomIdForAdd(selectedRoomId || null);
                           setIsCreateModalOpen(true);
                         }}
                         className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold"
@@ -955,7 +944,7 @@ export const OwnerContractsPage: React.FC = () => {
                           <div>
                             <span className="text-slate-500 block">Biển số xe máy:</span>
                             <strong className="text-slate-900 font-mono font-bold">
-                              {activeContractData.tenant?.license_plate || '29-P1 567.89'}
+                              {activeContractData.tenant?.vehicle_plate || '29-P1 567.89'}
                             </strong>
                           </div>
                           <div>
@@ -1310,7 +1299,7 @@ export const OwnerContractsPage: React.FC = () => {
               setTargetRoomIdForAdd(null);
             }}
             rooms={rooms}
-            preselectedRoomId={targetRoomIdForAdd || activeRoomId || undefined}
+            preselectedRoomId={targetRoomIdForAdd || selectedRoomId || undefined}
             ownerId={ownerId}
             onSuccess={handleCreateContractSuccess}
           />

@@ -59,7 +59,7 @@ export const OwnerInvoiceListPage: React.FC = () => {
   const [isWebhookModalOpen, setIsWebhookModalOpen] = useState<boolean>(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState<boolean>(false);
 
-  const { data: invoices = [], isLoading } = useInvoices({
+  const { data: invoices = [], isLoading, isError, refetch } = useInvoices({
     ownerId: currentUser?.id || '',
     buildingId: selectedBuildingId !== 'all' ? selectedBuildingId : undefined,
     month: selectedMonth,
@@ -115,16 +115,18 @@ export const OwnerInvoiceListPage: React.FC = () => {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     const bName = selectedBuildingId !== 'all' ? myBuildings.find((b) => b.id === selectedBuildingId)?.name : 'Tất cả cơ sở';
-    exportK23FinanceToExcel({
+    try {
+      await exportK23FinanceToExcel({
       month: selectedMonth,
       year: selectedYear,
       buildingName: bName,
       invoices,
-    });
-    if (showToast) {
-      showToast('Đã xuất báo cáo doanh thu & công nợ Excel (.xlsx) thành công!', 'success');
+      });
+      showToast('Đã xuất báo cáo Excel', '', 'success');
+    } catch {
+      showToast('Không thể xuất báo cáo Excel', 'Vui lòng thử lại.', 'error');
     }
   };
 
@@ -410,7 +412,9 @@ export const OwnerInvoiceListPage: React.FC = () => {
           </div>
 
           {/* Invoices List */}
-          {isLoading ? (
+          {isError ? (
+            <div role="alert" className="p-6">Không tải được hóa đơn. <button onClick={() => refetch()}>Thử lại</button></div>
+          ) : isLoading ? (
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-800">
               <p className="text-slate-400 animate-pulse text-sm">Đang tải danh sách hóa đơn...</p>
             </div>

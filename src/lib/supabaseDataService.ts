@@ -19,8 +19,7 @@ export async function fetchRoomsFromSupabase(): Promise<Room[]> {
       .order('created_at', { ascending: false });
 
     if (roomsErr) {
-      console.warn('[Supabase] Không thể tải rooms:', roomsErr.message);
-      return [];
+      throw roomsErr;
     }
 
     if (!roomsData || roomsData.length === 0) return [];
@@ -54,6 +53,7 @@ export async function fetchRoomsFromSupabase(): Promise<Room[]> {
         ownerPhone: owner.phone || r.owner_phone || '',
         ownerAvatar: owner.avatar_url || r.owner_avatar || '/images/user-avatar.jpg',
         title: r.name || r.title || 'Phòng trọ cao cấp',
+        maxOccupants: r.max_occupants,
         roomNumber: r.room_number || '101',
         price: Number(r.price) || 0,
         deposit: Number(r.deposit || r.price) || 0,
@@ -82,8 +82,7 @@ export async function fetchRoomsFromSupabase(): Promise<Room[]> {
       };
     });
   } catch (err) {
-    console.error('[Supabase] Lỗi khi fetch rooms:', err);
-    return [];
+    throw err;
   }
 }
 

@@ -1,3 +1,4 @@
+import { safeReturnUrl } from '../lib/returnUrl';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -30,7 +31,7 @@ export const OtpVerificationPage: React.FC = () => {
   const emailParam = searchParams.get('email') || '';
   const nameParam = searchParams.get('name') || '';
   const roleParam = (searchParams.get('role') || 'renter') as 'renter' | 'owner';
-  const returnUrl = searchParams.get('returnUrl') || searchParams.get('next');
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl') || searchParams.get('next'));
   const actionParam = searchParams.get('action') || 'register'; // 'register' | 'login'
   const modeParam = searchParams.get('mode') || (phoneParam ? 'phone' : 'email');
 
@@ -216,7 +217,7 @@ export const OtpVerificationPage: React.FC = () => {
 
         if (typeof window !== 'undefined') {
           if (returnUrl && returnUrl !== '/') {
-            window.location.href = decodeURIComponent(returnUrl);
+            window.location.href = returnUrl;
           } else if (user.role === 'owner') {
             window.location.href = '/chu-tro';
           } else {

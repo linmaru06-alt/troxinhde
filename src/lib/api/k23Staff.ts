@@ -57,18 +57,15 @@ let inMemoryStaff = [...MOCK_STAFF_ASSIGNMENTS];
  */
 export async function getStaffAssignments(ownerId: string): Promise<K23StaffAssignment[]> {
   if (isSupabaseConfigured && !ownerId.startsWith('user_owner_')) {
-    try {
-      const { data, error } = await supabase
-        .from('k23_staff_assignments')
-        .select('*')
-        .eq('owner_id', ownerId)
-        .order('created_at', { ascending: false });
+    const { data, error } = await supabase
+      .from('k23_staff_assignments')
+      .select('*')
+      .eq('owner_id', ownerId)
+      .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        return data as K23StaffAssignment[];
-      }
-    } catch (err) {
-      console.warn('[k23Staff] Supabase fetch error, fallback to memory:', err);
+    if (error) throw error;
+    if (data) {
+      return data as K23StaffAssignment[];
     }
   }
 
@@ -101,27 +98,24 @@ export async function createStaffAssignment(
   };
 
   if (isSupabaseConfigured && !ownerId.startsWith('user_owner_')) {
-    try {
-      const { data, error } = await supabase
-        .from('k23_staff_assignments')
-        .insert({
-          building_id: newStaff.building_id,
-          staff_user_id: newStaff.staff_user_id,
-          owner_id: newStaff.owner_id,
-          role_type: newStaff.role_type,
-          can_record_meter: newStaff.can_record_meter,
-          can_manage_issues: newStaff.can_manage_issues,
-          can_collect_cash: newStaff.can_collect_cash,
-          can_view_revenue: newStaff.can_view_revenue,
-        })
-        .select()
-        .single();
+    const { data, error } = await supabase
+      .from('k23_staff_assignments')
+      .insert({
+        building_id: newStaff.building_id,
+        staff_user_id: newStaff.staff_user_id,
+        owner_id: newStaff.owner_id,
+        role_type: newStaff.role_type,
+        can_record_meter: newStaff.can_record_meter,
+        can_manage_issues: newStaff.can_manage_issues,
+        can_collect_cash: newStaff.can_collect_cash,
+        can_view_revenue: newStaff.can_view_revenue,
+      })
+      .select()
+      .single();
 
-      if (!error && data) {
-        return data as K23StaffAssignment;
-      }
-    } catch (err) {
-      console.warn('[k23Staff] Supabase insert error, fallback memory:', err);
+    if (error || !data) throw error || new Error('Không tạo được phân công');
+    if (data) {
+      return data as K23StaffAssignment;
     }
   }
 
@@ -137,16 +131,13 @@ export async function updateStaffPermissions(
   permissions: Partial<StaffPermissions>
 ): Promise<boolean> {
   if (isSupabaseConfigured) {
-    try {
-      const { error } = await supabase
-        .from('k23_staff_assignments')
-        .update(permissions)
-        .eq('id', assignmentId);
+    const { error } = await supabase
+      .from('k23_staff_assignments')
+      .update(permissions)
+      .eq('id', assignmentId).select('id').single();
 
-      if (!error) return true;
-    } catch (err) {
-      console.warn('[k23Staff] Supabase update error, fallback memory:', err);
-    }
+    if (error) throw error;
+    return true;
   }
 
   inMemoryStaff = inMemoryStaff.map((s) => (s.id === assignmentId ? { ...s, ...permissions } : s));
@@ -158,12 +149,9 @@ export async function updateStaffPermissions(
  */
 export async function deleteStaffAssignment(assignmentId: string): Promise<boolean> {
   if (isSupabaseConfigured) {
-    try {
-      const { error } = await supabase.from('k23_staff_assignments').delete().eq('id', assignmentId);
-      if (!error) return true;
-    } catch (err) {
-      console.warn('[k23Staff] Supabase delete error:', err);
-    }
+    const { error } = await supabase.from('k23_staff_assignments').delete().eq('id', assignmentId).select('id').single();
+    if (error) throw error;
+    return true;
   }
 
   inMemoryStaff = inMemoryStaff.filter((s) => s.id !== assignmentId);

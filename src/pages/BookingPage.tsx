@@ -1,3 +1,5 @@
+import { resolveUserIdToUuid } from '../lib/api/messages';
+import { timeSlots } from '../lib/viewingSlots';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -19,7 +21,6 @@ import {
   MapPin,
   Loader2,
 } from 'lucide-react';
-import { useThrottleAction } from '../lib/utils/throttle';
 import { BookingCardSkeleton } from '../components/ui/BookingCardSkeleton';
 import { getOccupiedSlots, bookViewingSlotAtomic, transitionBookingStatus } from '../lib/api/bookings';
 
@@ -74,9 +75,9 @@ export const BookingPage: React.FC = () => {
             status,
             owner_response_note,
             created_at,
-            rooms(id, name, price, owner_name, owner_phone)
+            rooms(id, title, price, owner_phone)
           `)
-          .eq('renter_id', currentUser!.id)
+          .eq('renter_id', await resolveUserIdToUuid(currentUser!.id))
           .order('created_at', { ascending: false });
 
         if (isMounted) {
@@ -177,7 +178,7 @@ export const BookingPage: React.FC = () => {
       if (!res.success) throw new Error(res.error);
 
       setCloudBookings((prev) =>
-        prev.map((b) => (b.id === bookingId ? { ...b, status: accept ? 'confirmed' : 'cancelled' } : b))
+        prev.map((b) => (b.id === bookingId ? { ...b, requested_time: accept ? proposedTime : b.requested_time, status: accept ? 'confirmed' : 'cancelled' } : b))
       );
       showToast(
         accept ? 'Đã chấp nhận giờ hẹn mới' : 'Đã từ chối đổi giờ',
@@ -190,6 +191,13 @@ export const BookingPage: React.FC = () => {
   };
 
   // 1. Trường hợp roomId không hợp lệ hoặc không tìm thấy phòng
+  const roomLoadState = useAppStore(state => state.roomLoadState);
+  if (roomId && !room && roomLoadState !== 'ready') {
+    return roomLoadState === 'loading'
+      ? <p role="status" className="p-8 text-center">Đang tải phòng…</p>
+      : <div role="alert" className="p-8 text-center">Không thể tải phòng. <button onClick={() => useAppStore.getState().fetchInitialCloudData()}>Thử lại</button></div>;
+  }
+
   if (roomId && !room) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
@@ -268,7 +276,7 @@ export const BookingPage: React.FC = () => {
               const statusLabel =
                 b.status === 'confirmed'
                   ? 'Đã xác nhận'
-                  : b.status === 'cancelled' || b.status === 'declined'
+                  : b.status?.startsWith('cancelled') || b.status === 'declined'
                   ? 'Đã hủy'
                   : b.status === 'completed'
                   ? 'Đã xem phòng'
@@ -279,7 +287,7 @@ export const BookingPage: React.FC = () => {
               const statusColor =
                 b.status === 'confirmed'
                   ? 'bg-emerald-100 text-[#006d37]'
-                  : b.status === 'cancelled' || b.status === 'declined'
+                  : b.status?.startsWith('cancelled') || b.status === 'declined'
                   ? 'bg-gray-100 text-gray-500'
                   : b.status === 'completed'
                   ? 'bg-blue-100 text-blue-800'
@@ -379,17 +387,9 @@ export const BookingPage: React.FC = () => {
     );
   }
 
-  const timeSlots = [
-    { label: '08:30 - 09:30', period: 'Sáng' },
-    { label: '09:30 - 10:30', period: 'Sáng' },
-    { label: '10:30 - 11:30', period: 'Trưa' },
-    { label: '14:00 - 15:00', period: 'Chiều' },
-    { label: '15:30 - 16:30', period: 'Chiều' },
-    { label: '17:30 - 18:30', period: 'Tối' },
-    { label: '19:00 - 20:00', period: 'Tối' },
-  ];
 
-  const handleSubmit = useThrottleAction(async (e: React.FormEvent) => {
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!room) return;
 
@@ -404,31 +404,11 @@ export const BookingPage: React.FC = () => {
       return;
     }
 
-    // 1. Optimistic UI: Phản hồi 0ms tức thì cho người dùng
-    const tempId = `temp-${crypto.randomUUID()}`;
-    const optimisticBooking = {
-      id: tempId,
-      room_id: room.id,
-      renter_id: currentUser.id,
-      owner_id: room.ownerId,
-      requested_date: date,
-      requested_time: selectedSlot,
-      contact_phone: phone.trim(),
-      message: note.trim() || null,
-      status: 'pending',
-      isOptimistic: true,
-      created_at: new Date().toISOString(),
-      rooms: {
-        id: room.id,
-        name: room.title || room.name,
-        price: room.price,
-        owner_name: room.ownerName,
-        owner_phone: room.ownerPhone,
-      },
-    };
-
-    setIsSuccess(true);
-    // 2. Chạy ngầm dưới nền với Atomic Concurrency Engine (Trụ Cột 2)
+    if (isLoading || isLoadingSlots || occupiedSlots.some(slot => slot.includes(selectedSlot.split(' (')[0]))) {
+      showToast('Vui lòng chọn khung giờ còn trống', '', 'warning');
+      return;
+    }
+    setIsLoading(true);
     try {
       const res = await bookViewingSlotAtomic({
         roomId: room.id,
@@ -462,6 +442,7 @@ export const BookingPage: React.FC = () => {
         return;
       }
 
+      setIsSuccess(true);
       // 3. Gửi notification ngầm cho Chủ trọ khi đặt lịch thành công
       supabase
         .from('notifications')
@@ -474,7 +455,9 @@ export const BookingPage: React.FC = () => {
           cta_label: 'Xem lịch hẹn',
           is_read: false,
         })
-        .then();
+        .then(({ error }) => {
+          if (error) showToast('Đã lưu lịch nhưng chưa gửi được thông báo', 'Vui lòng kiểm tra trong Lịch hẹn.', 'warning');
+        });
     } catch (err: any) {
       console.error('[Booking] Safe Rollback kích hoạt do lỗi hệ thống:', err);
       setIsSuccess(false);
@@ -483,8 +466,10 @@ export const BookingPage: React.FC = () => {
         err?.message || 'Đã có sự cố kết nối mạng. Vui lòng kiểm tra và thử lại.',
         'error'
       );
+    } finally {
+      setIsLoading(false);
     }
-  }, 2000);
+  };
 
   if (!room) {
     return <div className="p-8 text-center">Không tìm thấy phòng</div>;
@@ -511,7 +496,7 @@ export const BookingPage: React.FC = () => {
               </span>
               <h2 className="text-2xl font-black text-gray-950">Đặt Lịch Xem Phòng Thành Công!</h2>
               <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                Yêu cầu xem phòng đã được chuyển ngay tới chủ trọ <strong>{room.ownerName}</strong> ({room.ownerPhone}).
+                Lịch hẹn đã được lưu, đang chờ xác nhận từ chủ trọ <strong>{room.ownerName}</strong> ({room.ownerPhone}).
               </p>
             </div>
 
@@ -701,7 +686,7 @@ export const BookingPage: React.FC = () => {
               {/* Submit button */}
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || isLoadingSlots}
                 className="w-full py-3.5 bg-[#00a854] hover:bg-[#008f47] text-white font-black rounded-2xl text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 {isLoading ? 'Đang gửi yêu cầu...' : 'XÁC NHẬN ĐẶT LỊCH XEM PHÒNG'}

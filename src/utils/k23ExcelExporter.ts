@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import type { Sheet, FileContent } from 'write-excel-file/browser';
 import { Invoice } from '../types/k23';
 import { K23Contract, K23Tenant } from '../types/k23Tenants';
 
@@ -21,8 +21,17 @@ export interface FinanceExportData {
 /**
  * P1-02: Xuất Báo Cáo Doanh Thu, Công Nợ & Danh Bạ Ra File Excel (.xlsx) 4 Sheet Chuẩn Mực
  */
-export function exportK23FinanceToExcel(data: FinanceExportData, customFileName?: string) {
-  const wb = XLSX.utils.book_new();
+export async function exportK23FinanceToExcel(data: FinanceExportData, customFileName?: string) {
+  const { default: writeExcelFile } = await import('write-excel-file/browser');
+  const sheets: Sheet<FileContent>[] = [];
+  function addSheet(sheet: string, rows: Record<string, string | number>[], widths: number[]) {
+    const headers = Object.keys(rows[0] ?? {});
+    sheets.push({
+      sheet,
+      columns: widths.map(width => ({ width })),
+      data: rows.length ? [headers, ...rows.map(row => headers.map(key => row[key] ?? ''))] : [['Chưa có dữ liệu']],
+    });
+  }
 
   // 1. SHEET 1: TỔNG QUAN KỲ TÍNH
   const totalAmount = data.invoices.reduce((s, i) => s + (i.total_amount || 0), 0);
@@ -42,9 +51,7 @@ export function exportK23FinanceToExcel(data: FinanceExportData, customFileName?
     { 'Chỉ số tài chính': 'TỔNG CÔNG NỢ CÒN THIẾU (VNĐ)', 'Giá trị': debtAmount },
   ];
 
-  const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-  wsSummary['!cols'] = [{ wch: 35 }, { wch: 25 }];
-  XLSX.utils.book_append_sheet(wb, wsSummary, '1. Tổng quan dòng tiền');
+  addSheet('1. Tổng quan dòng tiền', summaryRows, [35, 25]);
 
   // 2. SHEET 2: CHI TIẾT TỪNG PHÒNG
   const invoiceRows = data.invoices.map((inv) => {
@@ -78,13 +85,7 @@ export function exportK23FinanceToExcel(data: FinanceExportData, customFileName?
     };
   });
 
-  const wsInvoices = XLSX.utils.json_to_sheet(invoiceRows);
-  wsInvoices['!cols'] = [
-    { wch: 16 }, { wch: 12 }, { wch: 22 }, { wch: 14 },
-    { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 16 },
-    { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 22 }, { wch: 18 }, { wch: 14 }
-  ];
-  XLSX.utils.book_append_sheet(wb, wsInvoices, '2. Danh sách thu tiền');
+  addSheet('2. Danh sách thu tiền', invoiceRows, [16, 12, 22, 14, 15, 14, 14, 16, 18, 16, 16, 22, 18, 14]);
 
   // 3. SHEET 3: SỔ KHÁCH THUÊ & CCCD
   if (data.tenants && data.tenants.length > 0) {
@@ -105,13 +106,7 @@ export function exportK23FinanceToExcel(data: FinanceExportData, customFileName?
       };
     });
 
-    const wsTenants = XLSX.utils.json_to_sheet(tenantRows);
-    wsTenants['!cols'] = [
-      { wch: 22 }, { wch: 15 }, { wch: 18 }, { wch: 12 },
-      { wch: 22 }, { wch: 16 }, { wch: 15 }, { wch: 14 },
-      { wch: 16 }, { wch: 25 }, { wch: 30 }
-    ];
-    XLSX.utils.book_append_sheet(wb, wsTenants, '3. Sổ quản lý khách CCCD');
+    addSheet('3. Sổ quản lý khách CCCD', tenantRows, [22, 15, 18, 12, 22, 16, 15, 14, 16, 25, 30]);
   }
 
   // 4. SHEET 4: CHI PHÍ VẬN HÀNH (NẾU CÓ)
@@ -123,15 +118,13 @@ export function exportK23FinanceToExcel(data: FinanceExportData, customFileName?
       'Số tiền chi (đ)': e.amount,
       'Ghi chú': e.notes || '',
     }));
-    const wsExpenses = XLSX.utils.json_to_sheet(expenseRows);
-    wsExpenses['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 18 }, { wch: 25 }];
-    XLSX.utils.book_append_sheet(wb, wsExpenses, '4. Chi phí vận hành');
+    addSheet('4. Chi phí vận hành', expenseRows, [14, 18, 30, 18, 25]);
   }
 
   const defaultName = `TroXinh_K23_BaoCao_T${data.month}_${data.year}.xlsx`;
   const fileName = customFileName || defaultName;
 
-  XLSX.writeFile(wb, fileName);
+  await writeExcelFile(sheets).toFile(fileName);
   return true;
 }
 

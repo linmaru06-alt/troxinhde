@@ -18,7 +18,7 @@ import {
 export const OwnerApplicationStatusPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser, setCurrentUser } = useAppStore();
-  const [cloudStatus, setCloudStatus] = useState<'none' | 'pending' | 'approved' | 'rejected' | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<'none' | 'pending' | 'approved' | 'rejected' | 'needs_info' | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -110,7 +110,7 @@ export const OwnerApplicationStatusPage: React.FC = () => {
       )}
 
       {/* Rejected State */}
-      {status === 'rejected' && (
+      {(status === 'rejected' || status === 'needs_info') && (
         <div className="bg-white rounded-3xl p-6 sm:p-10 border border-rose-200 shadow-xl text-center space-y-6">
           <div className="w-20 h-20 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto shadow-xs">
             <XCircle className="w-10 h-10" />

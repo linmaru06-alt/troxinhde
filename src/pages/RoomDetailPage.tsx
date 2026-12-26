@@ -105,6 +105,48 @@ export const RoomDetailPage: React.FC = () => {
   const isAdmin = currentUser?.role === "admin";
   const canView = room && (!isUnavailable || isOwner || isAdmin);
 
+  const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
+  // Fetch reviews thật từ Supabase
+  useEffect(() => {
+    setUserReviews([]);
+    setActiveImageIndex(0);
+    if (!room?.id) return;
+    let isMounted = true;
+    getReviews(room.id)
+      .then((data) => {
+        if (!isMounted) return;
+        if (data && data.length > 0) {
+          const mapped = data.map((r: any) => ({
+            id: r.id,
+            roomId: r.room_id,
+            userId: r.reviewer_id,
+            userName: r.reviewer?.full_name || "Khách thuê Trọ Xinh",
+            userAvatar: r.reviewer?.avatar_url || "/images/user-avatar.webp",
+            stars: r.rating || 5,
+            criteria: { cleanliness: 5, landlord: 5, accuracy: 5, location: 5 },
+            text: r.content || "",
+            createdAt: r.created_at || new Date().toISOString(),
+          }));
+          setUserReviews(mapped);
+        } else {
+          setUserReviews([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("[Reviews] Không thể lấy reviews từ Supabase:", err);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [room?.id]);
+  const roomLoadState = useAppStore(state => state.roomLoadState);
+  if (id && !room && roomLoadState !== 'ready') {
+    return roomLoadState === 'loading'
+      ? <p role="status" className="p-8 text-center">Đang tải phòng…</p>
+      : <div role="alert" className="p-8 text-center">Không thể tải phòng. <button onClick={() => useAppStore.getState().fetchInitialCloudData()}>Thử lại</button></div>;
+  }
+
   if (!room) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 py-20">
@@ -188,7 +230,6 @@ export const RoomDetailPage: React.FC = () => {
     );
   };
 
-  const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
 
   const handleContactChat = async () => {
     if (!currentUser) {
@@ -220,7 +261,7 @@ export const RoomDetailPage: React.FC = () => {
         {
           otherName: room?.ownerName || (room as any)?.landlordName || "Chủ trọ",
           otherAvatar: room?.ownerAvatar || (room as any)?.landlordAvatar,
-          roomTitle: room?.title || room?.name,
+          roomTitle: room?.title,
         },
       );
       navigate(`/tin-nhan/${convId}`);
@@ -236,38 +277,6 @@ export const RoomDetailPage: React.FC = () => {
     }
   };
 
-  // Fetch reviews thật từ Supabase
-  useEffect(() => {
-    if (!room?.id) return;
-    let isMounted = true;
-    getReviews(room.id)
-      .then((data) => {
-        if (!isMounted) return;
-        if (data && data.length > 0) {
-          const mapped = data.map((r: any) => ({
-            id: r.id,
-            roomId: r.room_id,
-            userId: r.reviewer_id,
-            userName: r.reviewer?.full_name || "Khách thuê Trọ Xinh",
-            userAvatar: r.reviewer?.avatar_url || "/images/user-avatar.webp",
-            stars: r.rating || 5,
-            criteria: { cleanliness: 5, landlord: 5, accuracy: 5, location: 5 },
-            text: r.content || "",
-            createdAt: r.created_at || new Date().toISOString(),
-          }));
-          setUserReviews(mapped);
-        } else {
-          setUserReviews([]);
-        }
-      })
-      .catch((err) => {
-        console.warn("[Reviews] Không thể lấy reviews từ Supabase:", err);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [room?.id]);
 
   const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1186,8 +1195,6 @@ export const RoomDetailPage: React.FC = () => {
               <RoomCard
                 key={sRoom.id}
                 room={sRoom}
-                onSave={toggleSaveRoom}
-                isSaved={savedRoomIds.includes(sRoom.id)}
               />
             ))}
           </div>

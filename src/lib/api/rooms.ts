@@ -50,6 +50,7 @@ export async function getRooms(filters?: RoomFilters) {
       buildingId: r.building_id || b.id || r.buildingId,
       buildingName: b.name || r.building_name || r.buildingName,
       title: r.title || r.name || 'Phòng trọ Trọ Xinh',
+      maxOccupants: r.max_occupants ?? r.maxOccupants,
       roomNumber: r.room_number || r.roomNumber || '',
       type: r.type || r.room_type || 'Phòng đơn',
       address: r.address || b.address || '',
@@ -242,41 +243,27 @@ export async function deleteRoom(id: string) {
 }
 
 export async function toggleSaveRoom(userId: string, roomId: string) {
-  if (!isSupabaseConfigured) return true;
-
-  const { data: existing } = await supabase
-    .from('saved_rooms')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('room_id', roomId)
-    .maybeSingle();
-
-  if (existing) {
-    await supabase.from('saved_rooms').delete().eq('id', existing.id);
-    return false; // unsaved
-  } else {
-    await supabase.from('saved_rooms').insert({ user_id: userId, room_id: roomId });
-    return true; // saved
-  }
+  if (!isSupabaseConfigured) throw new Error('Chưa cấu hình Supabase');
+  const profileId = await resolveUserIdToUuid(userId);
+  if (!profileId) throw new Error('Không tìm thấy hồ sơ');
+  const { data: existing, error } = await supabase.from('saved_rooms')
+    .select('room_id').eq('user_id', profileId).eq('room_id', roomId).maybeSingle();
+  if (error) throw error;
+  const query = existing
+    ? supabase.from('saved_rooms').delete().eq('user_id', profileId).eq('room_id', roomId)
+    : supabase.from('saved_rooms').insert({ user_id: profileId, room_id: roomId });
+  const result = await query.select('room_id').single();
+  if (result.error) throw result.error;
+  return !existing;
 }
 
 export async function getSavedRooms(userId: string) {
-  if (!isSupabaseConfigured) return [];
-
-  const { data, error } = await supabase
-    .from('saved_rooms')
-    .select(`
-      room_id,
-      rooms(
-        *,
-        room_images(*),
-        buildings(name, district, address)
-      )
-    `)
-    .eq('user_id', userId);
-
+  if (!isSupabaseConfigured) throw new Error('Chưa cấu hình Supabase');
+  const profileId = await resolveUserIdToUuid(userId);
+  if (!profileId) throw new Error('Không tìm thấy hồ sơ');
+  const { data, error } = await supabase.from('saved_rooms').select('room_id').eq('user_id', profileId);
   if (error) throw error;
-  return data?.map((d) => d.rooms) || [];
+  return (data ?? []).map(row => ({ id: row.room_id }));
 }
 
 export async function incrementRoomView(roomId: string, userId?: string) {

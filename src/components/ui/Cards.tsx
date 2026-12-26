@@ -33,12 +33,12 @@ export const formatCurrency = (amount?: number | null): string => {
 
 // 1. RoomCard
 export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
+  const { savedRoomIds, toggleSaveRoom, currentUser, removeRoom } = useAppStore();
+  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   if (isTargetDeletedRoom(room)) {
     return null;
   }
 
-  const { savedRoomIds, toggleSaveRoom, currentUser, removeRoom } = useAppStore();
-  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const isSaved = savedRoomIds.includes(room.id);
   const isOwner = currentUser?.id === room.ownerId || currentUser?.role === 'admin' || isPermittedAdmin(currentUser);
 
@@ -466,12 +466,12 @@ const CATEGORY_ICONS: Record<string, string> = {
 };
 
 export const MarketplaceCard: React.FC<{ item: MarketplaceItem }> = ({ item }) => {
+  const { currentUser, removeMarketplaceItem } = useAppStore();
+  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   if (isTargetDeletedMarketplaceItem(item)) {
     return null;
   }
 
-  const { currentUser, removeMarketplaceItem } = useAppStore();
-  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const isOwner = currentUser?.id === item.userId || currentUser?.role === 'admin' || isPermittedAdmin(currentUser);
 
   const handleConfirmDelete = () => {

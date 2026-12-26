@@ -656,7 +656,7 @@ export const MapViewPage: React.FC = () => {
               {showRooms && filteredRooms.map((room: Room) => (
                 <div
                   key={`room_${room.id}`}
-                  ref={(el) => (cardRefs.current[`room:${room.id}`] = el)}
+                  ref={(el) => { const id = `room:${room.id}`; if (el) cardRefs.current[id] = el; else delete cardRefs.current[id]; }}
                   onClick={() => {
                     setActiveRoommateId(null);
                     setActiveRoomId(room.id);
@@ -686,7 +686,7 @@ export const MapViewPage: React.FC = () => {
                   {filteredRoommates.map((rm) => (
                     <div
                       key={`rm_${rm.id}`}
-                      ref={(el) => (cardRefs.current[`rm:${rm.id}`] = el)}
+                      ref={(el) => { const id = `rm:${rm.id}`; if (el) cardRefs.current[id] = el; else delete cardRefs.current[id]; }}
                       onClick={() => {
                         setActiveRoomId(null);
                         setActiveRoommateId(rm.id);

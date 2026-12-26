@@ -1,6 +1,25 @@
 import { supabase, isSupabaseConfigured } from '../supabase';
 import { Invoice, InvoiceItem, InvoiceStatus } from '../../types/k23';
 
+// Không cần quan hệ PostgREST ngầm giữa hóa đơn và các bảng tra cứu.
+async function attachInvoiceDetails(rows: Invoice[]): Promise<Invoice[]> {
+  if (!rows.length) return [];
+  const roomIds = [...new Set(rows.map(row => row.room_id).filter(Boolean))];
+  const tenantIds = [...new Set(rows.flatMap(row => row.tenant_id ? [row.tenant_id] : []))];
+  const [rooms, tenants, items] = await Promise.all([
+    roomIds.length ? supabase.from('rooms').select('id, room_number, title, building_id, price').in('id', roomIds) : null,
+    tenantIds.length ? supabase.from('tenants').select('id, full_name, phone').in('id', tenantIds) : null,
+    supabase.from('invoice_items').select('*').in('invoice_id', rows.map(row => row.id)),
+  ]);
+  for (const result of [rooms, tenants, items]) if (result?.error) throw result.error;
+  return rows.map(row => ({
+    ...row,
+    room: rooms?.data?.find(room => room.id === row.room_id),
+    tenant: tenants?.data?.find(tenant => tenant.id === row.tenant_id) ?? null,
+    items: items.data?.filter(item => item.invoice_id === row.id) ?? [],
+  }));
+}
+
 export async function getInvoices(params: {
   ownerId: string;
   buildingId?: string;
@@ -12,12 +31,7 @@ export async function getInvoices(params: {
 
   let query = supabase
     .from('invoices')
-    .select(`
-      *,
-      room:rooms(id, room_number, title, building_id, price),
-      tenant:tenants(id, full_name, phone),
-      items:invoice_items(*)
-    `)
+    .select('*')
     .eq('owner_id', params.ownerId);
 
   if (params.month) {
@@ -32,16 +46,15 @@ export async function getInvoices(params: {
 
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) {
-    console.warn('[k23Invoices] getInvoices error:', error);
-    return [];
+    throw error;
   }
 
-  // Filter by buildingId if requested
+  const invoices = await attachInvoiceDetails(data ?? []);
   if (params.buildingId && data) {
-    return data.filter((inv) => inv.room?.building_id === params.buildingId);
+    return invoices.filter((inv) => inv.room?.building_id === params.buildingId);
   }
 
-  return data || [];
+  return invoices;
 }
 
 export async function getInvoiceById(id: string): Promise<Invoice | null> {
@@ -49,21 +62,12 @@ export async function getInvoiceById(id: string): Promise<Invoice | null> {
 
   const { data, error } = await supabase
     .from('invoices')
-    .select(`
-      *,
-      room:rooms(id, room_number, title, building_id, price),
-      tenant:tenants(id, full_name, phone),
-      items:invoice_items(*)
-    `)
+    .select('*')
     .eq('id', id)
     .single();
 
-  if (error) {
-    console.warn('[k23Invoices] getInvoiceById error:', error);
-    return null;
-  }
-
-  return data;
+  if (error) throw error;
+  return (await attachInvoiceDetails([data]))[0] ?? null;
 }
 
 export async function saveInvoiceWithItems(params: {
@@ -145,9 +149,10 @@ export async function updateInvoiceStatus(
   id: string,
   status: InvoiceStatus,
   paidAmount?: number,
-  paymentMethod?: string
+  paymentMethod?: string,
+  notes?: string | null
 ): Promise<void> {
-  if (!isSupabaseConfigured || !id) return;
+  if (!isSupabaseConfigured || !id) throw new Error("Không thể kết nối dữ liệu hóa đơn.");
 
   const updates: Record<string, any> = {
     status,
@@ -164,12 +169,13 @@ export async function updateInvoiceStatus(
     updates.payment_method = paymentMethod;
   }
 
-  const { error } = await supabase.from('invoices').update(updates).eq('id', id);
+  if (notes !== undefined) updates.notes = notes;
+  const { error } = await supabase.from('invoices').update(updates).eq('id', id).select('id').single();
   if (error) throw error;
 }
 
 export async function deleteInvoice(id: string): Promise<void> {
-  if (!isSupabaseConfigured || !id) return;
+  if (!isSupabaseConfigured || !id) throw new Error("Không thể kết nối dữ liệu hóa đơn.");
 
   const { error } = await supabase.from('invoices').delete().eq('id', id);
   if (error) throw error;

@@ -20,7 +20,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (!currentUser) {
     return (
       <Navigate
-        to={`/dang-nhap?returnUrl=${encodeURIComponent(location.pathname + location.search)}`}
+        to={`/dang-nhap?returnUrl=${encodeURIComponent(location.pathname + location.search + location.hash)}`}
         replace
       />
     );

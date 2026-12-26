@@ -25,7 +25,7 @@ export const PaymentCancelPage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <Badge variant="warning" className="px-3 py-1 text-xs uppercase tracking-wider font-semibold">
+            <Badge variant="rejected" className="px-3 py-1 text-xs uppercase tracking-wider font-semibold">
               Giao dịch đã hủy
             </Badge>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">

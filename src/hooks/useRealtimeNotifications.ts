@@ -41,7 +41,7 @@ function playNotificationSound() {
   } catch {}
 }
 
-export function useRealtimeNotifications() {
+export function useRealtimeNotifications(subscribe = false) {
   const {
     notifications: storeNotifications,
     currentUser,
@@ -69,7 +69,7 @@ export function useRealtimeNotifications() {
         .order('created_at', { ascending: false })
         .limit(50);
 
-      if (!error && data) {
+      if (!error && data && useAppStore.getState().currentUser?.id === currentUser.id) {
         useAppStore.setState(() => {
           const cloudNotifs: NotificationItem[] = data.map((n) => ({
             id: n.id,
@@ -92,6 +92,7 @@ export function useRealtimeNotifications() {
   }, [currentUser?.id]);
 
   useEffect(() => {
+    if (!subscribe) return;
     if (!currentUser?.id || !isSupabaseConfigured) return;
 
     let isMounted = true;
@@ -206,10 +207,11 @@ export function useRealtimeNotifications() {
         supabase.removeChannel(channel);
       }
     };
-  }, [currentUser?.id, fetchInitialNotifications, showToast]);
+  }, [subscribe, currentUser?.id, fetchInitialNotifications, showToast]);
 
   // Lắng nghe tin nhắn mới 2 chiều qua BroadcastChannel & CustomEvent để phát chuông và hiển thị thông báo
   useEffect(() => {
+    if (!subscribe) return;
     if (!currentUser?.id) return;
 
     const handleSyncNotification = (payload: any) => {
@@ -235,7 +237,7 @@ export function useRealtimeNotifications() {
         read: isViewingChat,
         ctaUrl: `/tin-nhan/${payload.conversationId}`,
         ctaLabel: 'Trả lời ngay',
-        priority: 'high',
+        priority: 'urgent',
         createdAt: new Date().toISOString(),
       };
 
@@ -308,7 +310,7 @@ export function useRealtimeNotifications() {
         bc.close();
       }
     };
-  }, [currentUser?.id, showToast]);
+  }, [subscribe, currentUser?.id, showToast]);
 
   return {
     notifications: storeNotifications,

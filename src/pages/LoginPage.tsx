@@ -1,3 +1,4 @@
+import { safeReturnUrl } from '../lib/returnUrl';
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -22,7 +23,7 @@ export const LoginPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { loginWithSocialUser, showToast } = useAppStore();
 
-  const returnUrl = searchParams.get('returnUrl') || searchParams.get('next');
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl') || searchParams.get('next'));
   const roleParam = (searchParams.get('role') || 'renter') as 'renter' | 'owner';
 
   // Steps: 'main' | 'password'
@@ -51,7 +52,7 @@ export const LoginPage: React.FC = () => {
     showToast('Đăng nhập thành công! 🎉', `Chào mừng ${user.name}`, 'success');
 
     if (returnUrl && !returnUrl.startsWith('/dang-nhap') && !returnUrl.startsWith('/dang-ky') && returnUrl !== '/') {
-      navigate(decodeURIComponent(returnUrl));
+      navigate(returnUrl);
     } else {
       // Nếu là Chủ trọ (đã được duyệt) -> Tự động vào trang Tổng quan & Phòng của Chủ trọ
       if (user.role === 'owner' || user.ownerApplicationStatus === 'approved' || user.email?.toLowerCase() === 'phuonglinh832005@gmail.com') {

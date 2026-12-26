@@ -1,10 +1,10 @@
+import { timeSlots } from '../lib/viewingSlots';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { supabase } from '../lib/supabase';
 import {
   getOwnerViewingRequests,
-  updateViewingRequestStatus,
   ViewingRequestItem,
   getOwnerBookingMetrics,
   OwnerBookingMetrics,
@@ -42,7 +42,6 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
-import { useThrottleAction } from '../lib/utils/throttle';
 import { BookingCardSkeleton } from '../components/ui/BookingCardSkeleton';
 
 const WEEK_DAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
@@ -264,54 +263,32 @@ export const OwnerBookingsPage: React.FC = () => {
     setCurrentDate(new Date());
   };
 
-  // Update Status Handler with Zero-Latency Optimistic UI & Safe Rollback (Trụ cột 1)
-  const { execute: handleUpdateStatus, isThrottled: isUpdatingStatus } = useThrottleAction(
-    async (
-      id: string,
-      newStatus: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành',
-      note?: string
-    ) => {
-      // 1. Snapshot previous state for safe rollback
-      const previousBookings = [...bookings];
-      const previousSelected = selectedBooking ? { ...selectedBooking } : null;
-
-      // 2. Zero-latency optimistic UI update (0ms response)
-      setBookings((prev) =>
-        prev.map((b) => (b.id === id ? { ...b, status: newStatus, ownerResponseNote: note || b.ownerResponseNote } : b))
-      );
-      if (selectedBooking && selectedBooking.id === id) {
-        setSelectedBooking((prev) => (prev ? { ...prev, status: newStatus, ownerResponseNote: note || prev.ownerResponseNote } : null));
-      }
+  const pendingBookings = React.useRef(new Set<string>());
+  const handleUpdateStatus = async (
+    id: string,
+    newStatus: ViewingRequestItem['status'],
+    note?: string
+  ) => {
+    if (pendingBookings.current.has(id)) return;
+    pendingBookings.current.add(id);
+    try {
+      const res = await transitionBookingStatus({
+        bookingId: id, nextStatus: newStatus, actorId: currentUser?.id,
+        actorRole: 'owner', actorName: currentUser?.name || 'Chủ trọ', note,
+      });
+      if (!res.success) throw new Error(res.error || 'Vui lòng thử lại.');
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: newStatus, ownerResponseNote: note || b.ownerResponseNote } : b));
+      setSelectedBooking(prev => prev?.id === id ? { ...prev, status: newStatus, ownerResponseNote: note || prev.ownerResponseNote } : prev);
       setIsRescheduling(false);
       setRescheduleInput('');
-
-      // 3. Background Network Sync qua Máy Trạng Thái FSM & Outbox Trigger (Trụ Cột 4)
-      const res = await transitionBookingStatus({
-        bookingId: id,
-        nextStatus: newStatus,
-        actorId: currentUser?.id,
-        actorRole: 'owner',
-        actorName: currentUser?.name || 'Chủ trọ',
-        note: note || undefined,
-      });
-
-      if (res.success) {
-        showToast(
-          newStatus === 'Đã xác nhận' ? 'Đã xác nhận lịch hẹn! ✅' : 'Đã cập nhật trạng thái',
-          `Khách thuê sẽ nhận được thông báo thời gian thực về lịch hẹn.`,
-          newStatus === 'Đã xác nhận' ? 'success' : 'info'
-        );
-        // Tự động làm mới Audit Trail
-        getBookingAuditLogs(id).then(setAuditLogs);
-      } else {
-        // 4. Safe Rollback if mutation fails
-        setBookings(previousBookings);
-        if (previousSelected) setSelectedBooking(previousSelected);
-        showToast('Không thể cập nhật lịch hẹn', res.error || 'Đã tự động hoàn tác trạng thái ban đầu do lỗi mạng.', 'error');
-      }
-    },
-    1200
-  );
+      showToast('Đã cập nhật trạng thái', '', 'success');
+      getBookingAuditLogs(id).then(setAuditLogs);
+    } catch (error) {
+      showToast('Không thể cập nhật lịch hẹn', error instanceof Error ? error.message : 'Vui lòng thử lại.', 'error');
+    } finally {
+      pendingBookings.current.delete(id);
+    }
+  };
 
   // Calendar Math for Month View
   const year = currentDate.getFullYear();
@@ -966,18 +943,23 @@ export const OwnerBookingsPage: React.FC = () => {
                   <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 space-y-2 animate-fadeIn">
                     <span className="text-[11px] font-black text-blue-900">Đề xuất khung giờ hẹn mới cho khách:</span>
                     <div className="flex gap-2">
-                      <input
-                        type="text"
+                      <select
+                        aria-label="Giờ hẹn mới cùng ngày"
                         value={rescheduleInput}
                         onChange={(e) => setRescheduleInput(e.target.value)}
-                        placeholder="Vd: 15:30 - 16:30 chiều nay..."
-                        className="flex-1 px-3 py-2 bg-white rounded-xl border border-blue-300 text-xs outline-none focus:ring-2 focus:ring-blue-400"
-                      />
+                        className="min-w-0 flex-1 px-3 py-2 bg-white rounded-xl border border-blue-300 text-xs"
+                      >
+                        <option value="">Chọn giờ cùng ngày</option>
+                        {timeSlots.map(({label, period}) => {
+                          const slot = `${label} (${period})`;
+                          return <option key={slot} disabled={slot === selectedBooking.timeSlot}>{slot}</option>;
+                        })}
+                      </select>
                       <button
                         type="button"
                         onClick={() => {
                           if (rescheduleInput.trim()) {
-                            handleUpdateStatus(selectedBooking.id, 'Đã xác nhận', `Chủ trọ đề xuất đổi sang giờ: ${rescheduleInput.trim()}`);
+                            handleUpdateStatus(selectedBooking.id, 'Đổi giờ', rescheduleInput);
                           }
                         }}
                         className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
@@ -1026,7 +1008,7 @@ export const OwnerBookingsPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => setIsRescheduling(true)}
+                      onClick={() => { setRescheduleInput(''); setIsRescheduling(true); }}
                       className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold transition cursor-pointer"
                     >
                       Đổi giờ hẹn

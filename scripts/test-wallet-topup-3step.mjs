@@ -11,6 +11,15 @@ import {
 } from '../api/_lib/walletServer.ts';
 import paymentIpnHandler from '../api/webhook/payment-ipn.ts';
 
+// No network calls. Exercise the real handler and check its outgoing RPC.
+const rpcCalls = [];
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input.url ?? input);
+  if (url.hostname === 'www.googleapis.com') return Response.json({});
+  rpcCalls.push([url.hostname, url.pathname, init?.method]);
+  return Response.json({ message: 'credit_wallet_from_topup unavailable' }, {status:503});
+};
+
 function createMockRes() {
   const res = {
     statusCode: 200,
@@ -105,7 +114,7 @@ async function runTests() {
   const prevSepaySecret = process.env.SEPAY_WEBHOOK_SECRET;
   const prevPayosKey = process.env.PAYOS_CHECKSUM_KEY;
 
-  process.env.SUPABASE_URL = 'https://nanhmbnpihlaojbwfebb.supabase.co';
+  process.env.SUPABASE_URL = 'https://wallet-test.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'dummy_service_role_for_unit_test';
   process.env.SEPAY_WEBHOOK_SECRET = 'sepay_secret_abc_123';
   process.env.PAYOS_CHECKSUM_KEY = 'payos_checksum_xyz_456';
@@ -162,13 +171,10 @@ async function runTests() {
     assert.equal(resValidPayos.statusCode, 200);
     const firstResult = resValidPayos.body?.results?.[0];
     assert.ok(firstResult, 'Phải trả về kết quả xử lý sự kiện webhook');
-    if (firstResult.type === 'WALLET_TOPUP_ORDER') {
-      assert.equal(firstResult.orderCode, codeA);
-    } else {
-      assert.equal(firstResult.type, 'ERROR');
-      assert.equal(firstResult.content, codeA);
-      assert.match(String(firstResult.error || ''), /API key|JWT|credit_wallet_from_topup/i);
-    }
+    assert.deepEqual(rpcCalls, [['wallet-test.supabase.co','/rest/v1/rpc/credit_wallet_from_topup','POST']]);
+    assert.equal(firstResult.type, 'ERROR');
+    assert.equal(firstResult.content, codeA);
+    assert.match(firstResult.error, /credit_wallet_from_topup unavailable/);
     console.log('  ✅ [PASS] Webhook IPN chặn sai method/secret/HMAC (401/405) và định tuyến đúng nhánh TXNAP...');
   } finally {
     process.env.SUPABASE_URL = prevUrl;

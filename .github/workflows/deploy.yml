@@ -17,22 +17,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20.x
+      - name: Setup Node.js 24.x
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: TypeCheck & Build Production Bundle
+      - run: npm run lint
+      - run: npm run check:api
+      - run: node scripts/check-edge.mjs
+      - run: npm run test:all
+      - name: Build Production Bundle
         run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+
+      - run: node scripts/test-all-assets.mjs
+      - name: Browser regression with isolated services
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install chromium --with-deps
+          npm run preview -- --host 127.0.0.1 --strictPort &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ > /dev/null
+          python scripts/e2e-flows.py
+          for role in guest renter owner admin; do python scripts/e2e-routes.py "$role"; done
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4

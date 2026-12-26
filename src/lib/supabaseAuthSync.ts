@@ -28,7 +28,7 @@ export interface SupabaseUserProfile {
   avatar_url?: string;
   verified?: boolean;
   auth_provider?: string;
-  owner_application_status?: 'none' | 'pending' | 'approved' | 'rejected';
+  owner_application_status?: 'none' | 'pending' | 'approved' | 'rejected' | 'needs_info';
   school?: string;
   year?: string;
   university?: string;
@@ -107,9 +107,9 @@ export async function fetchUserProfileFromSupabase(
       social_link: data.social_link || data.facebook_link || data.zalo_link || '',
       facebook_link: data.facebook_link || data.social_link || '',
       zalo_link: data.zalo_link || '',
-      phone_verified: Boolean(data.phone_verified || data.phone),
-      email_verified: Boolean(data.email_verified || privEmail),
-      student_verified: Boolean(data.student_verified || privStudentCard),
+      phone_verified: Boolean(data.phone_verified),
+      email_verified: Boolean(data.email_verified),
+      student_verified: Boolean(data.student_verified),
       created_at: data.created_at,
       updated_at: data.updated_at,
     };
@@ -121,7 +121,7 @@ export async function fetchUserProfileFromSupabase(
 
 /**
  * Cập nhật hoặc lưu trực tiếp thông tin hồ sơ trong bảng `profiles` trên Supabase
- * Sử dụng Supabase client: supabase.from('profiles').upsert(...)
+ * Sử dụng Supabase client: supabase.from('profiles').update(...)
  */
 export async function updateUserProfile(
   userId: string,
@@ -136,18 +136,9 @@ export async function updateUserProfile(
     const demoResolved = resolveDemoAlias(cleanUserId);
     const effectiveUserId = demoResolved || cleanUserId;
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectiveUserId);
-    const currentFbUid = auth?.currentUser?.uid || data.firebase_uid || data.firebaseUid || null;
-    const isDemo = isDemoUser(effectiveUserId) || isDemoUser(cleanUserId) || (!currentFbUid && !isUUID);
-
-    // Hỗ trợ chế độ demo / thử nghiệm nếu không có session Firebase thực
-    if (isDemo && !currentFbUid) {
-      console.log('[updateUserProfile] Chế độ demo / kiểm thử, lưu thành công vào trạng thái local:', effectiveUserId);
-      const demoData = {
-        id: effectiveUserId,
-        ...data,
-        updated_at: new Date().toISOString(),
-      };
-      return { success: true, data: demoData };
+    const currentFbUid = auth?.currentUser?.uid;
+    if (!currentFbUid) {
+      return { success: false, error: 'Cần đăng nhập Firebase để lưu hồ sơ. Phiên demo chỉ xem không thể ghi dữ liệu.' };
     }
 
     // 1. Chuẩn bị Payload khớp với schema bảng profiles
@@ -195,131 +186,13 @@ export async function updateUserProfile(
     if (data.avatar_url !== undefined) {
       upsertPayload.avatar_url = data.avatar_url || '/images/user-avatar.jpg';
     }
-    if (data.verified !== undefined) {
-      upsertPayload.verified = Boolean(data.verified);
-    }
-    if (data.phone_verified !== undefined) {
-      upsertPayload.phone_verified = Boolean(data.phone_verified);
-    }
-    if (data.student_verified !== undefined) {
-      upsertPayload.student_verified = Boolean(data.student_verified);
-    }
-    if (data.owner_application_status !== undefined) {
-      upsertPayload.owner_application_status = data.owner_application_status;
-    }
-    if (data.role !== undefined || data.app_role !== undefined) {
-      const resolvedRole = data.app_role || (data.role === 'user' ? 'renter' : data.role) || 'renter';
-      upsertPayload.role = resolvedRole;
-      upsertPayload.app_role = resolvedRole;
-    }
-
-    // Gắn firebase_uid để đáp ứng RLS policy (profiles_update_own / profiles_insert_own)
-    if (currentFbUid) {
-      upsertPayload.firebase_uid = currentFbUid;
-    }
-
-    // Loại bỏ các trường không thuộc profiles (email và student_card_url được lưu tại profile_private)
-    delete (upsertPayload as any).email;
-    delete (upsertPayload as any).student_card_url;
-
-    // Loại bỏ hoàn toàn các keys có giá trị undefined trước khi gửi
-    Object.keys(upsertPayload).forEach((key) => {
-      if (upsertPayload[key] === undefined) {
-        delete upsertPayload[key];
-      }
-    });
-
-    let savedProfileRecord: any = null;
-    let upsertError: any = null;
-
-    // 2. Gắn ID chính xác và thực hiện upsert
-    if (isUUID) {
-      upsertPayload.id = effectiveUserId;
-
-      if (!upsertPayload.firebase_uid) {
-        try {
-          const { data: existingProf } = await supabase
-            .from('profiles')
-            .select('firebase_uid')
-            .eq('id', effectiveUserId)
-            .maybeSingle();
-          if (existingProf?.firebase_uid) {
-            upsertPayload.firebase_uid = existingProf.firebase_uid;
-          }
-        } catch {}
-      }
-
-      console.log("[updateUserProfile] Upsert Payload (by id):", upsertPayload);
-
-      const res = await supabase
-        .from('profiles')
-        .upsert(upsertPayload, { onConflict: 'id' })
-        .select()
-        .maybeSingle();
-
-      savedProfileRecord = res.data;
-      upsertError = res.error;
-    } else {
-      const targetFbUid = currentFbUid || effectiveUserId;
-      upsertPayload.firebase_uid = targetFbUid;
-
-      const { data: matchedProfile } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('firebase_uid', targetFbUid)
-        .maybeSingle();
-
-      if (matchedProfile?.id) {
-        upsertPayload.id = matchedProfile.id;
-        console.log("[updateUserProfile] Upsert Payload (matched UUID):", upsertPayload);
-        const res = await supabase
-          .from('profiles')
-          .upsert(upsertPayload, { onConflict: 'id' })
-          .select()
-          .maybeSingle();
-
-        savedProfileRecord = res.data;
-        upsertError = res.error;
-      } else {
-        if (!upsertPayload.id) {
-          upsertPayload.id = generateRobustUUID();
-        }
-        console.log("[updateUserProfile] Upsert Payload (by firebase_uid with generated UUID):", upsertPayload);
-        const res = await supabase
-          .from('profiles')
-          .upsert(upsertPayload, { onConflict: 'firebase_uid' })
-          .select()
-          .maybeSingle();
-
-        savedProfileRecord = res.data;
-        upsertError = res.error;
-      }
-    }
-
-    // 3. Bắt lỗi (Error Handling): In chi tiết mã lỗi Supabase ra console log nếu có
+    let query = supabase.from('profiles').update(upsertPayload).eq('firebase_uid', currentFbUid);
+    if (isUUID) query = query.eq('id', effectiveUserId);
+    const { data: savedProfileRecord, error: upsertError } = await query.select('*').single();
     if (upsertError) {
-      console.error('[updateUserProfile] Chi tiết mã lỗi Supabase:', {
-        code: upsertError.code,
-        message: upsertError.message,
-        details: upsertError.details,
-        hint: upsertError.hint,
-      });
-
-      // Nếu lỗi do RLS policy trên môi trường thử nghiệm không có JWT hợp lệ
-      if (isDemo || !currentFbUid) {
-        console.warn('[updateUserProfile] Bỏ qua lỗi RLS cho tài khoản demo/kiểm thử');
-        return {
-          success: true,
-          data: {
-            id: effectiveUserId,
-            ...data,
-            updated_at: new Date().toISOString(),
-          },
-        };
-      }
-
-      return { success: false, error: upsertError.message || 'Lỗi khi cập nhật hồ sơ người dùng.' };
+      return { success: false, error: upsertError.message || 'Không thể cập nhật hồ sơ.' };
     }
+
 
     // 4. Cập nhật profile_private nếu có truyền email hoặc student_card_url
     const finalProfileId = savedProfileRecord?.id || (isUUID ? effectiveUserId : null);
@@ -340,15 +213,10 @@ export async function updateUserProfile(
           .upsert(privPayload, { onConflict: 'profile_id' });
 
         if (privError) {
-          console.error('[updateUserProfile] Chi tiết mã lỗi Supabase (profile_private):', {
-            code: privError.code,
-            message: privError.message,
-            details: privError.details,
-            hint: privError.hint,
-          });
+          return { success: false, error: 'Đã lưu thông tin chung nhưng chưa lưu được thông tin riêng. ' + privError.message };
         }
       } catch (privErr) {
-        console.warn('[Supabase Sync] Lỗi cập nhật profile_private:', privErr);
+        return { success: false, error: 'Không lưu được thông tin riêng. Vui lòng thử lại.' };
       }
     }
 
@@ -411,75 +279,8 @@ export async function syncUserToSupabase(
       };
     }
 
-    // Nếu chưa có hồ sơ thì thực hiện upsert an toàn
-    const payload: any = {
-      full_name: profile.name,
-      name: profile.name,
-      phone: profile.phone ? profile.phone.replace(/\D/g, '') : null,
-      app_role: profile.role === 'user' ? 'renter' : profile.role || 'renter',
-      role: profile.role || 'renter',
-      avatar_url: profile.avatar_url || '/images/user-avatar.jpg',
-      verified: profile.verified ?? true,
-      owner_application_status: profile.owner_application_status || 'none',
-      school: finalUniversity,
-      university: finalUniversity,
-      year: finalStudentYear,
-      student_year: finalStudentYear,
-      bio: profile.bio || null,
-      address: profile.address || null,
-      student_card_url: profile.student_card_url || null,
-      social_link: profile.social_link || profile.facebook_link || null,
-      facebook_link: profile.facebook_link || profile.social_link || null,
-      zalo_link: profile.zalo_link || null,
-      phone_verified: profile.phone_verified ?? Boolean(profile.phone),
-      email_verified: profile.email_verified ?? Boolean(profile.email),
-      student_verified: profile.student_verified ?? Boolean(profile.student_card_url),
-      updated_at: new Date().toISOString(),
-    };
-
-    if (profile.id.includes('-') && profile.id.length === 36) {
-      payload.id = profile.id;
-    } else {
-      payload.firebase_uid = profile.id;
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .upsert(payload)
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      console.warn('[Supabase Sync] Lỗi upsert profiles:', error.message);
-      return { success: false, error: error.message, data: profile };
-    }
-
-    const returnSchool = data?.university || data?.school || finalUniversity || profile.school;
-    const returnYear = data?.student_year || data?.year || finalStudentYear || profile.year;
-
-    return {
-      success: true,
-      data: {
-        id: data?.id || profile.id,
-        name: data?.full_name || data?.name || profile.name,
-        email: data?.email || profile.email,
-        phone: data?.phone || profile.phone,
-        role: data?.app_role || data?.role || profile.role,
-        avatar_url: data?.avatar_url || profile.avatar_url,
-        verified: data?.verified ?? true,
-        owner_application_status: data?.owner_application_status || 'none',
-        school: returnSchool,
-        university: returnSchool,
-        year: returnYear,
-        student_year: returnYear,
-        student_card_url: data?.student_card_url || profile.student_card_url,
-        social_link: data?.social_link || profile.social_link,
-        phone_verified: Boolean(data?.phone_verified ?? profile.phone_verified),
-        student_verified: Boolean(data?.student_verified ?? profile.student_verified),
-        created_at: data?.created_at,
-        updated_at: data?.updated_at,
-      },
-    };
+    // Tạo hồ sơ thuộc luồng đăng nhập Firebase. Không thử ghi lại khi cập nhật lỗi.
+    return { success: false, error: updateRes.error, data: profile };
   } catch (err: any) {
     console.warn('[Supabase Sync] Exception khi đồng bộ profile:', err);
     return { success: false, error: err.message, data: profile };
@@ -791,7 +592,7 @@ export interface UnifiedAuthResult {
     phone?: string;
     role: 'user' | 'renter' | 'owner' | 'admin';
     avatarUrl?: string;
-    ownerApplicationStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+    ownerApplicationStatus?: 'none' | 'pending' | 'approved' | 'rejected' | 'needs_info';
     createdAt?: string;
   };
   error?: string;

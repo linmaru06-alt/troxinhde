@@ -91,6 +91,7 @@ export interface Room {
   ownerAvatar: string;
   title: string;
   roomNumber: string;
+  maxOccupants?: number;
   price: number;
   deposit: number;
   electricityPrice: number;

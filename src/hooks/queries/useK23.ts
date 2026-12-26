@@ -144,12 +144,14 @@ export function useUpdateInvoiceStatus() {
       status: InvoiceStatus;
       paidAmount?: number;
       paymentMethod?: string;
+      notes?: string | null;
     }) =>
       updateInvoiceStatus(
         variables.id,
         variables.status,
         variables.paidAmount,
-        variables.paymentMethod
+        variables.paymentMethod,
+        variables.notes
       ),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['k23_invoices'] });

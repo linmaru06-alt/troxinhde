@@ -188,9 +188,9 @@ interface AppState {
   requestInfoOwnerApplication: (applicationId: string, reason: string) => void;
 
   // Saved toggles
-  toggleSaveRoom: (roomId: string) => boolean;
-  toggleSaveRoommate: (id: string) => boolean;
-  toggleSaveItem: (id: string) => boolean;
+  toggleSaveRoom: (roomId: string) => Promise<boolean>;
+  toggleSaveRoommate: (id: string) => Promise<boolean>;
+  toggleSaveItem: (id: string) => Promise<boolean>;
   syncSavedRooms: (userId: string) => Promise<void>;
 
   // User Blocking & Hidden Items
@@ -259,6 +259,7 @@ interface AppState {
   grantDemoXu: (amountXu?: number) => void;
 
   // Supabase Cloud Sync
+  roomLoadState: 'loading' | 'ready' | 'error';
   fetchInitialCloudData: () => Promise<void>;
 
   // Debug & Reset
@@ -268,6 +269,39 @@ interface AppState {
 const isDev = Boolean(import.meta.env?.DEV);
 
 let logoutInFlight: Promise<void> | null = null;
+
+async function toggleListing(kind: 'roommate' | 'marketplace', id: string): Promise<boolean> {
+  const {currentUser, showToast} = useAppStore.getState();
+  if (!currentUser) {
+    showToast('Vui lòng đăng nhập', 'Bạn cần đăng nhập để lưu bài đăng', 'warning');
+    return false;
+  }
+  const field = kind === 'roommate' ? 'savedRoommateIds' : 'savedItemIds';
+  const key = currentUser.id + ':' + kind + ':' + id;
+  const saved = useAppStore.getState()[field].includes(id);
+  if (pendingSaves.has(key)) return saved;
+  pendingSaves.add(key);
+  try {
+    const user_id = await resolveUserIdToUuid(currentUser.id);
+    if (!user_id) throw new Error('Không tìm thấy hồ sơ');
+    const row = { user_id, kind, listing_id: id };
+    const table = supabase.from('saved_listings');
+    const {error} = await (saved ? table.delete().match(row) : table.insert(row)).select('listing_id').single();
+    if (error) throw error;
+    if (useAppStore.getState().currentUser?.id !== currentUser.id) return false;
+    const rest = useAppStore.getState()[field].filter(item => item !== id);
+    useAppStore.setState({ [field]: saved ? rest : [id, ...rest] });
+    showToast(saved ? 'Đã bỏ lưu' : 'Đã lưu bài đăng', '', 'success');
+    return !saved;
+  } catch {
+    if (useAppStore.getState().currentUser?.id === currentUser.id) showToast('Không thể lưu bài đăng', 'Vui lòng thử lại.', 'error');
+    return saved;
+  } finally {
+    pendingSaves.delete(key);
+  }
+}
+
+const pendingSaves = new Set<string>();
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -704,7 +738,8 @@ export const useAppStore = create<AppState>()(
           ownerApplicationStatus: (isLandlord || userRole === 'owner') ? 'approved' : 'none',
           createdAt: new Date().toISOString(),
         };
-        set({ currentUser: userObj });
+        set(state => state.currentUser?.id === userObj.id ? { currentUser: userObj } :
+          { currentUser: userObj, savedRoomIds: [], savedRoommateIds: [], savedItemIds: [], notifications: [] });
         get().syncSavedRooms(userObj.id);
         get().syncBlocksAndHides(userObj.id);
         get().showToast('Đăng nhập thành công! ✨', `Chào mừng ${userObj.name} quay lại.`, 'success');
@@ -1063,76 +1098,52 @@ export const useAppStore = create<AppState>()(
       },
 
       toggleSaveRoom: async (roomId) => {
-        const { savedRoomIds, currentUser, showToast } = get();
+        const { currentUser, showToast } = get();
         if (!currentUser) {
           showToast('Vui lòng đăng nhập', 'Bạn cần đăng nhập để lưu phòng trọ yêu thích', 'warning');
           return false;
         }
-        const previousSaved = [...savedRoomIds];
-        const isSaved = savedRoomIds.includes(roomId);
-        // V8 Memory Management: Đưa mục mới lên đầu và giới hạn trần 50 phần tử gần nhất (LRU Cap)
-        const next = isSaved
-          ? savedRoomIds.filter((id) => id !== roomId)
-          : [roomId, ...savedRoomIds.filter((id) => id !== roomId)].slice(0, 50);
-        
-        // 1. Optimistic Update ngay tức thì trong 1ms
-        set({ savedRoomIds: next });
-        showToast(isSaved ? 'Đã xóa khỏi danh sách lưu' : 'Đã lưu phòng thành công ❤️', '', isSaved ? 'info' : 'success');
-
-        // 2. Chạy ngầm API với cơ chế Safe Rollback khi gặp lỗi
+        const key = currentUser.id + ':' + roomId;
+        if (pendingSaves.has(key)) return get().savedRoomIds.includes(roomId);
+        pendingSaves.add(key);
         try {
-          await apiToggleSaveRoom(currentUser.id, roomId);
-          return !isSaved;
-        } catch (err: any) {
-          console.warn('[Optimistic UI] Lỗi sync lưu phòng, đang rollback:', err);
-          set({ savedRoomIds: previousSaved });
-          showToast('Không thể lưu phòng', 'Đã có sự cố kết nối. Dữ liệu đã được khôi phục.', 'error');
-          return isSaved;
+          const saved = await apiToggleSaveRoom(currentUser.id, roomId);
+          if (get().currentUser?.id !== currentUser.id) return false;
+          const rest = get().savedRoomIds.filter(id => id !== roomId);
+          set({ savedRoomIds: saved ? [roomId, ...rest] : rest });
+          showToast(saved ? 'Đã lưu phòng thành công ❤️' : 'Đã xóa khỏi danh sách lưu', '', 'success');
+          return saved;
+        } catch {
+          if (get().currentUser?.id === currentUser.id) showToast('Không thể lưu phòng', 'Vui lòng thử lại.', 'error');
+          return get().savedRoomIds.includes(roomId);
+        } finally {
+          pendingSaves.delete(key);
         }
       },
 
-      toggleSaveRoommate: async (id) => {
-        const { savedRoommateIds, currentUser, showToast } = get();
-        if (!currentUser) {
-          showToast('Vui lòng đăng nhập', 'Bạn cần đăng nhập để lưu bài tìm bạn ghép', 'warning');
-          return false;
-        }
-        const previousSaved = [...savedRoommateIds];
-        const isSaved = savedRoommateIds.includes(id);
-        const next = isSaved
-          ? savedRoommateIds.filter((item) => item !== id)
-          : [id, ...savedRoommateIds.filter((item) => item !== id)].slice(0, 50);
-        
-        set({ savedRoommateIds: next });
-        showToast(isSaved ? 'Đã bỏ lưu bài tìm bạn' : 'Đã lưu bài tìm bạn cùng phòng ❤️', '', 'success');
-        return !isSaved;
-      },
-
-      toggleSaveItem: async (id) => {
-        const { savedItemIds, currentUser, showToast } = get();
-        if (!currentUser) {
-          showToast('Vui lòng đăng nhập', 'Bạn cần đăng nhập để lưu món đồ', 'warning');
-          return false;
-        }
-        const previousSaved = [...savedItemIds];
-        const isSaved = savedItemIds.includes(id);
-        const next = isSaved
-          ? savedItemIds.filter((item) => item !== id)
-          : [id, ...savedItemIds.filter((item) => item !== id)].slice(0, 50);
-        
-        set({ savedItemIds: next });
-        showToast(isSaved ? 'Đã bỏ lưu món đồ' : 'Đã lưu món đồ thanh lý ❤️', '', 'success');
-        return !isSaved;
-      },
+      toggleSaveRoommate: id => toggleListing('roommate', id),
+      toggleSaveItem: id => toggleListing('marketplace', id),
 
       syncSavedRooms: async (userId) => {
+        const profileId = await resolveUserIdToUuid(userId);
+        if (!profileId || get().currentUser?.id !== userId) return;
+        const listings = supabase.from('saved_listings').select('kind,listing_id').eq('user_id', profileId)
+          .then(({data, error}) => {
+            if (error || !data || get().currentUser?.id !== userId) return;
+            set({
+              savedRoommateIds: data.filter(row => row.kind === 'roommate').map(row => row.listing_id),
+              savedItemIds: data.filter(row => row.kind === 'marketplace').map(row => row.listing_id),
+            });
+          });
+
         try {
           const rooms = await getSavedRooms(userId);
           const ids = rooms.filter(Boolean).map((r: any) => r.id);
-          set({ savedRoomIds: ids });
+          if (get().currentUser?.id === userId) set({ savedRoomIds: ids });
         } catch (err) {
           console.warn('[syncSavedRooms] Lỗi tải phòng đã lưu:', err);
         }
+        await listings;
       },
 
       blockUser: async (targetUserId, targetUserName) => {
@@ -1732,10 +1743,13 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
+      roomLoadState: 'loading',
       fetchInitialCloudData: async () => {
+        set({ roomLoadState: 'loading' });
         try {
-          const [cloudRooms, cloudBuildings, cloudRoommates, cloudItemsResult, cloudOwnerApps] = await Promise.all([
-            fetchRoomsFromSupabase(),
+          const [roomResult, cloudBuildings, cloudRoommates, cloudItemsResult, cloudOwnerApps] = await Promise.all([
+            fetchRoomsFromSupabase().then(rooms => ({ rooms, failed: false }))
+              .catch(() => ({ rooms: get().rooms, failed: true })),
             fetchBuildingsFromSupabase(),
             fetchRoommatesFromSupabase(),
             // Lỗi chợ đồ cũ không được làm mất dữ liệu phòng; lỗi được hiển thị riêng trên trang chợ
@@ -1744,6 +1758,8 @@ export const useAppStore = create<AppState>()(
               .catch((err: any) => ({ items: [] as MarketplaceItem[], error: (err?.message || 'Không thể tải danh sách chợ đồ cũ') as string | null })),
             getAllOwnerApplicationsAdmin().catch(() => [] as OwnerApplication[]),
           ]);
+          const cloudRooms = roomResult.rooms;
+          set({ roomLoadState: roomResult.failed ? 'error' : 'ready' });
           const cloudItems = cloudItemsResult.items;
 
           set((state) => {
@@ -1795,12 +1811,7 @@ export const useAppStore = create<AppState>()(
           });
         } catch (err) {
           console.warn('[useAppStore] Không thể tải dữ liệu cloud:', err);
-          set({
-            rooms: [],
-            buildings: [],
-            roommates: [],
-            marketplaceItems: [],
-          });
+          set({ roomLoadState: 'error' });
         }
       },
 

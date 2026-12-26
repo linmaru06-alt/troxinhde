@@ -40,7 +40,7 @@ export interface AuthUserProfile {
   phone?: string;
   role: AppUserRole;
   avatarUrl?: string;
-  ownerApplicationStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  ownerApplicationStatus?: 'none' | 'pending' | 'approved' | 'rejected' | 'needs_info';
   isDemoAccount?: boolean;
   createdAt?: string;
 }

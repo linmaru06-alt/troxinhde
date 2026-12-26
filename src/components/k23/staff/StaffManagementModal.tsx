@@ -33,7 +33,7 @@ export const StaffManagementModal: React.FC<StaffManagementModalProps> = ({
     { id: 'bld_3', name: 'Chung Cư Mini Đống Đa (Chùa Láng)' },
   ],
 }) => {
-  const { assignments, isLoading, addStaff, updatePermissions, removeStaff } = useK23StaffPermissions();
+  const { assignments, isLoading, addStaff, updatePermissions, removeStaff } = useK23StaffPermissions(isOpen);
 
   const [isAdding, setIsAdding] = useState(false);
   const [newStaffName, setNewStaffName] = useState('');

@@ -1,0 +1,231 @@
+"""Playwright regression tests. Start Vite preview on 127.0.0.1:4173 first.
+All remote HTTP and WebSocket connections are intercepted before navigation.
+"""
+
+import json
+import re
+import os
+from urllib.parse import urlsplit, parse_qs
+from playwright.sync_api import sync_playwright, expect
+
+base = "http://127.0.0.1:4173"
+room_id = "c0000000-0000-0000-0000-000000000001"
+owner_id = "00000000-0000-0000-0000-000000000002"
+rooms = [
+    dict(
+        id=room_id,
+        owner_id=owner_id,
+        title="Phòng kiểm thử",
+        room_number="101",
+        price=3500000,
+        area=25,
+        status="available",
+        verified=True,
+        owner_name="Chủ thử",
+        description="<b>Kiểm tra văn bản</b>",
+        room_images=[],
+        buildings={},
+    )
+]
+errors, orders, saved = [], [], []
+state = {"conflict": True, "reject_save": True}
+
+
+def intercept(route):
+    req = route.request
+    if req.url.startswith(base + "/"):
+        return route.continue_()
+    path = urlsplit(req.url).path
+    headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "*",
+        "Access-Control-Allow-Methods": "GET,HEAD,POST,DELETE,PATCH,OPTIONS",
+    }
+
+    def send(data, status=200):
+        return route.fulfill(status=status, headers=headers, json=data)
+
+    if req.method == "OPTIONS":
+        return send({})
+    if "/rest/v1/" not in path:
+        return send({}, 400)
+    table = path.split("/")[-1]
+    if table == "rooms":
+        return send(rooms)
+    if table == "saved_rooms":
+        if req.method == "GET":
+            return send(
+                (saved[0] if saved else None) if "room_id=eq." in req.url else saved
+            )
+        if state["reject_save"]:
+            return send({"message": "Không thể lưu"}, 403)
+        if req.method == "POST":
+            saved.append(req.post_data_json)
+            return send(saved[0], 201)
+        if req.method == "DELETE":
+            return send(saved.pop())
+    if table == "book_viewing_slot_atomic":
+        orders.append(req.post_data_json)
+        if state["conflict"]:
+            return send({"message": "SLOT_ALREADY_BOOKED"}, 409)
+        body = req.post_data_json
+        state["booking"] = dict(
+            id="booking-1",
+            room_id=room_id,
+            owner_id=owner_id,
+            renter_id=body["p_renter_id"],
+            requested_date=body["p_requested_date"],
+            requested_time=body["p_requested_time"],
+            renter_name="Renter E2E",
+            room_title=rooms[0]["title"],
+            rooms=rooms[0],
+            status="pending",
+            created_at="2026-01-01T00:00:00Z",
+        )
+        return send({"success": True, "booking_id": "booking-1"})
+    if (
+        table in ("view_owner_bookings", "viewing_requests")
+        and req.method == "GET"
+        and "booking" in state
+    ):
+        return send([state["booking"]])
+    if table == "transition_booking_status":
+        body = req.post_data_json
+        if body["p_booking_id"] != "booking-1" or body["p_actor_id"] != owner_id:
+            return send({"success": False})
+        state["booking"]["status"] = body["p_next_status"]
+        return send({"success": True})
+    if table == "viewing_requests" and req.method == "POST":
+        errors.append("Direct insert after RPC failure")
+    if table == "invoices":
+        return send(
+            [
+                {
+                    "id": "inv-1",
+                    "owner_id": owner_id,
+                    "room_id": room_id,
+                    "invoice_code": "TEST-001",
+                    "billing_month": 1,
+                    "billing_year": 2026,
+                    "status": "sent",
+                    "total_amount": 3500000,
+                    "paid_amount": 0,
+                    "remaining": 3500000,
+                }
+            ]
+        )
+    return send([])
+
+
+def page(role, width=1366):
+    t = browser.new_page(
+        service_workers="block", viewport={"width": width, "height": 850}
+    )
+    t.set_default_timeout(12000)
+    t.route("**/*", intercept)
+    t.route_web_socket("**/*", lambda ws: None)
+    t.on("pageerror", lambda error: errors.append(str(error)))
+    if role:
+        t.goto(base + "/dang-nhap")
+        t.get_by_text(role, exact=True).first.click()
+        t.wait_for_url(lambda url: "/dang-nhap" not in url)
+        t.reload()
+    return t
+
+
+def go(t, path):
+    t.goto(base + path, wait_until="domcontentloaded")
+    t.wait_for_timeout(600)
+    expect(t.get_by_text("Đã xảy ra sự cố", exact=True)).to_have_count(0)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        executable_path=os.getenv("CHROMIUM_PATH")
+        or (
+            "/usr/bin/chromium"
+            if not os.getenv("CI") and os.path.exists("/usr/bin/chromium")
+            else None
+        )
+    )
+    t = page(None, 360)
+    go(t, "/phong/" + room_id)
+    expect(t.get_by_text("Phòng kiểm thử", exact=True).first).to_be_visible()
+    go(t, "/chu-tro/hop-dong?tab=abc#x")
+    t.wait_for_url("**/dang-nhap?*")
+    assert parse_qs(urlsplit(t.url).query)["returnUrl"] == [
+        "/chu-tro/hop-dong?tab=abc#x"
+    ]
+    t.close()
+    print("PASS guest")
+    t = page("Người thuê")
+    go(t, "/admin")
+    expect(t.get_by_text("Không có quyền truy cập", exact=True)).to_be_visible()
+    go(t, "/tim-kiem")
+    heart = t.locator('button[aria-label="Lưu phòng"]:visible').first
+    heart.click()
+    expect(t.get_by_text("Không thể lưu phòng", exact=True).first).to_be_visible()
+    assert not saved
+    state["reject_save"] = False
+    heart.click()
+    expect(
+        t.get_by_text("Đã lưu phòng thành công ❤️", exact=True).first
+    ).to_be_visible()
+    assert saved[0]["room_id"] == room_id
+    go(t, "/dat-lich/" + room_id)
+    t.get_by_role("button", name=re.compile("14:00")).click()
+    t.evaluate("""() => { window.successSeen=false; new MutationObserver(()=>{
+      if(document.body.innerText.includes('Đặt Lịch Xem Phòng Thành Công')) window.successSeen=true;
+    }).observe(document.body,{subtree:true, childList:true}) }""")
+    submit = t.locator("button[type=submit]:visible").last
+    submit.click()
+    expect(
+        t.get_by_text("Khung giờ này vừa có người đặt!", exact=True).first
+    ).to_be_visible()
+    assert len(orders) == 1 and not t.evaluate("window.successSeen")
+    state["conflict"] = False
+    t.get_by_role("button", name=re.compile("15:30")).click()
+    submit.click()
+    expect(t.get_by_text("Đặt Lịch Xem Phòng Thành Công!", exact=True)).to_be_visible()
+    assert len(orders) == 2
+    go(t, "/thong-bao")
+    t.close()
+    print("PASS renter")
+    t = page("Chủ trọ")
+    go(t, "/chu-tro/hop-dong")
+    expect(t.get_by_text("Đã xảy ra sự cố", exact=True)).to_have_count(0)
+    go(t, "/chu-tro/lich-hen")
+    t.get_by_text("Danh sách", exact=True).first.click()
+    t.get_by_text("Chi tiết & Xử lý →", exact=True).first.click()
+    t.get_by_text("Xác nhận đón khách", exact=True).first.click()
+    t.wait_for_timeout(800)
+    assert state["booking"]["status"] == "confirmed"
+    go(t, "/chu-tro/hoa-don")
+    expect(t.locator("body")).to_contain_text("3.500.000")
+    import zipfile
+
+    with t.expect_download() as download:
+        t.get_by_text("Xuất Excel", exact=True).first.click()
+    with zipfile.ZipFile(download.value.path()) as workbook:
+        assert "xl/worksheets/sheet2.xml" in workbook.namelist()
+        assert b"TEST-001" in b"".join(
+            workbook.read(n) for n in workbook.namelist() if n.endswith(".xml")
+        )
+    go(t, "/chu-tro/thong-bao")
+    t.close()
+    print("PASS owner")
+    t = page("Người thuê")
+    go(t, "/lich-hen")
+    expect(t.get_by_text("Đã xác nhận", exact=True).first).to_be_visible()
+    t.close()
+    print("PASS cross-role booking and spreadsheet export")
+    t = page("Admin")
+    go(t, "/admin/kiem-duyet")
+    expect(t.locator("body")).to_contain_text("Trung Tâm Kiểm Duyệt")
+    t.get_by_text("Đăng xuất", exact=True).first.click()
+    t.wait_for_url(base + "/")
+    go(t, "/admin")
+    t.wait_for_url("**/dang-nhap?*")
+    print("PASS admin")
+    browser.close()
+    assert not errors, errors

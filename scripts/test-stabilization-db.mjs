@@ -1,0 +1,104 @@
+// Disposable PostgreSQL, no network or credentials. Only dependent tables are fixtures.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+const db = new PGlite();
+const sql = name => readFileSync('specs/stabilization/sql/'+name+'.sql','utf8');
+const users=['renter','owner','admin','other'];
+const ids=users.map((_,i)=>'00000000-0000-4000-8000-00000000000'+(i+1));
+try {
+  await db.exec(`
+    create role authenticated;
+    create role anon;
+    create schema auth;
+    create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+    create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('sub',current_setting('test.uid'))$$;
+    create table profiles(id uuid primary key, firebase_uid text unique);
+    create table saved_rooms(user_id uuid, room_id uuid);
+    alter table saved_rooms enable row level security;
+    create policy own on saved_rooms for all using(auth.uid()=user_id) with check(auth.uid()=user_id);
+    grant select,insert on saved_rooms to authenticated;
+    create table viewing_requests(id uuid primary key default gen_random_uuid(),room_id uuid,renter_id uuid,
+      owner_id uuid,requested_date date,requested_time text,contact_phone text,message text,status text,
+      updated_at timestamptz,owner_response_note text);
+  `);
+  for (const [i,user] of users.entries()) {
+    await db.query('insert into profiles values ($1,$2)',[ids[i],user]);
+  }
+  const files=await import('node:fs').then(fs=>fs.readdirSync('supabase/migrations'));
+  const load=prefix=>readFileSync('supabase/migrations/'+files.find(n=>n.startsWith(prefix)),'utf8');
+  const identity=load('032_');
+  const start=identity.indexOf('CREATE OR REPLACE FUNCTION public.current_profile_id()');
+  assert(start>=0);
+  await db.exec(identity.slice(start, identity.indexOf('$$;', start)+3));
+  await db.exec(sql('054_firebase_saves'));
+  await db.exec("set role authenticated; set test.uid='renter'");
+  await db.query('insert into saved_rooms values ($1,$2)',[ids[0],ids[2]]);
+  await db.query("insert into saved_listings values ($1,'roommate',$2,now())",[ids[0],ids[2]]);
+  await db.exec('reset role');
+  await db.exec(sql('054_firebase_saves'));
+  for (const user of users) {
+    await db.exec(`set role authenticated; set test.uid='${user}'`);
+    for (const table of ['saved_rooms','saved_listings']) {
+      assert.equal((await db.query('select * from '+table)).rows.length,user==='renter'?1:0);
+    }
+    await db.exec('reset role');
+  }
+  await db.exec('set role anon');
+  await assert.rejects(db.query('select * from saved_listings'),/permission denied/);
+  await db.exec('reset role');
+  await db.exec(load('045_slot'));
+  const fsm=load('047_booking');
+  await db.exec(fsm);
+  const bundle=readFileSync('specs/stabilization/TroXinh-Supabase.sql','utf8');
+  await assert.rejects(db.exec(bundle),/Thiếu cấu hình nền/);
+  await db.exec('rollback');
+  await db.exec(`
+    create function public.is_admin() returns boolean language sql as $$select current_setting('test.uid')='admin'$$;
+    create table rooms(id uuid primary key, owner_id uuid, title text);
+    create table notifications(user_id uuid,type text,title text,body text,cta_url text,cta_label text,is_read boolean);
+    grant select on booking_audit_logs to authenticated;
+    grant select,update,insert on viewing_requests to authenticated,anon;
+    create policy legacy on viewing_requests for all using(true);
+  `);
+  await db.query('insert into rooms values ($1,$2,$3)',[ids[2],ids[1],'Phòng thử']);
+  await db.exec(bundle);
+  await db.exec(bundle);
+  const act = i=>db.exec(`reset role; set role authenticated; set test.uid='${users[i]}'`);
+  const slot='14:00 - 15:00 (Chiều)';
+  const next='15:30 - 16:30 (Chiều)';
+  const book=async (i,time)=>(await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+1,$4,'test',null) as result",[ids[2],ids[i],ids[1],time])).rows[0].result;
+  await act(0);
+  await assert.rejects(book(3,slot),/insufficient_privilege|permission denied/);
+  const first=await book(0,slot);
+  assert.equal(first.success,true);
+  const id=first.booking_id;
+  await act(3);
+  assert.equal((await book(3,slot)).error_code,'SLOT_ALREADY_BOOKED');
+  assert.equal((await db.query('select * from viewing_requests')).rows.length,0);
+  assert.equal((await db.query('select * from occupied_viewing_slots($1,current_date+1)',[ids[2]])).rows[0].requested_time,slot);
+  const move=async (booking,status,i,note=null)=>(await db.query('select transition_booking_status($1,$2,$3,$4,null,$5) as result',[booking,status,ids[i],i===3?'renter':users[i],note])).rows[0].result;
+  await assert.rejects(move(id,'confirmed',1),/insufficient_privilege|permission denied/);
+  await assert.rejects(db.query("update viewing_requests set status='completed'"),/permission denied/);
+  const other=await book(3,next);
+  await act(1);
+  assert.equal((await move(id,'rescheduled',1,next)).success,true);
+  await act(0);
+  assert.equal((await move(id,'confirmed',0)).error_code,'SLOT_ALREADY_BOOKED');
+  await act(3);
+  assert.equal((await move(other.booking_id,'cancelled_by_renter',3)).success,true);
+  await act(0);
+  assert.equal((await move(id,'confirmed',0)).success,true);
+  assert.equal((await db.query('select requested_time from viewing_requests')).rows[0].requested_time,next);
+  assert.equal((await move(id,'confirmed',0)).success,false);
+  await act(1);
+  assert.equal((await move(id,'completed',1)).success,true);
+  await act(0);
+  assert.equal((await db.query('select * from booking_audit_logs')).rows.length,3);
+  await db.exec('reset role');
+  assert.equal((await db.query('select * from notifications')).rows.length,4);
+  assert.equal((await db.query('select * from saved_listings')).rows.length,1);
+  await db.exec('set role anon');
+  await assert.rejects(book(0,slot),/permission denied/);
+  console.log('PASS bundled migration twice, preflight, RLS, slots, reschedule, conflict, cancel, completion, audit and notifications');
+} finally { await db.close(); }

@@ -1,3 +1,4 @@
+import { safeReturnUrl } from '../lib/returnUrl';
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -12,7 +13,7 @@ export const RegisterPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { setCurrentUser, loginWithSocialUser, showToast } = useAppStore();
 
-  const returnUrl = searchParams.get('returnUrl') || searchParams.get('next');
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl') || searchParams.get('next'));
   const roleParam = (searchParams.get('role') || 'renter') as 'renter' | 'owner';
 
   // Mode: 'email' (Email & Mật khẩu) | 'phone' (Số điện thoại & OTP)

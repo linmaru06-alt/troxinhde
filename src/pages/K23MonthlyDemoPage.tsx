@@ -553,7 +553,7 @@ export const K23MonthlyDemoPage: React.FC = () => {
                   invoices,
                   contracts: demoContracts,
                   tenants: demoTenants,
-                });
+                }).catch(() => window.alert('Không thể xuất báo cáo Excel.'));
               }}
               className="p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition flex flex-col justify-between gap-2 cursor-pointer group"
             >

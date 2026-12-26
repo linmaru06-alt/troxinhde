@@ -92,7 +92,7 @@ try {
   );
   checkFileContains(
     'src/pages/OtpVerificationPage.tsx',
-    ['verifyPhoneOtp'],
+    ['confirmPhoneOtp(cleanCode)', 'confirmed.success'],
     ['Math.random()', 'Troxinh@2026', 'troxinh_pending_reg']
   );
 
@@ -103,10 +103,11 @@ try {
   checkFileNotExists('public/marketplace-banner.jpg');
   checkFileNotExists('public/marketplace-banner.webp');
   checkFileNotExists('public/roommate-banner.jpg');
-  checkFileNotExists('public/roommate-banner.webp');
+  checkFileContains('src/pages/RoommateListPage.tsx', ['/roommate-banner.webp']);
+  if (!fs.existsSync('public/roommate-banner.webp')) throw new Error('Thiếu banner trang ở ghép');
   checkFileContains(
     'vite.config.ts',
-    ['osm-tiles-cache', 'google-fonts-cache'],
+    ['images-cache', 'google-fonts-cache'],
     ['supabase.co/rest']
   );
 
