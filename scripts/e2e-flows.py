@@ -47,6 +47,12 @@ def intercept(route):
 
     if req.method == "OPTIONS":
         return send({})
+    # An owner demo profile with stale contact data must never become admin.
+    if path.endswith("/create-demo-token") and req.post_data_json.get("demoType") == "owner":
+        return send({"account": {
+            "uid": "demo_owner_troxinh", "app_role": "owner",
+            "name": "Chủ thử", "email": "admin@troxinh.vn",
+        }})
     if "/rest/v1/" not in path:
         return send({}, 400)
     table = path.split("/")[-1]
@@ -191,7 +197,17 @@ with sync_playwright() as p:
     go(t, "/thong-bao")
     t.close()
     print("PASS renter")
-    t = page("Chủ trọ")
+    t = page(None)
+    go(t, "/chu-tro")
+    t.wait_for_url("**/dang-nhap?*")
+    t.get_by_role("button", name="Chủ trọ", exact=True).click()
+    expect(t).to_have_url(base + "/chu-tro", timeout=12000)
+    expect(t.get_by_role("heading", name=re.compile("Xin chào"))).to_be_visible()
+    expect(t).to_have_url(base + "/chu-tro")
+    t.reload()
+    expect(t.get_by_role("heading", name=re.compile("Xin chào"))).to_be_visible()
+    expect(t).to_have_url(base + "/chu-tro")
+    print("PASS owner direct entry and reload")
     go(t, "/chu-tro/hop-dong")
     expect(t.get_by_text("Đã xảy ra sự cố", exact=True)).to_have_count(0)
     go(t, "/chu-tro/lich-hen")

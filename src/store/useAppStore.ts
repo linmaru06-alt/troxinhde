@@ -720,9 +720,12 @@ export const useAppStore = create<AppState>()(
       },
 
       loginWithSocialUser: (userData) => {
-        const isSuperAdmin = isAdminIdentifier(userData.email, userData.phone);
+        // Demo identities keep their assigned role even if profile contact fields change.
+        const demoOwner = userData.firebaseUid === 'demo_owner_troxinh';
+        const demoRenter = userData.firebaseUid === 'demo_renter_troxinh';
+        const isSuperAdmin = !demoOwner && !demoRenter && isAdminIdentifier(userData.email, userData.phone);
         const isLandlord = userData.email?.toLowerCase() === 'phuonglinh832005@gmail.com';
-        const userRole: 'user' | 'owner' | 'admin' = isSuperAdmin ? 'admin' : (isLandlord || userData.role === 'owner' ? 'owner' : userData.role === 'admin' ? 'admin' : 'user');
+        const userRole: 'user' | 'owner' | 'admin' = demoOwner ? 'owner' : demoRenter ? 'user' : isSuperAdmin ? 'admin' : (isLandlord || userData.role === 'owner' ? 'owner' : userData.role === 'admin' ? 'admin' : 'user');
         const userObj: User = {
           id: userData.id,
           firebaseUid: userData.firebaseUid,
@@ -738,11 +741,12 @@ export const useAppStore = create<AppState>()(
           ownerApplicationStatus: (isLandlord || userRole === 'owner') ? 'approved' : 'none',
           createdAt: new Date().toISOString(),
         };
+        const sameSession = get().currentUser?.id === userObj.id;
         set(state => state.currentUser?.id === userObj.id ? { currentUser: userObj } :
           { currentUser: userObj, savedRoomIds: [], savedRoommateIds: [], savedItemIds: [], notifications: [] });
         get().syncSavedRooms(userObj.id);
         get().syncBlocksAndHides(userObj.id);
-        get().showToast('Đăng nhập thành công! ✨', `Chào mừng ${userObj.name} quay lại.`, 'success');
+        if (!sameSession) get().showToast('Đăng nhập thành công! ✨', `Chào mừng ${userObj.name} quay lại.`, 'success');
       },
 
       registerUser: ({ name, phone, email, id, role }) => {

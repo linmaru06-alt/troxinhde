@@ -15,13 +15,11 @@ import {
   ArrowRight,
   ChevronLeft,
 } from 'lucide-react';
-import { isValidReturnUrl } from '../lib/auth/redirectAfterAuth';
-import { isPermittedAdmin } from '../lib/security/sessionIntegrity';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { loginWithSocialUser, showToast } = useAppStore();
+  const { loginWithSocialUser } = useAppStore();
 
   const returnUrl = safeReturnUrl(searchParams.get('returnUrl') || searchParams.get('next'));
   const roleParam = (searchParams.get('role') || 'renter') as 'renter' | 'owner';
@@ -49,20 +47,6 @@ export const LoginPage: React.FC = () => {
       isDemoAccount: Boolean(user.isDemoAccount),
     });
 
-    showToast('Đăng nhập thành công! 🎉', `Chào mừng ${user.name}`, 'success');
-
-    if (returnUrl && !returnUrl.startsWith('/dang-nhap') && !returnUrl.startsWith('/dang-ky') && returnUrl !== '/') {
-      navigate(returnUrl);
-    } else {
-      // Nếu là Chủ trọ (đã được duyệt) -> Tự động vào trang Tổng quan & Phòng của Chủ trọ
-      if (user.role === 'owner' || user.ownerApplicationStatus === 'approved' || user.email?.toLowerCase() === 'phuonglinh832005@gmail.com') {
-        navigate('/chu-tro');
-      } else if (isPermittedAdmin(user)) {
-        navigate('/admin');
-      } else {
-        navigate('/');
-      }
-    }
   };
 
   // 1. Social: Google
@@ -169,9 +153,12 @@ export const LoginPage: React.FC = () => {
   const handleQuickDemo = async (role: 'renter' | 'owner' | 'admin') => {
     setIsLoading(true);
     try {
+      setError('');
       const res = await loginWithDemoAccount(role);
       if (res.success && res.user) {
         handleFinishLogin(res.user);
+      } else {
+        setError(res.error || 'Không thể đăng nhập thử. Vui lòng thử lại.');
       }
     } finally {
       setIsLoading(false);
@@ -345,6 +332,7 @@ export const LoginPage: React.FC = () => {
               <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
+                  disabled={isLoading || !!isSocialLoading}
                   onClick={() => handleQuickDemo('renter')}
                   className="py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-[#006d37] text-[11px] font-bold rounded-xl border border-emerald-200 transition text-center cursor-pointer"
                 >
@@ -352,6 +340,7 @@ export const LoginPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={isLoading || !!isSocialLoading}
                   onClick={() => handleQuickDemo('owner')}
                   className="py-1.5 px-2 bg-blue-50 hover:bg-blue-100 text-[#006492] text-[11px] font-bold rounded-xl border border-blue-200 transition text-center cursor-pointer"
                 >
@@ -359,6 +348,7 @@ export const LoginPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={isLoading || !!isSocialLoading}
                   onClick={() => handleQuickDemo('admin')}
                   className="py-1.5 px-2 bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold rounded-xl border border-purple-200 transition text-center cursor-pointer"
                 >
