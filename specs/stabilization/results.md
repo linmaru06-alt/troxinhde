@@ -41,6 +41,6 @@
 
 ## Gói SQL
 
-[TroXinh-Supabase.sql](TroXinh-Supabase.sql) gộp 054 và 055 trong một giao dịch. Chỉ chạy bản gộp một lần, không cần chạy thêm hai tệp lẻ. Dùng SQL Editor trên đúng dự án đã sao lưu, đồng bộ thời điểm với bản web mới. Bản cũ ghi trực tiếp lịch hẹn có thể lỗi sau khi thay quyền. File không xóa bản ghi, có thay hàm, chính sách, quyền và ràng buộc trạng thái. Mốc nền cần có 032, 045, 047 và các bảng liên quan. Kiểm tra đầu file chỉ bao phủ một số điều kiện, chưa biết cấu trúc Supabase thật.
+[TroXinh-Supabase.sql](TroXinh-Supabase.sql) gộp 054 và 055 trong một giao dịch. Chỉ chạy bản gộp một lần, không cần chạy thêm hai tệp lẻ. Dùng SQL Editor trên đúng dự án đã sao lưu, đồng bộ thời điểm với bản web mới. Bản cũ ghi trực tiếp lịch hẹn có thể lỗi sau khi thay quyền. File không xóa bản ghi, có thay hàm, chính sách, quyền và ràng buộc trạng thái. Cần các hàm định danh 032 và bảng nghiệp vụ gốc. Gói tự bổ sung chỉ mục 045 và thành phần nhật ký 047 cần thiết nếu thiếu. Kiểm tra đầu file chỉ bao phủ một số điều kiện, chưa biết cấu trúc Supabase thật.
 
-Kết quả thành công là `Tro Xinh 054 + 055 OK`. Nếu báo lỗi, dừng và giữ nguyên thông báo lỗi để đối chiếu, không bỏ qua điều kiện kiểm tra. Đã xác nhận trường hợp thiếu cấu hình bị chặn, chạy gói hai lần và giữ dòng đã lưu trên PostgreSQL cục bộ. Tạo lại bằng `node scripts/bundle-stabilization-sql.mjs`, thử bằng `node scripts/test-stabilization-db.mjs`.
+Kết quả thành công là `7/7 ĐẠT`. Nếu báo lỗi, dừng và giữ nguyên thông báo lỗi để đối chiếu, không bỏ qua điều kiện kiểm tra. Đã xác nhận trường hợp thiếu cấu hình bị chặn, chạy gói hai lần và giữ dòng đã lưu trên PostgreSQL cục bộ. Tạo lại bằng `node scripts/bundle-stabilization-sql.mjs`, thử bằng `node scripts/test-stabilization-db.mjs`.

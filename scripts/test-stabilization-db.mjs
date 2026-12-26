@@ -62,8 +62,14 @@ try {
     create policy legacy on viewing_requests for all using(true);
   `);
   await db.query('insert into rooms values ($1,$2,$3)',[ids[2],ids[1],'Phòng thử']);
-  await db.exec(bundle);
-  await db.exec(bundle);
+  const report = bundle.slice(bundle.lastIndexOf('with checks'));
+  assert.equal((await db.query(report)).rows[0].ket_qua, 'CHƯA ĐỦ');
+  await assert.rejects(db.exec(bundle.replace('create policy booking_participants_only ', 'create policy invalid_test_policy ')), /Hủy cập nhật/);
+  assert.equal((await db.query("select to_regprocedure('public.occupied_viewing_slots(uuid,date)') as fn")).rows[0].fn, null);
+  for (let attempt=0; attempt<2; attempt++) {
+    const result = await db.exec(bundle);
+    assert.deepEqual(result.at(-1).rows[0], {so_muc_dat:'7/7',ket_qua:'ĐẠT',con_thieu:null});
+  }
   const act = i=>db.exec(`reset role; set role authenticated; set test.uid='${users[i]}'`);
   const slot='14:00 - 15:00 (Chiều)';
   const next='15:30 - 16:30 (Chiều)';
