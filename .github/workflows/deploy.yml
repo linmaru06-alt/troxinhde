@@ -43,8 +43,9 @@ jobs:
         run: |
           pip install playwright==1.56.0
           python -m playwright install chromium --with-deps
-          npm run preview -- --host 127.0.0.1 --strictPort &
-          trap 'kill $!' EXIT
+          node_modules/.bin/vite preview --host 127.0.0.1 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ > /dev/null
           python scripts/e2e-flows.py
           pids=()
