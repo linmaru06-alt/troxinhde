@@ -565,7 +565,7 @@ export const K23MonthlyDemoPage: React.FC = () => {
               </div>
               <div>
                 <span className="text-[11px] font-bold text-emerald-900 block">Xuất Excel (.xlsx)</span>
-                <span className="text-[10px] text-emerald-700">P1-02 • Tải 4 sheets</span>
+                <span className="text-[10px] text-emerald-700">P1-02 • Dòng tiền, thu tiền và khách thuê</span>
               </div>
             </button>
 
