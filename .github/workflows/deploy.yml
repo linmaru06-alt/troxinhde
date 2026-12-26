@@ -11,7 +11,7 @@ on:
 jobs:
   quality:
     name: Typecheck & Production Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -47,7 +47,12 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ > /dev/null
           python scripts/e2e-flows.py
-          for role in guest renter owner admin; do python scripts/e2e-routes.py "$role"; done
+          pids=()
+          for role in guest renter owner admin; do
+            python scripts/e2e-routes.py "$role" &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
