@@ -75,6 +75,11 @@ try {
       add column moderation_status text default 'approved', add column availability_status text default 'available',
       add column is_boosted boolean default false, add column boost_expires_at timestamptz;
     create table k23_expenses(owner_id uuid);
+    create table k23_tenants(id uuid primary key default gen_random_uuid(),owner_id uuid,full_name text,phone text,email text,id_card_number text,hometown text,vehicle_plate text,id_card_front_url text,id_card_back_url text);
+    create table k23_contracts(id uuid primary key default gen_random_uuid(),contract_code text,owner_id uuid,room_id uuid,tenant_id uuid,start_date date,end_date date,rent_amount numeric,deposit_amount numeric,payment_cycle_months int,payment_due_day int,status text,notes text,updated_at timestamptz);
+    grant select,insert,update on k23_contracts,k23_tenants,rooms to authenticated;
+    alter table rooms enable row level security;
+    create policy qa_rooms on rooms for all using(owner_id=current_profile_id());
     create policy own on k23_expenses using(owner_id=auth.uid());
   `);
   const report = bundle.slice(bundle.lastIndexOf('with checks'));
@@ -83,7 +88,7 @@ try {
   assert.equal((await db.query("select to_regprocedure('public.occupied_viewing_slots(uuid,date)') as fn")).rows[0].fn, null);
   for (let attempt=0; attempt<2; attempt++) {
     const result = await db.exec(bundle);
-    assert.deepEqual(result.at(-1).rows[0], {so_muc_dat:extended?'13/13':'7/7', ...(extended?{tin_het_han:0,phong_can_kiem_tra_toa:1}:{}),ket_qua:'ĐẠT',con_thieu:null});
+    assert.deepEqual(result.at(-1).rows[0], {so_muc_dat:extended?'14/14':'7/7', ...(extended?{tin_het_han:0,phong_can_kiem_tra_toa:1}:{}),ket_qua:'ĐẠT',con_thieu:null});
   }
   const act = i=>db.exec(`reset role; set role authenticated; set test.uid='${users[i]}'`);
   const slot='14:00 - 15:00 (Chiều)';
@@ -98,6 +103,15 @@ try {
     await assert.rejects(staff(),/row-level security/);
     await act(1);
     await staff();
+    const rpc=async(op,payload)=>(await db.query('select contract_056($1,$2) as c',[op,JSON.stringify(payload)])).rows[0].c;
+    const params={room_id:ids[2],tenant_name:'QA',tenant_phone:'0912345678',start_date:'2026-01-01',end_date:'2099-01-01',rent_amount:100,deposit_amount:50};
+    const contract=await rpc('create',params);
+    await assert.rejects(rpc('create',params),/đã có/);
+    assert.equal((await rpc('renew',{contract_id:contract.id,months:1})).end_date,'2099-02-01');
+    await act(0);
+    await assert.rejects(rpc('terminate',{contract_id:contract.id}));
+    await act(1);
+    assert.equal((await rpc('terminate',{contract_id:contract.id})).status,'terminated');
     await act(2);
     await approve();
     await assert.rejects(approve(),/no rows/);

@@ -34,7 +34,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
 
   const ownerId = currentUser?.id || 'user_owner_1';
 
-  const { expensesError, expenses, createExpense, deleteExpense, calculateNetProfit } = useK23Operations();
+  const { expensesError, expenses, createExpense, deleteExpense, calculateNetProfit } = useK23Operations(isOpen ? 'expenses' : null);
 
   const [isAddMode, setIsAddMode] = useState<boolean>(false);
 

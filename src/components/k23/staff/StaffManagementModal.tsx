@@ -33,7 +33,7 @@ export const StaffManagementModal: React.FC<StaffManagementModalProps> = ({
     { id: 'bld_3', name: 'Chung Cư Mini Đống Đa (Chùa Láng)' },
   ],
 }) => {
-  const { assignments, isLoading, addStaff, updatePermissions, removeStaff } = useK23StaffPermissions(isOpen);
+  const { assignments, loadError, refresh, isLoading, addStaff, updatePermissions, removeStaff } = useK23StaffPermissions(isOpen);
 
   const [isAdding, setIsAdding] = useState(false);
   const [newStaffName, setNewStaffName] = useState('');
@@ -220,6 +220,8 @@ export const StaffManagementModal: React.FC<StaffManagementModalProps> = ({
           {/* Bảng Danh Sách & Ma Trận Phân Quyền */}
           {isLoading ? (
             <div className="text-center py-8 text-xs text-slate-500">Đang tải danh sách nhân viên...</div>
+          ) : loadError ? (
+            <div role="alert">Không tải được danh sách nhân viên. <button onClick={refresh}>Thử lại</button></div>
           ) : assignments.length === 0 ? (
             <div className="text-center py-8 text-slate-400 text-xs bg-slate-50 rounded-2xl border border-dashed border-slate-200">
               Chưa có nhân viên nào được phân công. Hãy bấm "Thêm Nhân Viên Mới".

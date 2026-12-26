@@ -11,7 +11,7 @@ import {
 } from '../../lib/api/k23Operations';
 import { K23Issue, K23Expense } from '../../types/k23Operations';
 
-export function useK23Operations() {
+export function useK23Operations(active: 'issues' | 'expenses' | null = null) {
   const queryClient = useQueryClient();
   const { currentUser, showToast } = useAppStore();
   const ownerId = currentUser?.id || 'user_owner_1';
@@ -20,7 +20,7 @@ export function useK23Operations() {
   const issuesQuery = useQuery({
     queryKey: ['k23_issues', ownerId],
     queryFn: () => getOwnerIssues(ownerId),
-    enabled: !!ownerId,
+    enabled: !!currentUser?.id && active === 'issues',
     staleTime: 1000 * 60 * 2,
   });
 
@@ -28,7 +28,7 @@ export function useK23Operations() {
   const expensesQuery = useQuery({
     queryKey: ['k23_expenses', ownerId],
     queryFn: () => getOwnerExpenses(ownerId),
-    enabled: !!ownerId,
+    enabled: !!currentUser?.id && active === 'expenses',
     staleTime: 1000 * 60 * 2,
   });
 

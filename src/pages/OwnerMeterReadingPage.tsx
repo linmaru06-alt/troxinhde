@@ -302,7 +302,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
           {readingError || prevError || serviceError ? <p role="alert">Không tải được chỉ số hoặc biểu phí. Hãy thử lại.</p>
             : readingLoading || prevLoading || serviceLoading ? <p>Đang tải chỉ số…</p>
             : buildingRooms.length > 0 && (!elecService || !waterService) ? <p>Cần thiết lập biểu phí điện và nước trước khi chốt số.</p>
-            : <MeterReadingGrid
+            : <MeterReadingGrid key={selectedBuildingId + selectedYear + "-" + selectedMonth}
             rooms={buildingRooms.map((r) => ({
               id: r.id,
               room_number: r.roomNumber,

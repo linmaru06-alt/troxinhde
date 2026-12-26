@@ -24,7 +24,8 @@ if (extended) checks = checks.slice(0,-1) + `,
 ('056 - Xóa phòng', not has_table_privilege('anon','public.rooms','DELETE') and exists(select 1 from pg_policies where schemaname='public' and tablename='rooms' and policyname='room_delete_guard_056')),
 ('056 - Đẩy tin', exists(select 1 from pg_trigger where tgrelid='public.rooms'::regclass and tgname='guard_boost_056' and tgenabled='O')),
 ('056 - Nhân viên', exists(select 1 from pg_policies where schemaname='public' and tablename='k23_staff_assignments' and policyname='staff_boundary_056' and permissive='RESTRICTIVE')),
-('056 - Firebase', not exists(select 1 from pg_policies where schemaname='public' and tablename in ('messages','conversations','k23_issues','k23_expenses','meter_readings','building_services') and (qual like '%auth.uid()%' or with_check like '%auth.uid()%')))
+('056 - Hợp đồng', not has_function_privilege('anon','public.contract_056(text,jsonb)','EXECUTE')),
+('056 - Firebase', not exists(select 1 from pg_policies where schemaname='public' and tablename in ('messages','conversations','k23_issues','k23_expenses','k23_contracts','k23_tenants','meter_readings','building_services') and (qual like '%auth.uid()%' or with_check like '%auth.uid()%')))
 )`;
 // Use SQL string literals so editor-side parsing doesn't depend on nested dollar tags.
 const quote = text => "'" + text.replaceAll("'", "''") + "'";

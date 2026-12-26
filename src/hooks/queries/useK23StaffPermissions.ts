@@ -17,14 +17,17 @@ export function useK23StaffPermissions(enabled = true) {
   const ownerId = currentUser?.id || 'user_owner_1';
 
   const [assignments, setAssignments] = useState<K23StaffAssignment[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const loadAssignments = useCallback(async () => {
+    setLoadError(false);
     setIsLoading(true);
     try {
       const data = await getStaffAssignments(ownerId);
       setAssignments(data);
     } catch (err) {
+      setLoadError(true);
       setAssignments([]);
       showToast('Không tải được phân công nhân sự', 'Kiểm tra cấu hình K23.', 'error');
     } finally {
@@ -72,6 +75,7 @@ export function useK23StaffPermissions(enabled = true) {
 
   return {
     assignments,
+    loadError,
     isLoading,
     refresh: loadAssignments,
     addStaff,

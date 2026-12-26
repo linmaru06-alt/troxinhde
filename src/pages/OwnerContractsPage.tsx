@@ -78,6 +78,7 @@ export const OwnerContractsPage: React.FC = () => {
   const {
     contracts,
     tenants,
+    loadError,
     isLoadingContracts,
     createContract,
     renewContract,
@@ -172,7 +173,7 @@ export const OwnerContractsPage: React.FC = () => {
     >();
 
     // 1. Khởi tạo từ danh sách rooms trong store
-    (rooms || []).forEach((r) => {
+    (rooms || []).filter(r => r.ownerId === ownerId).forEach((r) => {
       map.set(r.id, {
         roomId: r.id,
         roomNumber: r.roomNumber || r.title || 'Phòng',
@@ -245,7 +246,7 @@ export const OwnerContractsPage: React.FC = () => {
     }
 
     return list;
-  }, [rooms, contracts, statusFilter, searchTerm]);
+  }, [rooms, contracts, statusFilter, searchTerm, ownerId]);
 
   // Phòng đang chọn ở Lớp 2 (Hỗ trợ cả mở URL trực tiếp lẫn điều hướng nội bộ)
   const activeRoomData = useMemo(() => {
@@ -355,6 +356,7 @@ export const OwnerContractsPage: React.FC = () => {
 
         {/* Nội dung chính */}
         <main className="flex-1 p-4 sm:p-8 max-w-7xl space-y-6 overflow-y-auto animate-in fade-in duration-200">
+          {loadError && <p role="alert" className="text-rose-700">Không tải được hợp đồng hoặc khách thuê. Kiểm tra cấu hình Supabase và thử lại.</p>}
           {/* 🌟 1. HEADER CHÍNH CỦA TRANG */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
             <div>
@@ -1075,8 +1077,8 @@ export const OwnerContractsPage: React.FC = () => {
                             type="button"
                             onClick={async () => {
                               if (confirm(`Xác nhận gia hạn hợp đồng ${activeContractData.contract_code} thêm 6 tháng?`)) {
-                                await renewContract({ contractId: activeContractData.id, additionalMonths: 6 });
-                                alert('Đã gia hạn thành công thêm 6 tháng!');
+                                const result = await renewContract({ contractId: activeContractData.id, additionalMonths: 6 });
+                                alert(result.success ? 'Đã gia hạn thành công thêm 6 tháng!' : result.error);
                               }
                             }}
                             className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold hover:bg-emerald-200 transition-colors cursor-pointer border border-emerald-300"
@@ -1246,7 +1248,8 @@ export const OwnerContractsPage: React.FC = () => {
                                   type="button"
                                   onClick={async () => {
                                     if (confirm(`Gia hạn hợp đồng ${c.contract_code} thêm 6 tháng?`)) {
-                                      await renewContract({ contractId: c.id, additionalMonths: 6 });
+                                      const result = await renewContract({ contractId: c.id, additionalMonths: 6 });
+                                      if (!result.success) alert(result.error);
                                     }
                                   }}
                                   title="Gia hạn hợp đồng 6 tháng"
@@ -1334,7 +1337,8 @@ export const OwnerContractsPage: React.FC = () => {
             onClose={() => setSelectedContractForSettlement(null)}
             contract={selectedContractForSettlement}
             onConfirmSettlement={async ({ contractId }) => {
-              await terminateContract(contractId);
+              const result = await terminateContract(contractId);
+              if (!result.success) throw new Error(result.error);
             }}
             onPostToMarketplace={() => {
               navigate('/chu-tro/phong/tao-moi');

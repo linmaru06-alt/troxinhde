@@ -211,9 +211,9 @@ export const BookingPage: React.FC = () => {
           <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto">
             <AlertCircle className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-black text-gray-900">Không tìm thấy phòng trọ</h2>
+          <h2 className="text-xl font-black text-gray-900">{room ? 'Phòng không còn nhận lịch' : 'Không tìm thấy phòng trọ'}</h2>
           <p className="text-xs text-gray-500 leading-relaxed">
-            Phòng trọ bạn đang cố gắng đặt lịch không tồn tại hoặc đã bị gỡ bỏ khỏi hệ thống.
+            Tin có thể đã hết hạn, bị ẩn hoặc phòng đã được thuê.
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <Link to="/tim-kiem">

@@ -30,7 +30,7 @@ export const IssueManagementModal: React.FC<IssueManagementModalProps> = ({ isOp
   const rooms = allRooms.filter(r => r.ownerId === currentUser?.id && buildings.some(b => b.id === r.buildingId));
   const ownerId = currentUser?.id || 'user_owner_1';
 
-  const { issuesError, issues, createIssue, updateIssueStatus } = useK23Operations();
+  const { issuesError, issues, createIssue, updateIssueStatus } = useK23Operations(isOpen ? 'issues' : null);
 
   const [statusFilter, setStatusFilter] = useState<'all' | IssueStatus>('all');
   const [isCreateMode, setIsCreateMode] = useState<boolean>(false);

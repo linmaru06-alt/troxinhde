@@ -57,6 +57,7 @@ export function useK23Tenants() {
   });
 
   return {
+    loadError: contractsQuery.isError || tenantsQuery.isError,
     contracts: contractsQuery.data || [],
     tenants: tenantsQuery.data || [],
     isLoadingContracts: contractsQuery.isLoading,

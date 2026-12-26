@@ -270,7 +270,7 @@ do ''
 declare pol record; clauses text;
 begin
   for pol in select * from pg_policies where schemaname=''''public''''
-    and tablename in (''''messages'''',''''conversations'''',''''k23_issues'''',''''k23_expenses'''',''''meter_readings'''',''''building_services'''')
+    and tablename in (''''messages'''',''''conversations'''',''''k23_issues'''',''''k23_expenses'''',''''k23_contracts'''',''''k23_tenants'''',''''meter_readings'''',''''building_services'''')
     and (qual like ''''%auth.uid()%'''' or with_check like ''''%auth.uid()%'''')
   loop
     clauses := coalesce('''' using ('''' || replace(pol.qual,''''auth.uid()'''',''''public.current_profile_id()'''') || '''')'''','''''''')
@@ -344,6 +344,71 @@ create policy staff_boundary_056 on public.k23_staff_assignments as restrictive 
     select 1 from public.buildings b where b.id=k23_staff_assignments.building_id and b.owner_id=public.current_profile_id()));
 create policy staff_owner_056 on public.k23_staff_assignments for all to authenticated
   using (owner_id=public.current_profile_id()) with check (owner_id=public.current_profile_id());
+-- All writes run under the caller''s RLS, in one transaction.
+create or replace function public.contract_056(op text, payload jsonb) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as ''
+declare
+  actor uuid := public.current_profile_id();
+  rid uuid;
+  tid uuid;
+  cid uuid;
+  result jsonb;
+  months integer;
+begin
+  if actor is null then raise insufficient_privilege; end if;
+  if op=''''create'''' then
+    rid := (payload->>''''room_id'''')::uuid;
+  else
+    cid := (payload->>''''contract_id'''')::uuid;
+    select room_id into strict rid from public.k23_contracts where id=cid and owner_id=actor;
+  end if;
+  perform 1 from public.rooms where id=rid and owner_id=actor for update;
+  if not found then raise insufficient_privilege; end if;
+  if op=''''create'''' then
+    if not coalesce((payload->>''''is_roommate_member'''')::boolean,false)
+       and exists(select 1 from public.k23_contracts where room_id=rid and status=''''active'''' and end_date>=current_date) then
+      raise exception ''''Phòng đã có hợp đồng đang hoạt động.'''';
+    end if;
+    if (payload->>''''end_date'''')::date <= (payload->>''''start_date'''')::date
+       or (payload->>''''rent_amount'''')::numeric < 0 or (payload->>''''deposit_amount'''')::numeric < 0 then
+      raise exception ''''Thời hạn hoặc số tiền không hợp lệ.'''';
+    end if;
+    tid := (payload->>''''tenant_id'''')::uuid;
+    if tid is null then
+      insert into public.k23_tenants(owner_id,full_name,phone,email,id_card_number,hometown,vehicle_plate,id_card_front_url,id_card_back_url)
+      values(actor,payload->>''''tenant_name'''',payload->>''''tenant_phone'''',payload->>''''tenant_email'''',payload->>''''tenant_id_card'''',
+        payload->>''''tenant_hometown'''',payload->>''''tenant_vehicle_plate'''',payload->>''''tenant_id_front_url'''',payload->>''''tenant_id_back_url'''')
+      returning id into strict tid;
+    elsif not exists(select 1 from public.k23_tenants where owner_id=actor and id=tid) then
+      raise insufficient_privilege;
+    end if;
+    insert into public.k23_contracts as c(contract_code,owner_id,room_id,tenant_id,start_date,end_date,rent_amount,deposit_amount,
+      payment_cycle_months,payment_due_day,status,notes)
+    values(''''HD-''''||left(gen_random_uuid()::text,8),actor,rid,tid,(payload->>''''start_date'''')::date,(payload->>''''end_date'''')::date,
+      (payload->>''''rent_amount'''')::numeric,(payload->>''''deposit_amount'''')::numeric,coalesce((payload->>''''payment_cycle_months'''')::int,1),
+      coalesce((payload->>''''payment_due_day'''')::int,5),''''active'''',payload->>''''notes'''')
+    returning to_jsonb(c) into strict result;
+    update public.rooms set status=''''rented'''',availability_status=''''rented'''' where id=rid and owner_id=actor;
+    if not found then raise insufficient_privilege; end if;
+  elsif op=''''renew'''' then
+    months := (payload->>''''months'''')::integer;
+    if months is null or months<=0 then raise exception ''''Số tháng không hợp lệ.''''; end if;
+    update public.k23_contracts as c set end_date=(end_date+make_interval(months=>months))::date,status=''''active'''',updated_at=now()
+      where id=cid and owner_id=actor and room_id=rid and status=''''active'''' returning to_jsonb(c) into strict result;
+  elsif op=''''terminate'''' then
+    update public.k23_contracts as c set status=''''terminated'''',updated_at=now()
+      where id=cid and owner_id=actor and room_id=rid and status<>''''terminated'''' returning to_jsonb(c) into strict result;
+    if not exists(select 1 from public.k23_contracts where room_id=rid and status=''''active'''' and end_date>=current_date) then
+      update public.rooms set status=''''available'''',availability_status=''''available'''' where id=rid and owner_id=actor;
+      if not found then raise insufficient_privilege; end if;
+    end if;
+  else raise exception ''''Thao tác hợp đồng không hợp lệ.'''';
+  end if;
+  return result;
+end;
+'';
+revoke execute on function public.contract_056(text,jsonb) from public,anon;
+grant execute on function public.contract_056(text,jsonb) to authenticated;
   if not exists (select 1 from pg_trigger where tgrelid=''public.booking_audit_logs''::regclass
       and tgname=''trg_booking_outbox_notify'') then
     create trigger trg_booking_outbox_notify after insert on public.booking_audit_logs
@@ -374,7 +439,8 @@ with checks(ten, ok) as (values
 (''056 - Xóa phòng'', not has_table_privilege(''anon'',''public.rooms'',''DELETE'') and exists(select 1 from pg_policies where schemaname=''public'' and tablename=''rooms'' and policyname=''room_delete_guard_056'')),
 (''056 - Đẩy tin'', exists(select 1 from pg_trigger where tgrelid=''public.rooms''::regclass and tgname=''guard_boost_056'' and tgenabled=''O'')),
 (''056 - Nhân viên'', exists(select 1 from pg_policies where schemaname=''public'' and tablename=''k23_staff_assignments'' and policyname=''staff_boundary_056'' and permissive=''RESTRICTIVE'')),
-(''056 - Firebase'', not exists(select 1 from pg_policies where schemaname=''public'' and tablename in (''messages'',''conversations'',''k23_issues'',''k23_expenses'',''meter_readings'',''building_services'') and (qual like ''%auth.uid()%'' or with_check like ''%auth.uid()%'')))
+(''056 - Hợp đồng'', not has_function_privilege(''anon'',''public.contract_056(text,jsonb)'',''EXECUTE'')),
+(''056 - Firebase'', not exists(select 1 from pg_policies where schemaname=''public'' and tablename in (''messages'',''conversations'',''k23_issues'',''k23_expenses'',''k23_contracts'',''k23_tenants'',''meter_readings'',''building_services'') and (qual like ''%auth.uid()%'' or with_check like ''%auth.uid()%'')))
 )
   select string_agg(ten, '', '') from checks where ok is not true);
   if missing is not null then
@@ -402,7 +468,8 @@ with checks(ten, ok) as (values
 ('056 - Xóa phòng', not has_table_privilege('anon','public.rooms','DELETE') and exists(select 1 from pg_policies where schemaname='public' and tablename='rooms' and policyname='room_delete_guard_056')),
 ('056 - Đẩy tin', exists(select 1 from pg_trigger where tgrelid='public.rooms'::regclass and tgname='guard_boost_056' and tgenabled='O')),
 ('056 - Nhân viên', exists(select 1 from pg_policies where schemaname='public' and tablename='k23_staff_assignments' and policyname='staff_boundary_056' and permissive='RESTRICTIVE')),
-('056 - Firebase', not exists(select 1 from pg_policies where schemaname='public' and tablename in ('messages','conversations','k23_issues','k23_expenses','meter_readings','building_services') and (qual like '%auth.uid()%' or with_check like '%auth.uid()%')))
+('056 - Hợp đồng', not has_function_privilege('anon','public.contract_056(text,jsonb)','EXECUTE')),
+('056 - Firebase', not exists(select 1 from pg_policies where schemaname='public' and tablename in ('messages','conversations','k23_issues','k23_expenses','k23_contracts','k23_tenants','meter_readings','building_services') and (qual like '%auth.uid()%' or with_check like '%auth.uid()%')))
 )
 select count(*) filter (where ok) || '/' || count(*) as so_muc_dat,
   case when bool_and(ok is true) then 'ĐẠT' else 'CHƯA ĐỦ' end as ket_qua,
