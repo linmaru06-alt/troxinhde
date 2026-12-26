@@ -39,6 +39,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
 }) => {
   const [rows, setRows] = useState<RoomReadingRow[]>([]);
   const [activeMobileIndex, setActiveMobileIndex] = useState(0);
+  const [saveError, setSaveError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Initialize rows from rooms + readings
@@ -113,9 +114,12 @@ export const MeterReadingGrid: React.FC<Props> = ({
   };
 
   const handleSaveAll = async () => {
+    setSaveError(false);
     setIsSaving(true);
     try {
       await onSave(rows);
+    } catch {
+      setSaveError(true);
     } finally {
       setIsSaving(false);
     }
@@ -123,9 +127,12 @@ export const MeterReadingGrid: React.FC<Props> = ({
 
   const handleGenerateInvoicesClick = async () => {
     if (!onGenerateInvoices) return;
+    setSaveError(false);
     setIsSaving(true);
     try {
       await onGenerateInvoices(rows);
+    } catch {
+      setSaveError(true);
     } finally {
       setIsSaving(false);
     }
@@ -153,6 +160,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
+      {saveError && <p role="alert">Không thể hoàn tất. Kiểm tra lại chỉ số và hóa đơn đã lưu trước khi thử lại.</p>}
       {/* Metrics Banner */}
       <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-6 text-sm">

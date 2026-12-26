@@ -13,7 +13,7 @@ import { K23Issue, K23Expense } from '../../types/k23Operations';
 
 export function useK23Operations() {
   const queryClient = useQueryClient();
-  const { currentUser } = useAppStore();
+  const { currentUser, showToast } = useAppStore();
   const ownerId = currentUser?.id || 'user_owner_1';
 
   // 1. Query Sự cố (Issues)
@@ -34,6 +34,7 @@ export function useK23Operations() {
 
   // 3. Mutation Tạo sự cố mới
   const createIssueMutation = useMutation({
+    onError: () => showToast('Không thể lưu thay đổi K23', 'Kiểm tra dữ liệu và thử lại.', 'error'),
     mutationFn: (issue: Omit<K23Issue, 'id' | 'created_at'>) => createK23Issue(issue),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['k23_issues', ownerId] });
@@ -42,6 +43,7 @@ export function useK23Operations() {
 
   // 4. Mutation Cập nhật trạng thái sự cố
   const updateIssueStatusMutation = useMutation({
+    onError: () => showToast('Không thể lưu thay đổi K23', 'Kiểm tra dữ liệu và thử lại.', 'error'),
     mutationFn: ({
       issueId,
       status,
@@ -61,6 +63,7 @@ export function useK23Operations() {
 
   // 5. Mutation Tạo chi phí vận hành
   const createExpenseMutation = useMutation({
+    onError: () => showToast('Không thể lưu thay đổi K23', 'Kiểm tra dữ liệu và thử lại.', 'error'),
     mutationFn: (exp: Omit<K23Expense, 'id' | 'created_at'>) => createK23Expense(exp),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['k23_expenses', ownerId] });
@@ -69,6 +72,7 @@ export function useK23Operations() {
 
   // 6. Mutation Xóa chi phí
   const deleteExpenseMutation = useMutation({
+    onError: () => showToast('Không thể lưu thay đổi K23', 'Kiểm tra dữ liệu và thử lại.', 'error'),
     mutationFn: (expenseId: string) => deleteK23Expense(expenseId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['k23_expenses', ownerId] });
@@ -76,6 +80,7 @@ export function useK23Operations() {
   });
 
   return {
+    issuesError: issuesQuery.isError, expensesError: expensesQuery.isError,
     issues: issuesQuery.data || [],
     expenses: expensesQuery.data || [],
     isLoadingIssues: issuesQuery.isLoading,

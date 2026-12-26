@@ -1,3 +1,4 @@
+import { isPublicRoom } from '../lib/roomSearch';
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useRealtimeRoomStatus } from "../hooks/useRealtimeRoomStatus";
@@ -90,7 +91,7 @@ export const RoomDetailPage: React.FC = () => {
     return (rooms || [])
       .filter(
         (r) =>
-          r.id !== room.id &&
+          isPublicRoom(r) && r.id !== room.id &&
           (r.status === "Còn trống" || (r as any).status === "available") &&
           (r.district === room.district || Math.abs(r.price - room.price) <= 1000000)
       )
@@ -101,7 +102,7 @@ export const RoomDetailPage: React.FC = () => {
     room?.status === "Đã cho thuê" ||
     room?.status === "Đã ẩn" ||
     room?.status === "Chờ duyệt";
-  const isOwner = currentUser?.id === room?.ownerId;
+  const isOwner = !!currentUser?.id && currentUser.id === room?.ownerId;
   const isAdmin = currentUser?.role === "admin";
   const canView = room && (!isUnavailable || isOwner || isAdmin);
 
@@ -1074,9 +1075,9 @@ export const RoomDetailPage: React.FC = () => {
 
             {/* Action Buttons (Desktop Sidebar Only - Mobile uses fixed Bottom CTA) */}
             <div className="hidden lg:flex flex-col space-y-2.5">
-              {isUnavailable ? (
+              {!isPublicRoom(room) ? (
                 <div className="p-3 bg-rose-50 text-rose-700 rounded-xl text-center text-sm font-bold border border-rose-200">
-                  Phòng này hiện không có sẵn (Trạng thái: {room.status})
+                  Phòng này hiện không có sẵn (Trạng thái: {listingStatus?.isExpired ? 'Hết hạn' : room.status})
                 </div>
               ) : (
                 <>
@@ -1220,9 +1221,9 @@ export const RoomDetailPage: React.FC = () => {
               <Heart className={`w-5 h-5 ${isSaved ? "fill-current" : ""}`} />
             </button>
 
-            {isUnavailable ? (
+            {!isPublicRoom(room) ? (
               <div className="flex-1 p-2.5 bg-rose-50 text-rose-700 rounded-xl text-center text-xs font-bold border border-rose-200">
-                Phòng đã thuê/ẩn
+                Phòng đã thuê, ẩn hoặc hết hạn
               </div>
             ) : (
               <>

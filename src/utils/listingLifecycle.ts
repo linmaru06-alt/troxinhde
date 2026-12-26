@@ -48,12 +48,14 @@ export function calculateListingStatus(room?: Room | null): ListingStatusDetail 
   }
 
   const now = new Date();
-  const rawPublished = room.publishedAt || room.createdAt || new Date().toISOString();
+  const row = room as Room & { published_at?: string; created_at?: string; expires_at?: string };
+  const rawPublished = room.publishedAt || row.published_at || room.createdAt || row.created_at || new Date().toISOString();
   const publishedDate = new Date(rawPublished);
   const validPublishedTime = isNaN(publishedDate.getTime()) ? now.getTime() : publishedDate.getTime();
 
-  const expirationDate = room.expiresAt && !isNaN(new Date(room.expiresAt).getTime())
-    ? new Date(room.expiresAt)
+  const expiry = room.expiresAt || row.expires_at;
+  const expirationDate = expiry && !isNaN(new Date(expiry).getTime())
+    ? new Date(expiry)
     : new Date(validPublishedTime + LISTING_CONSTANTS.DEFAULT_LIFESPAN_DAYS * 24 * 60 * 60 * 1000);
 
   const archiveExpirationDate = room.archivedUntil && !isNaN(new Date(room.archivedUntil).getTime())
@@ -63,7 +65,7 @@ export function calculateListingStatus(room?: Room | null): ListingStatusDetail 
   const diffMs = expirationDate.getTime() - now.getTime();
   const daysRemaining = isNaN(diffMs) ? 0 : Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 
-  const isExpired = room.status === 'Hết hạn' || now >= expirationDate;
+  const isExpired = room.status === 'Hết hạn' || String(room.status) === 'expired' || now >= expirationDate;
   const isNearExpiry = !isExpired && daysRemaining <= LISTING_CONSTANTS.REMINDER_BEFORE_DAYS;
   const isDeleted = now >= archiveExpirationDate;
   const isInArchive = isExpired && !isDeleted;

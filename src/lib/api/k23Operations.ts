@@ -112,22 +112,16 @@ export async function getOwnerIssues(ownerId: string): Promise<K23Issue[]> {
   if (!ownerId) return [];
 
   if (isSupabaseConfigured) {
-    try {
-      const cleanOwnerId = await resolveUserIdToUuid(ownerId);
-      const { data, error } = await supabase
+    const cleanOwnerId = await resolveUserIdToUuid(ownerId);
+    const { data, error } = await supabase
         .from('k23_issues')
         .select('*')
         .eq('owner_id', cleanOwnerId)
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        return data as K23Issue[];
-      }
-    } catch {
-      // fallback
-    }
+    if (error) throw error;
+    return data ?? [];
   }
-
   return localIssues;
 }
 
@@ -135,6 +129,12 @@ export async function getOwnerIssues(ownerId: string): Promise<K23Issue[]> {
  * Tạo sự cố phòng mới
  */
 export async function createK23Issue(issue: Omit<K23Issue, 'id' | 'created_at'>): Promise<K23Issue> {
+  if (isSupabaseConfigured) {
+    const owner_id = await resolveUserIdToUuid(issue.owner_id);
+    const {data,error} = await supabase.from('k23_issues').insert({...issue, owner_id}).select().single();
+    if (error) throw error;
+    return data;
+  }
   const newIssue: K23Issue = {
     ...issue,
     id: `issue_${Date.now()}`,
@@ -142,18 +142,6 @@ export async function createK23Issue(issue: Omit<K23Issue, 'id' | 'created_at'>)
   };
 
   localIssues.unshift(newIssue);
-
-  if (isSupabaseConfigured) {
-    try {
-      const cleanOwnerId = await resolveUserIdToUuid(issue.owner_id);
-      await supabase.from('k23_issues').insert({
-        ...newIssue,
-        owner_id: cleanOwnerId,
-      });
-    } catch {
-      // ignore
-    }
-  }
 
   return newIssue;
 }
@@ -196,8 +184,7 @@ export async function updateK23IssueStatus(
   }
 
   if (isSupabaseConfigured) {
-    try {
-      await supabase
+    const {error} = await supabase
         .from('k23_issues')
         .update({
           status,
@@ -205,12 +192,9 @@ export async function updateK23IssueStatus(
           repair_cost: repairCost,
           resolved_at: status === 'resolved' ? new Date().toISOString() : null,
         })
-        .eq('id', issueId);
-    } catch {
-      // ignore
-    }
+        .eq('id', issueId).select('id').single();
+    if (error) throw error;
   }
-
   return { success: true };
 }
 
@@ -221,22 +205,16 @@ export async function getOwnerExpenses(ownerId: string): Promise<K23Expense[]> {
   if (!ownerId) return [];
 
   if (isSupabaseConfigured) {
-    try {
-      const cleanOwnerId = await resolveUserIdToUuid(ownerId);
-      const { data, error } = await supabase
+    const cleanOwnerId = await resolveUserIdToUuid(ownerId);
+    const { data, error } = await supabase
         .from('k23_expenses')
         .select('*')
         .eq('owner_id', cleanOwnerId)
         .order('expense_date', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        return data as K23Expense[];
-      }
-    } catch {
-      // fallback
-    }
+    if (error) throw error;
+    return data ?? [];
   }
-
   return localExpenses;
 }
 
@@ -244,6 +222,12 @@ export async function getOwnerExpenses(ownerId: string): Promise<K23Expense[]> {
  * Tạo bản ghi chi phí vận hành mới
  */
 export async function createK23Expense(expense: Omit<K23Expense, 'id' | 'created_at'>): Promise<K23Expense> {
+  if (isSupabaseConfigured) {
+    const owner_id = await resolveUserIdToUuid(expense.owner_id);
+    const {data,error} = await supabase.from('k23_expenses').insert({...expense, owner_id}).select().single();
+    if (error) throw error;
+    return data;
+  }
   const newExp: K23Expense = {
     ...expense,
     id: `exp_${Date.now()}`,
@@ -251,18 +235,6 @@ export async function createK23Expense(expense: Omit<K23Expense, 'id' | 'created
   };
 
   localExpenses.unshift(newExp);
-
-  if (isSupabaseConfigured) {
-    try {
-      const cleanOwnerId = await resolveUserIdToUuid(expense.owner_id);
-      await supabase.from('k23_expenses').insert({
-        ...newExp,
-        owner_id: cleanOwnerId,
-      });
-    } catch {
-      // ignore
-    }
-  }
 
   return newExp;
 }
@@ -274,13 +246,9 @@ export async function deleteK23Expense(expenseId: string): Promise<{ success: bo
   localExpenses = localExpenses.filter((e) => e.id !== expenseId);
 
   if (isSupabaseConfigured) {
-    try {
-      await supabase.from('k23_expenses').delete().eq('id', expenseId);
-    } catch {
-      // ignore
-    }
+    const {error} = await supabase.from('k23_expenses').delete().eq('id', expenseId).select('id').single();
+    if (error) throw error;
   }
-
   return { success: true };
 }
 

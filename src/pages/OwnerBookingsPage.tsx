@@ -116,7 +116,7 @@ export const OwnerBookingsPage: React.FC = () => {
 
       // Add local store bookings for owner's rooms if not in cloud
       storeBookings.forEach((lb) => {
-        const isMyRoom = myRoomIds.includes(lb.roomId) || lb.renterId !== currentUser.id;
+        const isMyRoom = myRoomIds.includes(lb.roomId) && lb.renterId !== currentUser.id;
         if (isMyRoom && !mergedMap.has(lb.id)) {
           mergedMap.set(lb.id, {
             id: lb.id,

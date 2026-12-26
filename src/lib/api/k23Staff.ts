@@ -102,7 +102,9 @@ export async function createStaffAssignment(
       .from('k23_staff_assignments')
       .insert({
         building_id: newStaff.building_id,
-        staff_user_id: newStaff.staff_user_id,
+        staff_name: newStaff.staff_name,
+        staff_phone: newStaff.staff_phone,
+        building_name: newStaff.building_name,
         owner_id: newStaff.owner_id,
         role_type: newStaff.role_type,
         can_record_meter: newStaff.can_record_meter,

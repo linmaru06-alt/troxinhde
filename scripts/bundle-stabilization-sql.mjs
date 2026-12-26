@@ -1,11 +1,31 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const dir = 'specs/stabilization/';
 const read = name => readFileSync(dir+'sql/'+name+'.sql','utf8');
-const body = ['054_firebase_saves', '055_booking_participants'].map(name =>
+const extended = process.argv.includes('--056');
+let body = ['054_firebase_saves', '055_booking_participants', ...(extended ? ['056_e2e'] : [])].map(name =>
   '-- '+name+'\n'+read(name).replace(/^begin;$/m,'').replace(/commit;\s*$/,'').trim()
 ).join('\n');
-const checks = read('checks').split('select ten as hang_muc')[0].trim();
+if (extended) body = body.replace('  if not public.valid_viewing_slot(p_requested_time)',() => `  if coalesce(p_contact_phone,'') !~ '^0[35789][0-9]{8}$' then
+    return jsonb_build_object('success',false,'message','Số điện thoại không hợp lệ.');
+  end if;
+  perform 1 from public.rooms where id=p_room_id and owner_id=p_owner_id
+    and moderation_status='approved' and status in ('available','Còn trống')
+    and availability_status is distinct from 'rented'
+    and coalesce(expires_at,coalesce(published_at,created_at)+interval '30 days') > now() for share;
+  if not found then
+    return jsonb_build_object('success',false,'message','Phòng không còn nhận lịch.');
+  end if;
+  if not public.valid_viewing_slot(p_requested_time)`);
+let checks = read('checks').split('select ten as hang_muc')[0].trim();
 
+if (extended) checks = checks.slice(0,-1) + `,
+('056 - Lịch', exists(select 1 from pg_proc where oid=to_regprocedure('public.book_viewing_slot_atomic(uuid,uuid,uuid,date,text,text,text)') and prosrc like '%expires_at%' and prosrc like '%35789%')),
+('056 - Duyệt chủ trọ', not has_function_privilege('anon','public.approve_owner_056(uuid,text)','EXECUTE')),
+('056 - Xóa phòng', not has_table_privilege('anon','public.rooms','DELETE') and exists(select 1 from pg_policies where schemaname='public' and tablename='rooms' and policyname='room_delete_guard_056')),
+('056 - Đẩy tin', exists(select 1 from pg_trigger where tgrelid='public.rooms'::regclass and tgname='guard_boost_056' and tgenabled='O')),
+('056 - Nhân viên', exists(select 1 from pg_policies where schemaname='public' and tablename='k23_staff_assignments' and policyname='staff_boundary_056' and permissive='RESTRICTIVE')),
+('056 - Firebase', not exists(select 1 from pg_policies where schemaname='public' and tablename in ('messages','conversations','k23_issues','k23_expenses','meter_readings','building_services') and (qual like '%auth.uid()%' or with_check like '%auth.uid()%')))
+)`;
 // Use SQL string literals so editor-side parsing doesn't depend on nested dollar tags.
 const quote = text => "'" + text.replaceAll("'", "''") + "'";
 const block = `declare
@@ -85,13 +105,15 @@ ${body.replace(/\$\$([\s\S]*?)\$\$/g, (_, sql) => quote(sql))}
   end if;
   notify pgrst, 'reload schema';
 end;`;
-writeFileSync(dir+'TroXinh-Supabase.sql', `-- BAT DAU TRO XINH V2
+writeFileSync(dir+(extended ? 'TROXINH_FIX_056_ALL_IN_ONE.sql' : 'TroXinh-Supabase.sql'), `-- BAT DAU TRO XINH ${extended ? '056' : 'V2'}
 do ${quote(block)};
 
 ${checks}
 select count(*) filter (where ok) || '/' || count(*) as so_muc_dat,
   case when bool_and(ok is true) then 'ĐẠT' else 'CHƯA ĐỦ' end as ket_qua,
-  string_agg(ten, ', ') filter (where ok is not true) as con_thieu
+  string_agg(ten, ', ') filter (where ok is not true) as con_thieu${extended ? `,
+  (select count(*) from public.rooms r where r.expires_at <= now()) as tin_het_han,
+  (select count(*) from public.rooms r where not exists (select 1 from public.buildings b where b.id=r.building_id and b.owner_id=r.owner_id)) as phong_can_kiem_tra_toa` : ''}
 from checks;
--- HET TRO XINH V2
+-- HET TRO XINH ${extended ? '056' : 'V2'}
 `);

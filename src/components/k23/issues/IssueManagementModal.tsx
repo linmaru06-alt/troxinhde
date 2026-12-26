@@ -25,10 +25,12 @@ interface IssueManagementModalProps {
 }
 
 export const IssueManagementModal: React.FC<IssueManagementModalProps> = ({ isOpen, onClose }) => {
-  const { currentUser, buildings, rooms } = useAppStore();
+  const { showToast, currentUser, buildings: allBuildings, rooms: allRooms } = useAppStore();
+  const buildings = allBuildings.filter(b => b.ownerId === currentUser?.id);
+  const rooms = allRooms.filter(r => r.ownerId === currentUser?.id && buildings.some(b => b.id === r.buildingId));
   const ownerId = currentUser?.id || 'user_owner_1';
 
-  const { issues, createIssue, updateIssueStatus } = useK23Operations();
+  const { issuesError, issues, createIssue, updateIssueStatus } = useK23Operations();
 
   const [statusFilter, setStatusFilter] = useState<'all' | IssueStatus>('all');
   const [isCreateMode, setIsCreateMode] = useState<boolean>(false);
@@ -46,6 +48,7 @@ export const IssueManagementModal: React.FC<IssueManagementModalProps> = ({ isOp
   const [actualRepairCost, setActualRepairCost] = useState<number>(0);
 
   if (!isOpen) return null;
+  if (issuesError) return <div role="alert" className="fixed inset-10 z-[100] bg-white p-6">Không tải được dữ liệu K23. <button onClick={onClose}>Đóng</button></div>;
 
   const filteredIssues = issues.filter((iss) => {
     if (statusFilter !== 'all' && iss.status !== statusFilter) return false;
@@ -59,8 +62,12 @@ export const IssueManagementModal: React.FC<IssueManagementModalProps> = ({ isOp
     const room = rooms.find((r) => r.id === selectedRoomId);
     const building = buildings.find((b) => b.id === room?.buildingId);
 
+    if (!room || !building) {
+      showToast('Phòng chưa liên kết với tòa nhà của bạn', 'Kiểm tra lại thông tin phòng.', 'error');
+      return;
+    }
     await createIssue({
-      building_id: building?.id || 'bld_1',
+      building_id: building.id,
       building_name: building?.name || 'Tòa nhà',
       room_id: selectedRoomId,
       room_number: room?.roomNumber || room?.title || 'Phòng',

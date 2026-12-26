@@ -50,7 +50,8 @@ try {
   await db.exec(load('045_slot'));
   const fsm=load('047_booking');
   await db.exec(fsm);
-  const bundle=readFileSync('specs/stabilization/TroXinh-Supabase.sql','utf8');
+  const extended = process.argv.includes('--056');
+  const bundle=readFileSync('specs/stabilization/'+(extended ? 'TROXINH_FIX_056_ALL_IN_ONE.sql' : 'TroXinh-Supabase.sql'),'utf8');
   await assert.rejects(db.exec(bundle),/Thiếu cấu hình nền/);
   await db.exec('rollback');
   await db.exec(`
@@ -62,20 +63,54 @@ try {
     create policy legacy on viewing_requests for all using(true);
   `);
   await db.query('insert into rooms values ($1,$2,$3)',[ids[2],ids[1],'Phòng thử']);
+  if (extended) await db.exec(`
+    alter table profiles add column role text, add column app_role text, add column updated_at timestamptz, add column owner_application_status text;
+    create table owner_applications(id uuid primary key,user_id uuid,status text, reviewed_at timestamptz);
+    create table buildings(id uuid primary key,owner_id uuid);
+    grant select on buildings to authenticated;
+    insert into buildings values ('${ids[0]}','${ids[1]}');
+    insert into owner_applications values ('${ids[0]}','${ids[3]}','pending',null);
+    alter table rooms add column building_id uuid, add column published_at timestamptz, add column created_at timestamptz default now(),
+      add column expires_at timestamptz default now()+interval '30 days', add column status text default 'available',
+      add column moderation_status text default 'approved', add column availability_status text default 'available',
+      add column is_boosted boolean default false, add column boost_expires_at timestamptz;
+    create table k23_expenses(owner_id uuid);
+    create policy own on k23_expenses using(owner_id=auth.uid());
+  `);
   const report = bundle.slice(bundle.lastIndexOf('with checks'));
-  assert.equal((await db.query(report)).rows[0].ket_qua, 'CHƯA ĐỦ');
+  if (!extended) assert.equal((await db.query(report)).rows[0].ket_qua, 'CHƯA ĐỦ');
   await assert.rejects(db.exec(bundle.replace('create policy booking_participants_only ', 'create policy invalid_test_policy ')), /Hủy cập nhật/);
   assert.equal((await db.query("select to_regprocedure('public.occupied_viewing_slots(uuid,date)') as fn")).rows[0].fn, null);
   for (let attempt=0; attempt<2; attempt++) {
     const result = await db.exec(bundle);
-    assert.deepEqual(result.at(-1).rows[0], {so_muc_dat:'7/7',ket_qua:'ĐẠT',con_thieu:null});
+    assert.deepEqual(result.at(-1).rows[0], {so_muc_dat:extended?'13/13':'7/7', ...(extended?{tin_het_han:0,phong_can_kiem_tra_toa:1}:{}),ket_qua:'ĐẠT',con_thieu:null});
   }
   const act = i=>db.exec(`reset role; set role authenticated; set test.uid='${users[i]}'`);
   const slot='14:00 - 15:00 (Chiều)';
   const next='15:30 - 16:30 (Chiều)';
-  const book=async (i,time)=>(await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+1,$4,'test',null) as result",[ids[2],ids[i],ids[1],time])).rows[0].result;
+  const book=async (i,time)=>(await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+1,$4,'0912345678',null) as result",[ids[2],ids[i],ids[1],time])).rows[0].result;
   await act(0);
   await assert.rejects(book(3,slot),/insufficient_privilege|permission denied/);
+  if (extended) {
+    const approve = () => db.query("select approve_owner_056($1,$2)",[ids[0],ids[3]]);
+    await assert.rejects(approve(),/permission denied|insufficient_privilege/);
+    const staff = () => db.query("insert into k23_staff_assignments(building_id,owner_id,staff_name,staff_phone,role_type) values($1,$2,'QA','0123456789','manager')",[ids[0],ids[1]]);
+    await assert.rejects(staff(),/row-level security/);
+    await act(1);
+    await staff();
+    await act(2);
+    await approve();
+    await assert.rejects(approve(),/no rows/);
+    await db.exec("reset role; update rooms set expires_at=now()-interval '1 day'");
+    assert.equal((await db.query("select app_role from profiles where id=$1",[ids[3]])).rows[0].app_role,'owner');
+    await assert.rejects(db.exec("update rooms set is_boosted=true"), /không còn/);
+    await act(0);
+    assert.equal((await db.query('select * from k23_staff_assignments')).rows.length,0);
+    assert.equal((await book(0,slot)).success,false);
+    await db.exec("reset role; update rooms set expires_at=now()+interval '1 day'");
+    await act(0);
+    assert.equal((await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+1,$4,'123',null) as result",[ids[2],ids[0],ids[1],slot])).rows[0].result.success,false);
+  }
   const first=await book(0,slot);
   assert.equal(first.success,true);
   const id=first.booking_id;

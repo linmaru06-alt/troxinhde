@@ -33,7 +33,9 @@ export const isSupabaseConfigured = true;
  * Lấy Firebase ID Token hiện tại của phiên đăng nhập
  */
 export async function getFirebaseIdToken(forceRefresh = false): Promise<string | null> {
-  if (!auth || !auth.currentUser) return null;
+  if (!auth) return null;
+  await auth.authStateReady();
+  if (!auth.currentUser) return null;
   try {
     return await auth.currentUser.getIdToken(forceRefresh);
   } catch (error) {

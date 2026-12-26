@@ -32,7 +32,7 @@ import {
 } from 'recharts';
 
 export const AdminAnalyticsPage: React.FC = () => {
-  const { showToast } = useAppStore();
+  const { currentUser, showToast } = useAppStore();
 
   const [lookerUrl, setLookerUrl] = useState<string>(() => {
     return (
@@ -65,7 +65,7 @@ export const AdminAnalyticsPage: React.FC = () => {
     setIsLoading(true);
     try {
       const [m, r, a] = await Promise.all([
-        getAdminMetrics(),
+        getAdminMetrics('all', currentUser?.isDemoAccount),
         getAllRoomsAdmin(),
         getAuditLogs(),
       ]);
@@ -163,10 +163,10 @@ export const AdminAnalyticsPage: React.FC = () => {
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
             <span className="text-xs text-gray-500 font-semibold">Lịch hẹn xem phòng</span>
             <div className="text-2xl sm:text-3xl font-black text-blue-600">
-              {metrics.totalBookings} <span className="text-sm font-semibold text-gray-400">lượt</span>
+              {metrics.bookingsUnavailable ? '—' : metrics.totalBookings} <span className="text-sm font-semibold text-gray-400">lượt</span>
             </div>
             <p className="text-[11px] text-blue-700 font-medium">
-              {metrics.pendingBookings} lịch đang chờ hẹn
+              {metrics.bookingsUnavailable ? 'Không có quyền hoặc không tải được lịch' : metrics.pendingBookings + ' lịch đang chờ hẹn'}
             </p>
           </div>
 

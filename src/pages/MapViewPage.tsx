@@ -5,7 +5,7 @@ import { Building, Room, RoommatePost } from '../types';
 import { HorizontalRoomCard, formatPrice } from '../components/ui/Cards';
 import { Button } from '../components/ui/Button';
 import { TroXinhMap } from '../components/map/TroXinhMap';
-import { isTargetDeletedRoom } from '../lib/roomSearch';
+import { isPublicRoom, isTargetDeletedRoom, parsePriceRange } from '../lib/roomSearch';
 import {
   cleanDistrictName,
   geocodeAddressCached,
@@ -37,7 +37,7 @@ const HANOI_DISTRICTS = [
 import { useRooms } from '../hooks/queries/useRooms';
 
 export const MapViewPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { rooms, buildings, roommates, blockedUserIds, showToast } = useAppStore();
   const { data: cloudRooms } = useRooms();
 
@@ -80,7 +80,7 @@ export const MapViewPage: React.FC = () => {
         });
       }
     });
-    return Array.from(byId.values()).filter((r) => !blockedUserIds.includes(r.ownerId));
+    return Array.from(byId.values()).filter((r) => isPublicRoom(r) && !blockedUserIds.includes(r.ownerId));
   }, [cloudRooms, rooms, blockedUserIds]);
 
   const activeRoommates = useMemo<RoommatePost[]>(() => {
@@ -102,6 +102,19 @@ export const MapViewPage: React.FC = () => {
   const [isLayerPanelOpen, setIsLayerPanelOpen] = useState<boolean>(true);
   const [activeUniversity, setActiveUniversity] = useState<{ name: string; coords: [number, number] } | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(initialMatchedDistrict);
+  const listParams = new URLSearchParams(searchParams);
+  listParams.delete('loai');
+
+  const listPrices: Record<string,string> = {under_2m:'0-1999999', '2m_3.5m':'2000000-3500000', 'over_3.5m':'3500001-999999999'};
+  if (priceRange === 'all') listParams.delete('gia');
+  else listParams.set('gia', listPrices[priceRange] || priceRange);
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const values = { khuVuc: selectedDistrict, q: keyword, gia: priceRange === 'all' ? '' : priceRange,
+      loai: showRooms && showRoommates ? '' : showRooms ? 'room' : 'roommate' };
+    for (const [key,value] of Object.entries(values)) value ? next.set(key,value) : next.delete(key);
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, {replace:true});
+  }, [selectedDistrict,keyword,priceRange,showRooms,showRoommates,searchParams,setSearchParams]);
   const [resolvedCoordsMap, setResolvedCoordsMap] = useState<Record<string, { lat: number; lng: number }>>({});
 
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -247,6 +260,8 @@ export const MapViewPage: React.FC = () => {
         }
       }
 
+      const bounds = parsePriceRange(priceRange);
+      if (bounds && (r.price < bounds[0] || r.price > bounds[1])) return false;
       // Price filter
       if (priceRange === 'under_2m' && r.price >= 2000000) return false;
       if (priceRange === '2m_3.5m' && (r.price < 2000000 || r.price > 3500000)) return false;
@@ -295,6 +310,8 @@ export const MapViewPage: React.FC = () => {
         }
       }
 
+      const bounds = parsePriceRange(priceRange);
+      if (bounds && (rm.budgetShare < bounds[0] || rm.budgetShare > bounds[1])) return false;
       // Budget share filter
       if (priceRange === 'under_2m' && rm.budgetShare >= 2000000) return false;
       if (priceRange === '2m_3.5m' && (rm.budgetShare < 2000000 || rm.budgetShare > 3500000)) return false;
@@ -400,7 +417,7 @@ export const MapViewPage: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Link
-                to={`/tim-phong?${searchParams.toString()}`}
+                to={`/tim-phong?${listParams.toString()}`}
                 className="p-1.5 rounded-xl hover:bg-gray-100 text-gray-700 transition"
                 title="Quay lại danh sách"
               >
@@ -440,7 +457,7 @@ export const MapViewPage: React.FC = () => {
                 <span className="hidden sm:inline">{userLocation ? 'Đang bật GPS' : 'Vị trí của tôi'}</span>
               </button>
 
-              <Link to={`/tim-phong?${searchParams.toString()}`} className="hidden md:block">
+              <Link to={`/tim-phong?${listParams.toString()}`} className="hidden md:block">
                 <Button variant="outline" size="sm" leftIcon={<List className="w-4 h-4 text-[#00a854]" />}>
                   Xem danh sách
                 </Button>

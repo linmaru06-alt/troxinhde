@@ -35,11 +35,16 @@ export const OwnerMeterReadingPage: React.FC = () => {
     myBuildings[0]?.id || ''
   );
 
+  const firstBuildingId = myBuildings[0]?.id;
+  React.useEffect(() => {
+    if (firstBuildingId && !selectedBuildingId) setSelectedBuildingId(firstBuildingId);
+  }, [firstBuildingId, selectedBuildingId]);
+  const unlinked = rooms.filter(r => r.ownerId === currentUser?.id && !myBuildings.some(b => b.id === r.buildingId));
   // Filter rooms of the selected building
-  const buildingRooms = rooms.filter((r) => r.buildingId === selectedBuildingId);
+  const buildingRooms = rooms.filter((r) => r.ownerId === currentUser?.id && r.buildingId === selectedBuildingId);
 
   // Fetch building services (prices)
-  const { data: services = [] } = useBuildingServices(selectedBuildingId);
+  const { data: services = [], isError: serviceError, isLoading: serviceLoading } = useBuildingServices(selectedBuildingId);
   const elecService = services.find(
     (s) => s.service?.charge_type === 'per_unit' && s.service?.icon === 'zap'
   );
@@ -51,14 +56,14 @@ export const OwnerMeterReadingPage: React.FC = () => {
   const waterPrice = waterService ? waterService.custom_price : 25000;
 
   // Fetch current month readings
-  const { data: readings = [], refetch: refetchReadings } = useMeterReadings({
+  const { data: readings = [], isError: readingError, isLoading: readingLoading, refetch: refetchReadings } = useMeterReadings({
     buildingId: selectedBuildingId,
     month: selectedMonth,
     year: selectedYear,
   });
 
   // Fetch previous month readings
-  const { data: prevReadings = [] } = usePreviousMeterReadings({
+  const { data: prevReadings = [], isError: prevError, isLoading: prevLoading } = usePreviousMeterReadings({
     buildingId: selectedBuildingId,
     month: selectedMonth,
     year: selectedYear,
@@ -68,8 +73,8 @@ export const OwnerMeterReadingPage: React.FC = () => {
   const saveInvoiceMutation = useSaveInvoice();
 
   // Transform readings for the grid
-  const formattedExistingReadings = readings.map((r) => {
-    const isElec = r.building_service?.service?.icon === 'zap';
+  const formattedExistingReadings = readings.filter(r => r.building_service_id === elecService?.id || r.building_service_id === waterService?.id).map((r) => {
+    const isElec = r.building_service_id === elecService?.id;
     return {
       room_id: r.room_id,
       building_service_id: r.building_service_id,
@@ -80,8 +85,8 @@ export const OwnerMeterReadingPage: React.FC = () => {
     };
   });
 
-  const formattedPrevReadings = prevReadings.map((r) => {
-    const isElec = r.building_service?.service?.icon === 'zap';
+  const formattedPrevReadings = prevReadings.filter(r => r.building_service_id === elecService?.id || r.building_service_id === waterService?.id).map((r) => {
+    const isElec = r.building_service_id === elecService?.id;
     return {
       room_id: r.room_id,
       current_reading: r.current_reading,
@@ -92,6 +97,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
   const handleSaveReadings = async (rows: RoomReadingRow[]) => {
     if (!currentUser?.id) return;
 
+    if (!elecService || !waterService) throw new Error('Chưa cấu hình biểu phí điện nước.');
     const payload: any[] = [];
 
     rows.forEach((row) => {
@@ -100,7 +106,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
         payload.push({
           room_id: row.roomId,
           owner_id: currentUser.id,
-          building_service_id: elecService?.id || 'srv_elec',
+          building_service_id: elecService.id,
           billing_month: selectedMonth,
           billing_year: selectedYear,
           previous_reading: row.electricityOld,
@@ -114,7 +120,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
         payload.push({
           room_id: row.roomId,
           owner_id: currentUser.id,
-          building_service_id: waterService?.id || 'srv_water',
+          building_service_id: waterService.id,
           billing_month: selectedMonth,
           billing_year: selectedYear,
           previous_reading: row.waterOld,
@@ -292,7 +298,11 @@ export const OwnerMeterReadingPage: React.FC = () => {
           </div>
 
           {/* Grid Content */}
-          <MeterReadingGrid
+          {unlinked.length > 0 && <p role="alert" className="p-3 text-amber-800">{unlinked.length} phòng chưa liên kết với tòa nhà thuộc tài khoản này. Kiểm tra tòa nhà trong phần sửa phòng trước khi lập hóa đơn.</p>}
+          {readingError || prevError || serviceError ? <p role="alert">Không tải được chỉ số hoặc biểu phí. Hãy thử lại.</p>
+            : readingLoading || prevLoading || serviceLoading ? <p>Đang tải chỉ số…</p>
+            : buildingRooms.length > 0 && (!elecService || !waterService) ? <p>Cần thiết lập biểu phí điện và nước trước khi chốt số.</p>
+            : <MeterReadingGrid
             rooms={buildingRooms.map((r) => ({
               id: r.id,
               room_number: r.roomNumber,
@@ -305,7 +315,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
             waterPrice={waterPrice}
             onSave={handleSaveReadings}
             onGenerateInvoices={handleGenerateInvoices}
-          />
+          />}
         </div>
       </main>
     </div>

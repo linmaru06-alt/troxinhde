@@ -152,11 +152,13 @@ export const AdminModerationPage: React.FC = () => {
     }
   };
 
+  const canApprove = inspectingRoom?.moderation_status === 'pending' && !currentUser?.isDemoAccount;
   const isChecklistComplete = checkedItems.length === MODERATION_CHECKLIST.length;
 
   // 1. Phê duyệt phòng
   const handleApproveRoom = async (roomId: string) => {
     try {
+      if (!canApprove || !isChecklistComplete || inspectingRoom?.id !== roomId) return;
       await approveRoomApi(roomId, currentUser);
       showToast('Đã phê duyệt phòng và gửi thông báo cho chủ trọ! 🎉', 'success');
       setInspectingRoom(null);
@@ -683,7 +685,7 @@ export const AdminModerationPage: React.FC = () => {
             <div className="inline-flex items-center p-1 bg-gray-100/80 rounded-xl overflow-x-auto border border-gray-200 shadow-inner max-w-full">
               {[
                 { id: 'pending', label: 'Chờ duyệt', count: buildings.filter((b) => b.moderation_status === 'pending').length },
-                { id: 'approved', label: 'Đã duyệt', count: buildings.filter((b) => b.moderation_status === 'approved').length },
+                { id: 'approved', label: 'Đã duyệt', count: buildings.filter((b) => (b.moderation_status || 'approved') === 'approved').length },
                 { id: 'rejected', label: 'Bị từ chối', count: buildings.filter((b) => b.moderation_status === 'rejected').length },
                 { id: 'all', label: 'Tất cả', count: buildings.length },
               ].map((tab) => (
@@ -1357,11 +1359,11 @@ export const AdminModerationPage: React.FC = () => {
                   variant="primary"
                   size="sm"
                   className="flex-1 py-2"
-                  disabled={!isChecklistComplete}
+                  disabled={!canApprove || !isChecklistComplete}
                   onClick={() => handleApproveRoom(inspectingRoom.id)}
                 >
                   <Check className="w-4 h-4 mr-1" />
-                  {isChecklistComplete ? 'Phê duyệt & Xuất bản' : 'Cần hoàn thành Checklist'}
+                  {!canApprove ? (currentUser?.isDemoAccount ? 'Demo chỉ xem' : 'Không chờ duyệt') : isChecklistComplete ? 'Phê duyệt & Xuất bản' : 'Cần hoàn thành Checklist'}
                 </Button>
               </div>
             </div>

@@ -34,15 +34,17 @@ export const formatCurrency = (amount?: number | null): string => {
 // 1. RoomCard
 export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
   const { savedRoomIds, toggleSaveRoom, currentUser, removeRoom } = useAppStore();
+  const [failedCover, setFailedCover] = React.useState<string>();
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   if (isTargetDeletedRoom(room)) {
     return null;
   }
 
   const isSaved = savedRoomIds.includes(room.id);
-  const isOwner = currentUser?.id === room.ownerId || currentUser?.role === 'admin' || isPermittedAdmin(currentUser);
+  const isOwner = !!currentUser?.id && (currentUser.id === room.ownerId || currentUser.role === 'admin' || isPermittedAdmin(currentUser));
 
   const handleConfirmDelete = () => {
+    if (!isOwner) return;
     removeRoom(room.id);
     setShowDeleteConfirm(false);
   };
@@ -59,7 +61,7 @@ export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
     + 100000;
   const totalEstimatedMonthly = room.price + estimatedServices;
 
-  const hasMultipleImages = Array.isArray(room.images) && room.images.length > 1;
+  const hasMultipleImages = failedCover !== room.images?.[0] && Array.isArray(room.images) && room.images.length > 1;
 
   return (
     <div className="group relative bg-white rounded-2xl overflow-hidden max-w-full w-full border border-gray-200/90 hover:border-[#00a854]/40 shadow-xs hover:shadow-card-hover transition-all duration-300 flex flex-col h-full hover:-translate-y-1">
@@ -69,6 +71,7 @@ export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
           <ImageWithFallback
             src={room.images?.[0] || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80'}
             alt={room.title}
+            onFailure={() => setFailedCover(room.images?.[0])}
             preset="thumbnail"
             loading="lazy"
             fallback="room"
@@ -89,7 +92,7 @@ export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
             </span>
           )}
           <Badge variant={room.status === 'Còn trống' ? 'available' : room.status === 'Chờ duyệt' ? 'pending' : 'rented'} size="sm">
-            {room.status}
+            {String(room.status) === 'available' ? 'Còn trống' : room.status}
           </Badge>
         </div>
 
@@ -260,7 +263,7 @@ export const HorizontalRoomCard: React.FC<{ room: Room }> = ({ room }) => {
 export const BuildingCard: React.FC<{ building: Building }> = ({ building }) => {
   const { currentUser, removeBuilding } = useAppStore();
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
-  const isOwner = currentUser?.id === building.ownerId;
+  const isOwner = !!currentUser?.id && currentUser.id === building.ownerId;
 
   const handleConfirmDelete = () => {
     removeBuilding(building.id);
@@ -349,7 +352,7 @@ export const RoommateCard: React.FC<{ post: RoommatePost }> = ({ post }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   
   const isSaved = savedRoommateIds.includes(post.id);
-  const isOwner = currentUser?.id === post.userId;
+  const isOwner = !!currentUser?.id && currentUser.id === post.userId;
 
   const handleConfirmDelete = () => {
     removeRoommatePost(post.id);
@@ -472,7 +475,7 @@ export const MarketplaceCard: React.FC<{ item: MarketplaceItem }> = ({ item }) =
     return null;
   }
 
-  const isOwner = currentUser?.id === item.userId || currentUser?.role === 'admin' || isPermittedAdmin(currentUser);
+  const isOwner = !!currentUser?.id && (currentUser.id === item.userId || currentUser.role === 'admin' || isPermittedAdmin(currentUser));
 
   const handleConfirmDelete = () => {
     removeMarketplaceItem(item.id);

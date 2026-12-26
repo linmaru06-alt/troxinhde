@@ -21,7 +21,7 @@ import {
   Smartphone,
   Building2,
 } from 'lucide-react';
-import { isCurrentlyGoldenHour } from '../utils/listingLifecycle';
+import { calculateListingStatus, isCurrentlyGoldenHour } from '../utils/listingLifecycle';
 import { BOOST_PACKAGES, XU_TO_VND_RATE } from '../lib/monetizationCatalog';
 import {
   purchaseRoomBoostWithXu,
@@ -38,7 +38,7 @@ export const OwnerBoostRoomPage: React.FC = () => {
   const location = useLocation();
   const { currentUser, rooms, boostRoom, wallet, spendXu, fetchWallet, showToast } = useAppStore();
 
-  const room = rooms.find((r) => r.id === roomId) || rooms[0];
+  const room = rooms.find((r) => r.id === roomId);
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>('7days');
   const [paymentMethod, setPaymentMethod] = useState<'wallet_xu' | 'payos' | 'vietqr' | 'momo'>('wallet_xu');
@@ -127,7 +127,7 @@ export const OwnerBoostRoomPage: React.FC = () => {
     };
   }, [showQrModal, qrOrder?.orderCode, paymentMethod]);
 
-  if (!room) {
+  if (!room || !currentUser?.id || currentUser.id !== room.ownerId || room.status !== 'Còn trống' || calculateListingStatus(room).isExpired) {
     return (
       <div className="flex bg-gray-50 min-h-[calc(100vh-4rem)]">
         <DashboardSidebar role="owner" />
@@ -135,7 +135,7 @@ export const OwnerBoostRoomPage: React.FC = () => {
           <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
             <Building2 className="w-7 h-7" />
           </div>
-          <h1 className="text-xl font-black text-gray-900">Chưa tìm thấy thông tin phòng để đẩy tin</h1>
+          <h1 className="text-xl font-black text-gray-900">Phòng không khả dụng để đẩy tin</h1>
           <p className="text-xs text-gray-500 max-w-md">
             Vui lòng chọn một phòng trọ đang hoạt động từ danh sách quản lý của bạn để sử dụng dịch vụ Đẩy tin.
           </p>

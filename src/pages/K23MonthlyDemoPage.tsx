@@ -1,3 +1,4 @@
+import { useAppStore } from '../store/useAppStore';
 import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
@@ -82,6 +83,8 @@ interface DemoRoomReading {
 }
 
 export const K23MonthlyDemoPage: React.FC = () => {
+  const {currentUser, buildings} = useAppStore();
+  const staffBuildings = buildings.filter(b => b.ownerId === currentUser?.id);
   const [activeTab, setActiveTab] = useState<'invoices' | 'readings' | 'bill'>('invoices');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('inv_302');
   const billViewRef = useRef<HTMLDivElement>(null);
@@ -1222,7 +1225,7 @@ export const K23MonthlyDemoPage: React.FC = () => {
         onClose={() => setIsAuditOpen(false)}
       />
 
-      <StaffManagementModal
+      <StaffManagementModal availableBuildings={staffBuildings}
         isOpen={isStaffOpen}
         onClose={() => setIsStaffOpen(false)}
       />

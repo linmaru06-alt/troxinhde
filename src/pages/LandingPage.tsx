@@ -1,3 +1,4 @@
+import { isPublicRoom } from '../lib/roomSearch';
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -21,7 +22,7 @@ export const LandingPage: React.FC = () => {
   const { rooms = [], roommates = [], marketplaceItems = [] } = useAppStore();
   const { data: cloudRooms } = useRooms();
 
-  const displayRooms: Room[] = (cloudRooms && cloudRooms.length > 0 ? cloudRooms : rooms) as unknown as Room[];
+  const displayRooms: Room[] = (cloudRooms ?? rooms).filter(isPublicRoom) as unknown as Room[];
 
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -151,12 +152,13 @@ export const LandingPage: React.FC = () => {
 
           <Link to="/tim-phong">
             <Button variant="outline" size="sm" rightIcon={<ArrowRight className="w-4 h-4" />}>
-              Xem tất cả ({(rooms || []).length} phòng)
+              Xem tất cả ({displayRooms.length} phòng)
             </Button>
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {!verifiedRooms.length && <p>Hiện chưa có phòng đã xác minh còn hạn.</p>}
           {verifiedRooms.map((room: Room) => (
             <RoomCard key={room.id} room={room} />
           ))}

@@ -661,7 +661,7 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
   if (!conversationId) return [];
 
   let serverMessages: Message[] = [];
-  if (isSupabaseConfigured) {
+  if (isSupabaseConfigured && UUID_REGEX.test(conversationId.trim())) {
     try {
       const { data, error } = await supabase
         .from("messages")
@@ -681,11 +681,12 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
 
-      if (!error && data) {
+      if (error) throw error;
+      if (data) {
         serverMessages = data as unknown as Message[];
       }
     } catch (error) {
-      console.warn("[MessagesAPI] getMessages error:", error);
+      throw error;
     }
   }
 

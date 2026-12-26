@@ -58,6 +58,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
       .catch((err) => {
         console.warn('[useRealtimeChat] Lỗi tải tin nhắn:', err);
         if (isMounted) {
+          showToast('Không tải được tin nhắn', 'Vui lòng thử lại.', 'error');
           setMessages([]);
         }
       })

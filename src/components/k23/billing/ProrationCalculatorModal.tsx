@@ -11,7 +11,7 @@ import {
   Info,
 } from 'lucide-react';
 import { Button } from '../../ui/Button';
-import { formatPrice } from '../../ui/Cards';
+const formatPrice = (amount: number) => Math.round(amount).toLocaleString('vi-VN') + ' đ';
 import {
   calculateProratedRent,
   calculateMoveInProration,

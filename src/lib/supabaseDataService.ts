@@ -41,7 +41,7 @@ export async function fetchRoomsFromSupabase(): Promise<Room[]> {
       const statusMap: Record<string, string> = {
         available: 'Còn trống',
         rented: 'Đã cho thuê',
-        hidden: 'Chờ duyệt',
+        hidden: 'Đã ẩn', expired: 'Hết hạn', pending: 'Chờ duyệt', rejected: 'Bị từ chối',
       };
 
       return {
@@ -61,7 +61,10 @@ export async function fetchRoomsFromSupabase(): Promise<Room[]> {
         waterPrice: Number(b.water_price || r.water_price) || 30000,
         area: Number(r.area) || 20,
         type: (typeMap[r.room_type] || r.type || 'Phòng đơn') as any,
-        status: (statusMap[r.status] || (r.status === 'Còn trống' ? 'Còn trống' : 'Còn trống')) as any,
+        status: (r.moderation_status === 'pending' ? 'Chờ duyệt' : r.moderation_status === 'rejected' ? 'Bị từ chối'
+          : r.availability_status === 'rented' ? 'Đã cho thuê' : statusMap[r.status] || r.status || 'Chờ duyệt') as any,
+        publishedAt: r.published_at,
+        expiresAt: r.expires_at,
         verified: Boolean(r.moderation_status === 'approved' || r.verified),
         rejectionReason: r.rejection_reason || undefined,
         amenities: Array.isArray(r.amenities) ? r.amenities : [],

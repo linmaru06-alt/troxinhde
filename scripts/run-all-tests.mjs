@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 // Only suites that can run without credentials or external writes.
 const suites = [
   'test-stabilization-db.mjs',
+  'test-stabilization-db.mjs --056',
   'test-admin-reports.mjs',
   'test-auto-approve-listings.mjs',
   'test-chat-inbox-system.mjs',
@@ -33,7 +34,7 @@ const suites = [
 ];
 const failed = [];
 for (const name of suites) {
-  const result = spawnSync(process.execPath, ['scripts/'+name], {stdio:'inherit', timeout:60000});
+  const result = spawnSync(process.execPath, ('scripts/'+name).split(' '), {stdio:'inherit', timeout:60000});
   if (result.status !== 0) failed.push(name);
 }
 console.log('Local suites', suites.length - failed.length, '/', suites.length);

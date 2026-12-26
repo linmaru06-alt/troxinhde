@@ -101,9 +101,11 @@ export async function getAuditLogs(): Promise<AuditLog[]> {
  * Lấy các chỉ số thống kê thật từ Supabase (Metrics Grid)
  */
 export async function getAdminMetrics(
-  timeFilter: 'today' | '7days' | '30days' | 'all' = 'all'
+  timeFilter: 'today' | '7days' | '30days' | 'all' = 'all',
+  demo = false
 ): Promise<AdminMetrics> {
   const fallback: AdminMetrics = {
+    bookingsUnavailable: true,
     totalRooms: 0,
     pendingRooms: 0,
     approvedRooms: 0,
@@ -154,15 +156,15 @@ export async function getAdminMetrics(
       roomsQuery,
       profilesQuery,
       ownerAppsQuery,
-      bookingsQuery,
       reportsQuery,
+      demo ? null : bookingsQuery,
     ]);
 
     const rooms = roomsRes.data || [];
     const profiles = profilesRes.data || [];
     const ownerApps = ownerAppsRes.data || [];
     const reports = reportsRes.data || [];
-    const bookings = bookingsRes.data || [];
+    const bookings = bookingsRes?.data || [];
 
     // Tính pendingOwnerApps từ Cloud và Local Store
     let pendingOwnerCount = ownerApps.filter((a) => a.status === 'pending').length;
@@ -193,6 +195,7 @@ export async function getAdminMetrics(
       totalReports: reports.length,
       pendingReports: reports.filter((r) => r.status === 'pending').length,
 
+      bookingsUnavailable: !bookingsRes || !!bookingsRes.error,
       totalBookings: bookings.length,
       pendingBookings: bookings.filter((b) => b.status === 'pending' || b.status === 'Chờ chủ trọ xác nhận').length,
     };
@@ -403,7 +406,9 @@ export async function approveRoom(roomId: string, admin?: User | null) {
       rejection_reason: null,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', roomId);
+    .eq('id', roomId)
+    .eq('moderation_status', 'pending')
+    .select('id').single();
 
   if (error) throw error;
 
@@ -851,28 +856,9 @@ export async function getPendingOwnerApplications() {
 export async function approveOwnerApplication(applicationId: string, userId: string, admin?: User | null) {
   if (!isSupabaseConfigured) return true;
 
-  await supabase
-    .from('owner_applications')
-    .update({ status: 'approved', reviewed_at: new Date().toISOString() })
-    .eq('id', applicationId);
-
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
-  let profileUpdateQuery = supabase.from('profiles').update({
-    role: 'owner',
-    owner_application_status: 'approved',
-    updated_at: new Date().toISOString(),
-  });
-
-  if (isUuid) {
-    profileUpdateQuery = profileUpdateQuery.or(`id.eq.${userId},firebase_uid.eq.${userId}`);
-  } else {
-    profileUpdateQuery = profileUpdateQuery.eq('firebase_uid', userId);
-  }
-  const { error } = await profileUpdateQuery;
-
-  if (error) {
-    console.warn('[Admin API] Cảnh báo cập nhật role owner trên profiles:', error);
-  }
+  const { error } = await supabase.rpc('approve_owner_056', { p_application: applicationId, p_user: userId });
+  if (error) throw error;
+  const isUuid = /^[0-9a-f-]{36}$/i.test(userId);
 
   await logAdminAudit({
     action: 'approve_owner_application',
@@ -1768,15 +1754,14 @@ export async function getViewingRequestsAdmin() {
       message,
       status,
       created_at,
-      rooms(id, name, price),
+      rooms(id, name:title, price),
       renter:profiles!renter_id(id, full_name, phone),
       owner:profiles!owner_id(id, full_name, phone)
     `)
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.warn('[Admin API] Lỗi getViewingRequestsAdmin:', error);
-    return [];
+    throw error;
   }
   return data || [];
 }

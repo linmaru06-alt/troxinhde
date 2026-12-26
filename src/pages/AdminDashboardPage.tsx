@@ -99,7 +99,7 @@ export const AdminDashboardPage: React.FC = () => {
     setIsLoading(true);
     try {
       const [m, rooms, owners, reports, audits] = await Promise.all([
-        getAdminMetrics(activeFilter),
+        getAdminMetrics(activeFilter, currentUser?.isDemoAccount),
         getPendingRooms(),
         getPendingOwnerApplications(),
         getReportsAdmin(),
@@ -473,8 +473,8 @@ export const AdminDashboardPage: React.FC = () => {
               <span>Lịch hẹn xem phòng</span>
               <Calendar className="w-4 h-4 text-blue-500" />
             </div>
-            <div className="text-3xl font-black text-blue-600">{metrics.pendingBookings}</div>
-            <p className="text-[11px] text-gray-500 font-medium">Tổng {metrics.totalBookings} lịch hẹn trong kỳ</p>
+            <div className="text-3xl font-black text-blue-600">{metrics.bookingsUnavailable ? '—' : metrics.pendingBookings}</div>
+            <p className="text-[11px] text-gray-500 font-medium">{metrics.bookingsUnavailable ? 'Không có quyền hoặc không tải được lịch' : 'Tổng ' + metrics.totalBookings + ' lịch hẹn trong kỳ'}</p>
           </div>
 
           <div

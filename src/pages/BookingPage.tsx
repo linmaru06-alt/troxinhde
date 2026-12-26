@@ -1,3 +1,4 @@
+import { isPublicRoom } from '../lib/roomSearch';
 import { resolveUserIdToUuid } from '../lib/api/messages';
 import { timeSlots } from '../lib/viewingSlots';
 import React, { useState, useEffect } from 'react';
@@ -46,6 +47,8 @@ export const BookingPage: React.FC = () => {
   const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
 
   // Danh sách lịch hẹn nạp từ Supabase thật
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [cloudBookings, setCloudBookings] = useState<any[]>([]);
   const [isFetchingBookings, setIsFetchingBookings] = useState<boolean>(true);
 
@@ -58,6 +61,8 @@ export const BookingPage: React.FC = () => {
 
     let isMounted = true;
     setIsFetchingBookings(true);
+    setLoadError(false);
+    setCloudBookings([]);
 
     async function loadBookings() {
       try {
@@ -82,12 +87,13 @@ export const BookingPage: React.FC = () => {
 
         if (isMounted) {
           if (error) {
-            console.error('[BookingPage] Lỗi truy vấn viewing_requests:', error);
+            throw error;
           } else {
             setCloudBookings(data || []);
           }
         }
       } catch (err) {
+        if (isMounted) setLoadError(true);
         console.error('[BookingPage] Exception khi tải viewing_requests:', err);
       } finally {
         if (isMounted) setIsFetchingBookings(false);
@@ -99,11 +105,11 @@ export const BookingPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [roomId, currentUser?.id]);
+  }, [roomId, currentUser?.id, retry]);
 
   // TRỤ CỘT 2: Lắng nghe danh sách khung giờ đã bận & đồng bộ Realtime < 50ms
   useEffect(() => {
-    if (!room?.id || !date) return;
+    if (!room?.id || !isPublicRoom(room) || !date) return;
     let isMounted = true;
     setIsLoadingSlots(true);
 
@@ -198,7 +204,7 @@ export const BookingPage: React.FC = () => {
       : <div role="alert" className="p-8 text-center">Không thể tải phòng. <button onClick={() => useAppStore.getState().fetchInitialCloudData()}>Thử lại</button></div>;
   }
 
-  if (roomId && !room) {
+  if (roomId && (!room || !isPublicRoom(room))) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
         <div className="max-w-md w-full text-center space-y-4 bg-white p-8 rounded-3xl border border-gray-200 shadow-md">
@@ -253,7 +259,9 @@ export const BookingPage: React.FC = () => {
 
         {isFetchingBookings ? (
           <BookingCardSkeleton count={3} />
-        ) : cloudBookings.length === 0 ? (
+        ) : loadError ? (
+            <div role="alert">Không tải được lịch hẹn. <button onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
+          ) : cloudBookings.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-3xl border border-gray-200 p-8 space-y-4 shadow-xs">
             <div className="w-16 h-16 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center mx-auto">
               <Calendar className="w-8 h-8" />
@@ -312,7 +320,7 @@ export const BookingPage: React.FC = () => {
                       </span>
                       {roomPrice && (
                         <span className="text-xs font-black text-[#006d37]">
-                          {formatPrice(roomPrice)}/tháng
+                          {formatPrice(roomPrice)}
                         </span>
                       )}
                     </div>
@@ -399,7 +407,16 @@ export const BookingPage: React.FC = () => {
       return;
     }
 
-    if (!name.trim() || !phone.trim()) {
+    if (!isPublicRoom(room)) {
+      showToast('Phòng không còn nhận lịch', '', 'error');
+      return;
+    }
+    const normalizedPhone = phone.replace(/[ .()-]/g, '').replace(/^\+84/, '0');
+    if (!/^0[35789]\d{8}$/.test(normalizedPhone)) {
+      showToast('Số điện thoại không hợp lệ', 'Nhập số di động Việt Nam gồm 10 chữ số.', 'error');
+      return;
+    }
+    if (!name.trim()) {
       showToast('Vui lòng điền đủ họ tên và số điện thoại', '', 'error');
       return;
     }
@@ -416,7 +433,7 @@ export const BookingPage: React.FC = () => {
         ownerId: room.ownerId,
         requestedDate: date,
         requestedTime: selectedSlot,
-        contactPhone: phone.trim(),
+        contactPhone: normalizedPhone,
         message: note.trim() || undefined,
       });
 

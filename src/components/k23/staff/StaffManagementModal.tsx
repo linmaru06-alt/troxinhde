@@ -38,14 +38,18 @@ export const StaffManagementModal: React.FC<StaffManagementModalProps> = ({
   const [isAdding, setIsAdding] = useState(false);
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
-  const [selectedBuildingId, setSelectedBuildingId] = useState(availableBuildings[0]?.id || 'bld_1');
+  const [selectedBuildingId, setSelectedBuildingId] = useState(availableBuildings[0]?.id || '');
   const [selectedRole, setSelectedRole] = useState<StaffRoleType>('manager');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  React.useEffect(() => {
+    if (availableBuildings.length && !selectedBuildingId) setSelectedBuildingId(availableBuildings[0].id);
+  }, [availableBuildings,selectedBuildingId]);
   if (!isOpen) return null;
 
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!availableBuildings.some(b => b.id === selectedBuildingId)) return;
     if (!newStaffName.trim() || !newStaffPhone.trim()) return;
 
     setIsSubmitting(true);
@@ -206,7 +210,7 @@ export const StaffManagementModal: React.FC<StaffManagementModalProps> = ({
                 <Button variant="outline" size="sm" type="button" onClick={() => setIsAdding(false)}>
                   Hủy
                 </Button>
-                <Button variant="primary" size="sm" type="submit" isLoading={isSubmitting}>
+                <Button variant="primary" size="sm" type="submit" disabled={!selectedBuildingId} isLoading={isSubmitting}>
                   Cấp Quyền Ngay
                 </Button>
               </div>

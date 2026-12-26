@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { useAppStore } from '../../store/useAppStore';
 import { RoomCard } from '../ui/Cards';
-import { isTargetDeletedRoom } from '../../lib/roomSearch';
+import { isPublicRoom } from '../../lib/roomSearch';
 import { Sparkles, Bot, ArrowRight, Zap, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -52,7 +52,7 @@ export const AIRecommendationsSection: React.FC<AIRecommendationsSectionProps> =
   const recommendedRooms = useMemo(() => {
     if (!allRooms || !Array.isArray(allRooms) || allRooms.length === 0) return [];
 
-    const nonDeleted = allRooms.filter((r) => r && !isTargetDeletedRoom(r));
+    const nonDeleted = allRooms.filter((r) => r && isPublicRoom(r));
     // Nếu propRooms được truyền vào (đã có bộ lọc), hiển thị tất cả không lọc thêm
     // Nếu dùng storeRooms (trang chủ), chỉ hiện phòng còn trống
     const targetPool = propRooms !== undefined

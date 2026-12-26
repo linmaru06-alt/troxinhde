@@ -42,7 +42,9 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
   onSuccess,
 }) => {
   // Lọc danh sách phòng hợp lệ
-  const availableRooms = rooms.length > 0 ? rooms : [];
+  const availableRooms = React.useMemo(() => Array.from(new Map(
+    rooms.filter(r => r.ownerId === ownerId && !!r.id).map(r => [r.id, r])
+  ).values()), [rooms, ownerId]);
 
   const [selectedRoomId, setSelectedRoomId] = useState<string>(
     preselectedRoomId || availableRooms[0]?.id || ''
@@ -81,7 +83,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const selectedRoom = rooms.find((r) => r.id === selectedRoomId);
+  const selectedRoom = availableRooms.find((r) => r.id === selectedRoomId);
 
   // Reset form khi đóng mở
   useEffect(() => {
@@ -137,6 +139,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
       return;
     }
 
+    if (!selectedRoom) { setErrorMsg('Vui lòng chọn phòng thuộc tài khoản của bạn.'); return; }
     setIsLoading(true);
     setErrorMsg(null);
 
@@ -200,7 +203,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black tracking-tight">Thêm Thành Viên &amp; Kích Hoạt eKYC</h3>
+                <h3 className="text-base sm:text-lg font-black tracking-tight">{preselectedRoomId ? 'Thêm thành viên vào phòng' : 'Tạo hợp đồng thuê phòng'}</h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase tracking-wider">
                   K23 PMS
                 </span>
@@ -250,7 +253,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
                   >
                     {availableRooms.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.roomNumber} - {r.title}
+                        {r.roomNumber} - {r.title} · {r.id.slice(-6)}
                       </option>
                     ))}
                   </select>
@@ -594,7 +597,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
                 leftIcon={<Sparkles className="w-4 h-4" />}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
               >
-                Lưu Thành Viên &amp; Kích Hoạt
+                Lưu hợp đồng và thành viên
               </Button>
             </div>
           </div>

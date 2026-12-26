@@ -155,6 +155,9 @@ with sync_playwright() as p:
         )
     )
     t = page(None, 360)
+    go(t, "/tim-kiem")
+    expect(t.get_by_text("Phòng kiểm thử", exact=True).first).to_be_visible()
+    expect(t.get_by_role("button", name="Xóa phòng")).to_have_count(0)
     go(t, "/phong/" + room_id)
     expect(t.get_by_text("Phòng kiểm thử", exact=True).first).to_be_visible()
     go(t, "/chu-tro/hop-dong?tab=abc#x")
@@ -168,6 +171,7 @@ with sync_playwright() as p:
     go(t, "/admin")
     expect(t.get_by_text("Không có quyền truy cập", exact=True)).to_be_visible()
     go(t, "/tim-kiem")
+    expect(t.get_by_role("button",name="Xóa phòng")).to_have_count(0)
     heart = t.locator('button[aria-label="Lưu phòng"]:visible').first
     heart.click()
     expect(t.get_by_text("Không thể lưu phòng", exact=True).first).to_be_visible()
@@ -178,12 +182,23 @@ with sync_playwright() as p:
         t.get_by_text("Đã lưu phòng thành công ❤️", exact=True).first
     ).to_be_visible()
     assert saved[0]["room_id"] == room_id
+    rooms[0]["expires_at"] = "2020-01-01T00:00:00Z"
+    go(t, "/tim-kiem")
+    expect(t.get_by_text("Phòng kiểm thử", exact=True)).to_have_count(0)
+    go(t, "/dat-lich/" + room_id)
+    expect(t.locator('input[type="tel"]:visible')).to_have_count(0)
+    del rooms[0]["expires_at"]
     go(t, "/dat-lich/" + room_id)
     t.get_by_role("button", name=re.compile("14:00")).click()
     t.evaluate("""() => { window.successSeen=false; new MutationObserver(()=>{
       if(document.body.innerText.includes('Đặt Lịch Xem Phòng Thành Công')) window.successSeen=true;
     }).observe(document.body,{subtree:true, childList:true}) }""")
     submit = t.locator("button[type=submit]:visible").last
+    t.locator('input[type="tel"]:visible').last.fill("123")
+    submit.click()
+    expect(t.get_by_text("Số điện thoại không hợp lệ", exact=True).first).to_be_visible()
+    assert not orders
+    t.locator('input[type="tel"]:visible').last.fill("0912345678")
     submit.click()
     expect(
         t.get_by_text("Khung giờ này vừa có người đặt!", exact=True).first

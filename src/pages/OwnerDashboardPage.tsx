@@ -179,13 +179,14 @@ export const OwnerDashboardPage: React.FC = () => {
     (r) => (r.status === 'Còn trống' || r.status === 'Đã cho thuê')
   );
   const totalApprovedRooms = approvedRooms.length;
-  const availableRooms = scopedRooms.filter((r) => r.status === 'Còn trống').length;
+  const availableRooms = scopedRooms.filter((r) => r.status === 'Còn trống' && !calculateListingStatus(r).isExpired).length;
   const rentedRooms = scopedRooms.filter((r) => r.status === 'Đã cho thuê').length;
   const pendingRooms = scopedRooms.filter((r) => r.status === 'Chờ duyệt').length;
   const expiredRooms = scopedRooms.filter((r) => r.status === 'Hết hạn' || calculateListingStatus(r).isExpired).length;
 
   const filteredRooms = scopedRooms.filter((r) => {
     if (selectedStatusTab === 'all') return true;
+    if (selectedStatusTab === 'Còn trống' && calculateListingStatus(r).isExpired) return false;
     if (selectedStatusTab === 'Hết hạn') return r.status === 'Hết hạn' || calculateListingStatus(r).isExpired;
     return r.status === selectedStatusTab;
   });
@@ -781,7 +782,7 @@ export const OwnerDashboardPage: React.FC = () => {
                           </Button>
                         </Link>
 
-                        <Link to={`/chu-tro/nang-cap-tin/${room.id}`}>
+                        {isApproved && room.status === 'Còn trống' && !calculateListingStatus(room).isExpired && <Link to={`/chu-tro/nang-cap-tin/${room.id}`}>
                           <Button
                             variant="outline"
                             size="sm"
@@ -789,7 +790,7 @@ export const OwnerDashboardPage: React.FC = () => {
                           >
                             Đẩy Tin
                           </Button>
-                        </Link>
+                        </Link>}
 
                         <Link to={`/chu-tro/phong/${room.id}`}>
                           <Button variant="outline" size="sm">
@@ -800,7 +801,7 @@ export const OwnerDashboardPage: React.FC = () => {
 
                       {/* Bottom Row under 3 buttons: Action Button to toggle Còn trống / Đã cho thuê */}
                       <div className="w-full flex justify-end">
-                        {isApproved ? (
+                        {isApproved && !calculateListingStatus(room).isExpired ? (
                           room.status === 'Còn trống' ? (
                             <button
                               type="button"
@@ -836,7 +837,7 @@ export const OwnerDashboardPage: React.FC = () => {
                             ) : (
                               <>
                                 <AlertTriangle className="w-3.5 h-3.5 text-gray-400" />
-                                <span>Cần bổ sung thông tin để mở khóa hoạt động</span>
+                                <span>{calculateListingStatus(room).isExpired ? 'Đăng lại tin để tiếp tục' : 'Cần bổ sung thông tin để mở khóa hoạt động'}</span>
                               </>
                             )}
                           </div>

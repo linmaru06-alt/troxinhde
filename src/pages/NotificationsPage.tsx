@@ -1,3 +1,4 @@
+import { fetchUserProfileFromSupabase } from '../lib/supabaseAuthSync';
 import React, { useState, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -26,7 +27,22 @@ import {
 import { deduplicateChatNotifications } from '../utils/formatters';
 
 export const NotificationsPage: React.FC = () => {
-  const { currentUser } = useAppStore();
+  const { currentUser, setCurrentUser, showToast } = useAppStore();
+  const openOwner = async () => {
+    if (!currentUser) return;
+    try {
+      const profile = await fetchUserProfileFromSupabase(currentUser.id);
+      if (useAppStore.getState().currentUser?.id !== currentUser.id) return;
+      if (profile?.app_role !== 'owner') {
+        showToast('Chưa xác nhận được quyền chủ trọ', 'Vui lòng kiểm tra lại hồ sơ hoặc liên hệ quản trị viên.', 'warning');
+        return;
+      }
+      setCurrentUser({...currentUser, role:'owner', ownerApplicationStatus:'approved'});
+      navigate('/chu-tro');
+    } catch {
+      showToast('Không tải được quyền tài khoản', 'Vui lòng thử lại.', 'error');
+    }
+  };
   const { notifications, markAsRead, markAllAsRead, refetchNotifications } = useRealtimeNotifications();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const location = useLocation();
@@ -231,7 +247,7 @@ export const NotificationsPage: React.FC = () => {
                       onClick={(e) => {
                         e.stopPropagation();
                         markAsRead(item.id);
-                        navigate('/chu-tro');
+                        void openOwner();
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00a854] hover:bg-[#008f47] text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
                     >
@@ -336,7 +352,8 @@ export const NotificationsPage: React.FC = () => {
                       selectedNotif.ctaUrl ||
                       (selectedNotif.type === 'owner_approved' ? '/chu-tro' : selectedNotif.type === 'needs_info' ? '/dang-ky-chu-tro' : '/');
                     setSelectedNotif(null);
-                    navigate(link);
+                    if (selectedNotif.type === 'owner_approved') void openOwner();
+                    else navigate(link);
                   }}
                   className="px-4 py-2 bg-[#00a854] hover:bg-[#008f47] text-white rounded-xl text-xs font-black transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >

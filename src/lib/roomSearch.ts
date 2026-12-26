@@ -1,3 +1,4 @@
+import { calculateListingStatus } from '../utils/listingLifecycle';
 import { Room } from '../types';
 
 // Pool ảnh phòng trọ đẹp từ Unsplash dùng làm fallback khi DB chưa có ảnh
@@ -115,7 +116,7 @@ export function isTargetDeletedRoom(r: any): boolean {
  * Loại trừ phòng chưa duyệt, bị từ chối, đã ẩn, đã cho thuê hoặc lưu trữ.
  */
 export function isPublicRoom(r: any): boolean {
-  if (!r) return false;
+  if (!r || calculateListingStatus(r).isExpired) return false;
 
   // Loại bỏ phòng được yêu cầu xóa vĩnh viễn
   if (isTargetDeletedRoom(r)) {
@@ -133,7 +134,7 @@ export function isPublicRoom(r: any): boolean {
   }
 
   // App / mock status
-  const privateStatuses = ['Đã ẩn', 'Bị từ chối', 'Chờ duyệt', 'Đã cho thuê', 'Đã thuê', 'archived', 'hidden', 'draft'];
+  const privateStatuses = ['Đã ẩn', 'Bị từ chối', 'Chờ duyệt', 'Đã cho thuê', 'Đã thuê', 'archived', 'hidden', 'draft', 'expired', 'rented', 'pending', 'rejected'];
   if (r.status && privateStatuses.includes(r.status)) {
     return false;
   }
@@ -264,6 +265,11 @@ export function normalizeRoom(r: any): Room {
     nearestSchool,
     price,
     createdAt,
+    ownerId: r.ownerId || r.owner_id,
+    buildingId: r.buildingId || r.building_id,
+    publishedAt: r.publishedAt || r.published_at,
+    expiresAt: r.expiresAt || r.expires_at,
+    status: r.status === 'available' ? 'Còn trống' : r.status,
     verified,
     isBoosted,
     distanceToSchoolKm,
@@ -795,8 +801,8 @@ export function filterAndSortRooms(rooms: Room[], params: RoomSearchParams): Roo
       // Ưu tiên tin được đẩy / Boosted lên đầu
       const aBoosted = Boolean(a?.isBoosted);
       const bBoosted = Boolean(b?.isBoosted);
-      if (aBoosted && !bBoosted) return -1;
-      if (!aBoosted && bBoosted) return 1;
+      if (params.selectedSort === 'verified_first' && aBoosted && !bBoosted) return -1;
+      if (params.selectedSort === 'verified_first' && !aBoosted && bBoosted) return 1;
 
       if (params.selectedSort === 'verified_first') {
         const aVer = Boolean(a?.verified);

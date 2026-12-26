@@ -1,3 +1,4 @@
+import { useAppStore } from '../store/useAppStore';
 import React, { useState, useEffect } from 'react';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { getViewingRequestsAdmin } from '../lib/api/admin';
@@ -17,17 +18,22 @@ import {
 } from 'lucide-react';
 
 export const AdminBookingsPage: React.FC = () => {
+  const [failed, setFailed] = useState(false);
+  const demo = useAppStore(state => state.currentUser?.isDemoAccount);
   const [bookings, setBookings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
 
   const fetchBookings = async () => {
+    if (demo) { setIsLoading(false); return; }
+    setFailed(false);
     setIsLoading(true);
     try {
       const data = await getViewingRequestsAdmin();
       setBookings(data);
     } catch (err) {
+      setFailed(true);
       console.warn('[Admin Bookings] Lỗi nạp lịch hẹn:', err);
     } finally {
       setIsLoading(false);
@@ -36,7 +42,7 @@ export const AdminBookingsPage: React.FC = () => {
 
   useEffect(() => {
     fetchBookings();
-  }, []);
+  }, [demo]);
 
   const filteredBookings = bookings.filter((b) => {
     if (statusFilter !== 'all' && b.status !== statusFilter) return false;
@@ -128,7 +134,9 @@ export const AdminBookingsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredBookings.length === 0 ? (
+                {demo || failed || isLoading ? (
+                  <tr><td colSpan={8} className="p-6 text-center" role="status">{demo ? 'Admin demo không có quyền xem lịch cá nhân. Hãy đăng nhập bằng tài khoản quản trị thật.' : failed ? 'Không tải được lịch hẹn. Kiểm tra quyền truy cập và thử làm mới.' : 'Đang tải lịch…'}</td></tr>
+                ) : filteredBookings.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-gray-400">
                       Không có lịch hẹn nào phù hợp bộ lọc.

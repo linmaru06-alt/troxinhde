@@ -4,6 +4,7 @@ import { Home, Building2, User, Package, ImageOff } from 'lucide-react';
 
 export interface ImageWithFallbackProps {
   src?: string;
+  onFailure?: () => void;
   alt: string;
   preset?: ImagePreset;
   fallback?: 'room' | 'building' | 'avatar' | 'item';
@@ -19,6 +20,7 @@ export interface ImageWithFallbackProps {
 
 export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
   src,
+  onFailure,
   alt,
   preset = 'thumbnail',
   fallback = 'room',
@@ -32,6 +34,7 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
   onClick,
 }) => {
   const [hasError, setHasError] = useState(false);
+  React.useEffect(() => setHasError(false), [src]);
 
   // Tính toán aspect ratio mặc định theo ngữ cảnh để triệt tiêu CLS tuyệt đối
   const defaultAspectRatio = fallback === 'avatar' ? '1 / 1' : fallback === 'building' ? '16 / 10' : '4 / 3';
@@ -106,7 +109,7 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
         decoding="async"
         width={width}
         height={height}
-        onError={() => setHasError(true)}
+        onError={() => { setHasError(true); onFailure?.(); }}
         className={className}
         style={containerStyle}
         onClick={onClick}

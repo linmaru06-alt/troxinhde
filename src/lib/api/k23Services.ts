@@ -47,8 +47,7 @@ export async function getBuildingServices(buildingId: string): Promise<BuildingS
     .eq('building_id', buildingId);
 
   if (error) {
-    console.warn('[k23Services] Error fetching building services:', error);
-    return [];
+    throw error;
   }
   return (data || []).map((row: any) => ({
     ...row,

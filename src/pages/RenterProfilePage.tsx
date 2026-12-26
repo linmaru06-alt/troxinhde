@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '../lib/supabase';
+import { resolveUserIdToUuid } from '../lib/demoAliases';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -38,7 +41,7 @@ export const RenterProfilePage: React.FC = () => {
     setCurrentUser,
     savedRoomIds,
     hiddenItemIds,
-    bookings,
+
     updateBookingStatus,
     logout,
     blockedUserIds,
@@ -47,6 +50,17 @@ export const RenterProfilePage: React.FC = () => {
     showToast,
   } = useAppStore();
   const navigate = useNavigate();
+  const { data: count } = useQuery({
+    queryKey: ['renter-booking-count', currentUser?.id],
+    enabled: !!currentUser?.id,
+    refetchOnMount: 'always',
+    queryFn: async () => {
+      const id = await resolveUserIdToUuid(currentUser!.id);
+      const {count, error} = await supabase.from('viewing_requests').select('id', {count:'exact',head:true}).eq('renter_id', id);
+      if (error) throw error;
+      return count;
+    }
+  });
 
   const [activeTab, setActiveTab] = useState<'profile' | 'bookings' | 'blocked_and_hidden'>('profile');
 
@@ -61,11 +75,12 @@ export const RenterProfilePage: React.FC = () => {
         const dbProfile = await fetchUserProfileFromSupabase(userId ?? '');
         if (dbProfile && isMounted) {
           const current = useAppStore.getState().currentUser;
-          if (!current) return;
+          if (!current || current.id !== userId) return;
           const dbSchool = dbProfile.university || dbProfile.school || current.school;
           const dbYear = dbProfile.student_year || dbProfile.year || current.year;
           setCurrentUser({
             ...current,
+            role: dbProfile.app_role === 'owner' && current.role === 'user' ? 'owner' : current.role,
             name: dbProfile.name || current.name,
             avatarUrl: dbProfile.avatar_url || current.avatarUrl,
             phone: dbProfile.phone || current.phone,
@@ -190,9 +205,9 @@ export const RenterProfilePage: React.FC = () => {
           }`}
         >
           <Calendar className="w-4 h-4" /> Lịch Hẹn Xem Phòng
-          {bookings.length > 0 && (
+          {count != null && count > 0 && (
              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${activeTab === 'bookings' ? 'bg-white text-[#00a854]' : 'bg-amber-100 text-amber-800'}`}>
-               {bookings.length}
+               {count}
              </span>
           )}
         </button>
@@ -269,7 +284,7 @@ export const RenterProfilePage: React.FC = () => {
               <div>
                 <h2 className="text-lg font-black text-gray-950 flex items-center gap-2">
                   <Calendar className="w-5 h-5 text-[#00a854]" />
-                  Lịch Hẹn Xem Phòng Trực Tiếp ({bookings.length})
+                  Lịch Hẹn Xem Phòng Trực Tiếp {count != null ? '(' + count + ')' : ''}
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">Xác nhận 2 chiều và thông báo tự động với chủ trọ</p>
               </div>

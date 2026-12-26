@@ -29,10 +29,12 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
   onClose,
   totalRevenueCollected = 35200000, // Giá trị mặc định hoặc truyền vào
 }) => {
-  const { currentUser, buildings } = useAppStore();
+  const { showToast, currentUser, buildings: allBuildings } = useAppStore();
+  const buildings = allBuildings.filter(b => b.ownerId === currentUser?.id);
+
   const ownerId = currentUser?.id || 'user_owner_1';
 
-  const { expenses, createExpense, deleteExpense, calculateNetProfit } = useK23Operations();
+  const { expensesError, expenses, createExpense, deleteExpense, calculateNetProfit } = useK23Operations();
 
   const [isAddMode, setIsAddMode] = useState<boolean>(false);
 
@@ -42,7 +44,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
   const [amount, setAmount] = useState<number>(0);
   const [category, setCategory] = useState<K23Expense['category']>('utilities');
   const [expenseDate, setExpenseDate] = useState<string>(todayStr);
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string>(buildings[0]?.id || 'bld_1');
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string>(buildings[0]?.id || '');
 
   // Tính toán Lãi ròng
   const metrics = useMemo(() => {
@@ -50,6 +52,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
   }, [totalRevenueCollected, expenses, calculateNetProfit]);
 
   if (!isOpen) return null;
+  if (expensesError) return <div role="alert" className="fixed inset-10 z-[100] bg-white p-6">Không tải được dữ liệu K23. <button onClick={onClose}>Đóng</button></div>;
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +68,10 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
       other: 'Chi phí khác',
     };
 
+    if (!b) {
+      showToast('Chưa chọn tòa nhà', 'Vui lòng chọn tòa nhà của bạn.', 'error');
+      return;
+    }
     await createExpense({
       owner_id: ownerId,
       building_id: selectedBuildingId,

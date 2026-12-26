@@ -9,32 +9,19 @@ export async function getMeterReadings(params: {
 }): Promise<MeterReading[]> {
   if (!isSupabaseConfigured) return [];
 
-  let query = supabase
-    .from('meter_readings')
-    .select(`
-      *,
-      room:rooms(id, room_number, title, building_id),
-      building_service:building_services(*, service:service_catalog(*))
-    `)
-    .eq('billing_month', params.month)
-    .eq('billing_year', params.year);
-
-  if (params.roomId) {
-    query = query.eq('room_id', params.roomId);
+  // Do not require a PostgREST relationship between legacy meter and room tables.
+  let query = supabase.from('meter_readings').select('*')
+    .eq('billing_month', params.month).eq('billing_year', params.year);
+  if (params.roomId) query = query.eq('room_id', params.roomId);
+  if (params.buildingId) {
+    const {data: rooms, error} = await supabase.from('rooms').select('id').eq('building_id',params.buildingId);
+    if (error) throw error;
+    if (!rooms?.length) return [];
+    query = query.in('room_id', rooms.map(r => r.id));
   }
-
-  const { data, error } = await query;
-  if (error) {
-    console.warn('[k23MeterReadings] getMeterReadings error:', error);
-    return [];
-  }
-
-  // Filter by buildingId if provided (through room.building_id)
-  if (params.buildingId && data) {
-    return data.filter((item) => item.room?.building_id === params.buildingId);
-  }
-
-  return data || [];
+  const {data, error} = await query;
+  if (error) throw error;
+  return data ?? [];
 }
 
 export async function getPreviousMeterReadings(params: {

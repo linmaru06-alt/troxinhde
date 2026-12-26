@@ -1,3 +1,4 @@
+import { isPublicRoom } from '../lib/roomSearch';
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -28,7 +29,7 @@ export const BuildingDetailPage: React.FC = () => {
   const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
 
   const building = buildings.find((b) => b.id === id) || buildings[0];
-  const buildingRooms = rooms.filter((r) => r.buildingId === building?.id);
+  const buildingRooms = rooms.filter((r) => isPublicRoom(r) && r.buildingId === building?.id);
 
   if (!building) {
     return (

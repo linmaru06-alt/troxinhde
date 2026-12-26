@@ -397,6 +397,7 @@ export interface AdminMetrics {
   pendingOwnerApps: number;
   totalReports: number;
   pendingReports: number;
+  bookingsUnavailable?: boolean;
   totalBookings: number;
   pendingBookings: number;
 }
