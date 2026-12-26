@@ -6,16 +6,16 @@ const body = ['054_firebase_saves', '055_booking_participants'].map(name =>
 ).join('\n');
 const checks = read('checks').split('select ten as hang_muc')[0].trim();
 
-writeFileSync(dir+'TroXinh-Supabase.sql', `-- BAT DAU TRO XINH 054 + 055
+// Use SQL string literals so editor-side parsing doesn't depend on nested dollar tags.
+const quote = text => "'" + text.replaceAll("'", "''") + "'";
+const block = `declare
 -- Sao lưu trước. Chạy toàn bộ cùng bản web mới. Không bôi đen riêng một đoạn.
 -- Mọi thay đổi và kiểm tra nằm trong cùng một khối DO nguyên tử.
-do $troxinh$
-declare
   missing text;
 begin
   perform set_config('lock_timeout','5s',true);
   perform set_config('search_path','pg_catalog,public,pg_temp',true);
-  select string_agg(label, ', ') into missing from (values
+  missing := (select string_agg(label, ', ') from (values
     ('032 current_profile_id()', to_regprocedure('public.current_profile_id()') is not null),
     ('032 is_admin()', to_regprocedure('public.is_admin()') is not null),
     ('profiles', to_regclass('public.profiles') is not null),
@@ -23,7 +23,7 @@ begin
     ('saved_rooms', to_regclass('public.saved_rooms') is not null),
     ('notifications', to_regclass('public.notifications') is not null),
     ('viewing_requests', to_regclass('public.viewing_requests') is not null)
-  ) as prereq(label,ok) where not ok;
+  ) as prereq(label,ok) where not ok);
   if missing is not null then
     raise exception 'Thiếu cấu hình nền %. Dừng cập nhật.', missing;
   end if;
@@ -66,9 +66,7 @@ begin
   grant select on public.booking_audit_logs to authenticated;
   revoke select on public.booking_audit_logs from public,anon;
 
-  execute $migration$
-${body}
-$migration$;
+${body.replace(/\$\$([\s\S]*?)\$\$/g, (_, sql) => quote(sql))}
   if not exists (select 1 from pg_trigger where tgrelid='public.booking_audit_logs'::regclass
       and tgname='trg_booking_outbox_notify') then
     create trigger trg_booking_outbox_notify after insert on public.booking_audit_logs
@@ -80,19 +78,20 @@ $migration$;
      or has_function_privilege('anon','public.book_viewing_slot_atomic(uuid,uuid,uuid,date,text,text,text)','EXECUTE') then
     raise exception 'Quyền ghi lịch chưa được giới hạn. Hủy cập nhật.';
   end if;
-  ${checks}
-  select string_agg(ten, ', ') into missing from checks where ok is not true;
+  missing := (${checks}
+  select string_agg(ten, ', ') from checks where ok is not true);
   if missing is not null then
     raise exception 'Hủy cập nhật. Chưa đạt kiểm tra %', missing;
   end if;
   notify pgrst, 'reload schema';
-end
-$troxinh$;
+end;`;
+writeFileSync(dir+'TroXinh-Supabase.sql', `-- BAT DAU TRO XINH V2
+do ${quote(block)};
 
 ${checks}
 select count(*) filter (where ok) || '/' || count(*) as so_muc_dat,
   case when bool_and(ok is true) then 'ĐẠT' else 'CHƯA ĐỦ' end as ket_qua,
   string_agg(ten, ', ') filter (where ok is not true) as con_thieu
 from checks;
--- HET TRO XINH 054 + 055
+-- HET TRO XINH V2
 `);

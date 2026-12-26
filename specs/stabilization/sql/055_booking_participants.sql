@@ -59,7 +59,7 @@ declare
   b public.viewing_requests%rowtype;
   allowed boolean;
 begin
-  select * into b from public.viewing_requests where id=p_booking_id for update;
+  b := (select v from public.viewing_requests v where v.id=p_booking_id for update);
   if actor is null or actor is distinct from p_actor_id then raise insufficient_privilege; end if;
   if actor=b.owner_id and p_actor_role='owner' then
     allowed := (b.status='pending' and p_next_status in ('confirmed','rescheduled'))
@@ -127,7 +127,8 @@ declare
   recipient uuid;
   heading text;
 begin
-  select * into strict b from public.viewing_requests where id=new.booking_id;
+  b := (select v from public.viewing_requests v where v.id=new.booking_id);
+  if b.id is null then raise no_data_found; end if;
   recipient := case when new.actor_role='owner' then b.renter_id else b.owner_id end;
   heading := case
     when new.to_status='confirmed' then 'Lịch xem phòng đã được xác nhận'
