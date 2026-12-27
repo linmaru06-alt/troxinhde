@@ -15,6 +15,7 @@ const suites = [
   'test-geo-map.mjs',
   'test-hover-prefetch.mjs',
   'test-k23-billing-engine.mjs',
+  'test-k23-operations.mjs',
   'test-marketplace-filter.mjs',
   'test-marketplace-status.mjs',
   'test-mobile-responsive-flow.mjs',

@@ -49,11 +49,26 @@ function Workspace({ id }: { id: string }) {
       if (!owner) throw new Error('Chưa xác định được hồ sơ chủ trọ.');
       const { data: list, error } = await supabase
         .from('buildings')
-        .select('id,name')
+        .select('id,name,address')
         .eq('owner_id', owner)
         .order('name');
       if (error) throw error;
-      return { owner, list: list ?? [] };
+      return {
+        owner,
+        list: (list ?? []).map((building) => {
+          const duplicate = list?.some(
+            (other) => other.id !== building.id && other.name === building.name,
+          );
+          const code = duplicate ? ' · #' + building.id.slice(-8) : '';
+          return {
+            ...building,
+            label: [building.name + code, building.address]
+              .filter(Boolean)
+              .join(' — '),
+            shortLabel: building.name + code,
+          };
+        }),
+      };
     },
   });
   const b =
@@ -106,7 +121,7 @@ function Workspace({ id }: { id: string }) {
               >
                 {q.data?.list.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name}
+                    {x.label}
                   </option>
                 ))}
               </select>
@@ -152,7 +167,7 @@ function Workspace({ id }: { id: string }) {
                     phòng
                   </summary>
                   <Form
-                    action={'Liên kết với ' + b.name}
+                    action={'Liên kết với ' + b.shortLabel}
                     refresh={[
                       'operations-rooms',
                       'operations-meter',
@@ -172,12 +187,10 @@ function Workspace({ id }: { id: string }) {
                       else update.eq('building_id', room.building_id);
                       const { error } = await update.select('id').single();
                       if (error) throw error;
-                      useAppStore
-                        .getState()
-                        .updateRoom(room.id, {
-                          buildingId: b.id,
-                          buildingName: b.name,
-                        });
+                      useAppStore.getState().updateRoom(room.id, {
+                        buildingId: b.id,
+                        buildingName: b.name,
+                      });
                     }}
                   >
                     <label>

@@ -1,5 +1,5 @@
-"""Chromium against a built SPA. Allow only static app GETs and emulate remote APIs."""
-import os
+"""Chromium against a built SPA. Allow only static app GETs and use an isolated PostgreSQL database and simulate Firebase."""
+import os, json, subprocess
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 
@@ -28,45 +28,24 @@ def intercept(route):
     if "/rest/v1/" not in path:
         return send({}, 400)
     table = path.split("/")[-1]
-    if table == "buildings":
-        return send([dict(id=building, owner_id=owner, name="Nhà Mộc", rooms=[]),
-                     dict(id="second", owner_id=owner, name="Tòa B", rooms=[])])
-    if table == "rooms":
-        if req.method == "PATCH":
-            assert "owner_id=eq."+owner in req.url and "building_id=is.null" in req.url
-            assert req.post_data_json == {"building_id": building}
-            db["link"] = building
-            return send({"id": room})
-        return send([dict(id=room, title="Phòng kiểm thử", room_number="201", building_id=db.get("link"),
-                          owner_id=owner, status="available", price=3500000, room_images=[], buildings={})])
-    if table == "building_services":
-        return send([dict(id=i, service=dict(icon=i, charge_type="per_unit"), is_active=True)
-                     for i in ["zap", "droplets"]])
-    if req.method in ("GET", "HEAD"):
-        if table == "meter_readings":
-            month = parse_qs(urlsplit(req.url).query)["billing_month"][0]
-            return send([v for v in db[table] if month == "eq."+str(v["billing_month"])])
-        return send(db.get(table, []))
-    if table == "contract_056":
-        value = req.post_data_json["payload"]
-        record = dict(value, id="contract", status="active", tenant={"full_name": value["tenant_name"]})
-        db["k23_contracts"].append(record)
-        return send(record)
-    if table == "meter_readings":
-        db[table] = req.post_data_json
-        return send([], 201)
-    if table in db:
-        if req.method == "PATCH":
-            assert "id=eq.test" in req.url
-            db[table][0].update(req.post_data_json)
-            return send({"id": "test"})
-        if table == "k23_expenses" and not db["denied"]:
-            db["denied"].append(True)
-            return send({"message": "Từ chối ghi"}, 403)
-        record = dict(req.post_data_json, id="test", created_at="2026-05-01")
-        db[table].append(record)
-        return send(record, 201)
-    return send([], 403)
+    global denied
+    if table == "k23_expenses" and req.method == "POST" and not denied:
+        denied = True
+        return send({"message": "Từ chối ghi"}, 403)
+    query = {k: v[0] for k,v in parse_qs(urlsplit(req.url).query).items()}
+    if table == "rooms" and req.method == "PATCH":
+        assert query["owner_id"] == "eq."+owner and query["building_id"] == "is.null"
+        assert req.post_data_json == {"building_id": building}
+    body = req.post_data_json if req.method in ("POST","PATCH") else None
+    return send(sql(table, req.method, query, body))
+
+
+def sql(table, method="GET", filters=None, body=None):
+    line = json.dumps(dict(table=table,method=method,filters=filters or {},body=body))
+    print(line, file=pg.stdin, flush=True)
+    result = json.loads(pg.stdout.readline())
+    assert "error" not in result, (table, result)
+    return result["data"]
 
 
 def test(t):
@@ -93,6 +72,8 @@ def test(t):
         fit()
         main.locator(".primary").click()
 
+    expect(main.get_by_label("Tòa nhà").locator("option")).to_have_text(
+        ["Nhà Mộc · #00000001", "Nhà Mộc · #00000002 — Cơ sở B"])
     main.locator("summary").click()
     main.locator("details select").select_option(room)
     main.get_by_role("button", name="Liên kết với Nhà Mộc").click()
@@ -101,12 +82,12 @@ def test(t):
     for key, val in zip(["old0", "new0", "old1", "new1"], ["1240", "1200", "82", "87"]):
         fill(key, val)
     submit()
-    assert not db["meter_readings"]
+    assert not sql("meter_readings")
     fill("new0", "1308")
     expect(main.get_by_text("Tiêu thụ 68 kWh")).to_be_visible()
     submit()
     expect(main.get_by_text("Đã chốt 1/1 phòng")).to_be_visible()
-    assert [r["current_reading"] for r in db["meter_readings"]] == [1308, 87]
+    assert [int(r["current_reading"]) for r in sql("meter_readings")] == [1308, 87]
     t.reload()
     expect(main.locator('[name=new0]')).to_have_value("1308")
     print("PASS meter")
@@ -119,12 +100,12 @@ def test(t):
     tab("Điện nước")
     tab("Hợp đồng")
     expect(main.locator("[name=tenant_name]")).to_have_value("Mai Anh")
-    assert not db["k23_contracts"]
+    assert not sql("k23_contracts")
     submit()
     expect(main.get_by_text("Xem hợp đồng")).to_be_visible()
     t.reload()
     expect(main.get_by_text("Xem hợp đồng")).to_be_visible()
-    assert db["k23_contracts"][0]["room_id"] == room
+    assert sql("k23_contracts")[0]["room_id"] == room
     print("PASS contract")
     tab("Chi phí")
     fill("title", "Vệ sinh")
@@ -136,7 +117,7 @@ def test(t):
     expect(main.locator(".op-row")).to_have_count(1)
     t.reload()
     expect(main.locator("article h2")).to_contain_text("650.000")
-    main.get_by_label("Tòa nhà").select_option("second")
+    main.get_by_label("Tòa nhà").select_option(index=1)
     expect(main.locator(".op-row")).to_have_count(0)
     main.get_by_label("Tòa nhà").select_option(building)
     print("PASS expense, rejected write, building isolation")
@@ -165,19 +146,29 @@ def test(t):
     expect(main.get_by_role("switch", name="Chốt điện nước")).to_be_checked()
     expect(main.get_by_role("switch", name="Xem doanh thu")).not_to_be_checked()
     assert not errors, errors
-    print("PASS staff")
+    assert sql("k23_staff_assignments")[0]["can_manage_issues"]
+    assert sql("k23_issues")[0]["status"] == "in_progress"
+    assert len(sql("k23_expenses")) == 1
+    assert sql("rooms")[0]["status"] == "rented"
+    assert sql("k23_contracts")[0]["tenant"]["full_name"] == "Mai Anh"
+    print("PASS staff and PostgreSQL readback")
 
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH", "/usr/bin/chromium"))
     for width in [1366, 360]:
         print(base, width)
-        db = {k: [] for k in ["k23_staff_assignments", "k23_issues", "k23_expenses",
-                              "k23_contracts", "meter_readings", "denied"]}
+        denied = False
+        pg = subprocess.Popen(["node","scripts/k23-postgres-bridge.mjs"], text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        assert len(sql("rooms")) == 1
         t = browser.new_page(service_workers="block", viewport={"width": width, "height": 850})
         try:
             test(t)
         except Exception:
             print(t.url, t.locator("body").inner_text()[-800:], errors)
             raise
-        t.close()
+        finally:
+            t.close()
+            pg.stdin.close()
+            assert pg.wait(timeout=10) == 0
