@@ -101,9 +101,9 @@ export const AdminDashboardPage: React.FC = () => {
       const [m, rooms, owners, reports, audits] = await Promise.all([
         getAdminMetrics(activeFilter, currentUser?.isDemoAccount),
         getPendingRooms(),
-        getPendingOwnerApplications(),
+        currentUser?.isDemoAccount ? [] : getPendingOwnerApplications(),
         getReportsAdmin(),
-        getAuditLogs(),
+        currentUser?.isDemoAccount ? [] : getAuditLogs(),
       ]);
       setMetrics({
         ...m,

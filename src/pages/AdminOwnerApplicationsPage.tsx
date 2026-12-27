@@ -34,7 +34,6 @@ import {
 
 export const AdminOwnerApplicationsPage: React.FC = () => {
   const {
-    ownerApplications,
     approveOwnerApplication,
     rejectOwnerApplication,
     requestInfoOwnerApplication,
@@ -42,7 +41,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
     showToast,
   } = useAppStore();
 
-  const [applications, setApplications] = useState<OwnerApplication[]>(ownerApplications);
+  const [applications, setApplications] = useState<OwnerApplication[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [filterTab, setFilterTab] = useState<'pending' | 'needs_info' | 'approved' | 'rejected' | 'all'>('pending');
   const [search, setSearch] = useState<string>('');
@@ -61,33 +60,21 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const cloudApps = await getAllOwnerApplicationsAdmin();
-      if (cloudApps && cloudApps.length > 0) {
-        // Merge cloud apps với local store nếu có đơn chưa sync
-        const map = new Map<string, OwnerApplication>();
-        cloudApps.forEach((a) => map.set(a.id, a));
-        ownerApplications.forEach((a) => {
-          if (!map.has(a.id)) {
-            map.set(a.id, a);
-          }
-        });
-        setApplications(Array.from(map.values()));
-      } else {
-        setApplications(ownerApplications);
-      }
+      setApplications(currentUser?.isDemoAccount ? [] : await getAllOwnerApplicationsAdmin());
     } catch (err) {
       console.warn('[AdminOwnerApplicationsPage] Lỗi tải dữ liệu cloud:', err);
-      setApplications(ownerApplications);
+      setApplications([]);
     } finally {
       setIsLoading(false);
     }
-  }, [ownerApplications]);
+  }, [currentUser?.isDemoAccount]);
 
   useEffect(() => {
     loadData();
 
     if (!isSupabaseConfigured) return;
 
+    if (currentUser?.isDemoAccount) return;
     const channel = supabase
       .channel('admin_owner_applications_realtime')
       .on(
@@ -235,6 +222,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
       <DashboardSidebar role="admin" />
 
       <main className="flex-1 p-4 sm:p-8 max-w-6xl space-y-6 overflow-y-auto">
+        {currentUser?.isDemoAccount && <p role="status">Tài khoản demo không được xem dữ liệu riêng tư trong mục này.</p>}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">

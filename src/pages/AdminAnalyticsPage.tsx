@@ -67,7 +67,7 @@ export const AdminAnalyticsPage: React.FC = () => {
       const [m, r, a] = await Promise.all([
         getAdminMetrics('all', currentUser?.isDemoAccount),
         getAllRoomsAdmin(),
-        getAuditLogs(),
+        currentUser?.isDemoAccount ? [] : getAuditLogs(),
       ]);
       setMetrics(m);
       setRooms(r);

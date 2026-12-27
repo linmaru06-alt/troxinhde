@@ -853,7 +853,7 @@ export const OwnerContractsPage: React.FC = () => {
                                   </span>
                                   <span>
                                     • Hợp đồng: <strong>{contract.start_date} &rarr; {contract.end_date}</strong> (
-                                    {daysLeft > 0 ? `Còn ${daysLeft} ngày` : `Quá hạn ${Math.abs(daysLeft)} ngày`})
+                                    {contract.status === 'terminated' ? 'Đã thanh lý' : daysLeft > 0 ? `Còn ${daysLeft} ngày` : `Quá hạn ${Math.abs(daysLeft)} ngày`})
                                   </span>
                                 </div>
                               </div>
@@ -1067,7 +1067,7 @@ export const OwnerContractsPage: React.FC = () => {
                           Thao tác nghiệp vụ:
                         </span>
                         <div className="grid grid-cols-2 gap-2.5">
-                          <button
+                          {activeContractData.status !== 'terminated' && <><button
                             type="button"
                             onClick={() => handleOpenZaloForContract(activeContractData)}
                             className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 transition-all shadow-sm cursor-pointer"
@@ -1096,6 +1096,7 @@ export const OwnerContractsPage: React.FC = () => {
                             <Archive className="w-4 h-4" /> Tất toán & cấn cọc
                           </button>
 
+                          </>}
                           <button
                             type="button"
                             onClick={() => {
@@ -1171,10 +1172,10 @@ export const OwnerContractsPage: React.FC = () => {
                                 {c.start_date} &rarr; {c.end_date}
                               </div>
                               <div className="mt-1">
-                                {daysLeft > 30 && (
+                                {c.status !== 'terminated' && daysLeft > 30 && (
                                   <span className="text-xs text-slate-500 font-medium">Còn {daysLeft} ngày</span>
                                 )}
-                                {daysLeft > 0 && daysLeft <= 30 && (
+                                {c.status !== 'terminated' && daysLeft > 0 && daysLeft <= 30 && (
                                   <span className="text-xs font-bold text-amber-700 flex items-center gap-1">
                                     <Clock className="w-3.5 h-3.5" /> Còn {daysLeft} ngày hết hạn
                                   </span>
@@ -1230,7 +1231,7 @@ export const OwnerContractsPage: React.FC = () => {
                                 >
                                   <FolderOpen className="w-4 h-4" />
                                 </button>
-                                <button
+                                {c.status !== 'terminated' && <><button
                                   type="button"
                                   onClick={() => handleOpenZaloForContract(c)}
                                   title="Gửi Zalo nhắc tiền phòng"
@@ -1259,6 +1260,7 @@ export const OwnerContractsPage: React.FC = () => {
                                 >
                                   +6T
                                 </button>
+                                </>}
                                 {c.status !== 'terminated' && (
                                   <button
                                     type="button"

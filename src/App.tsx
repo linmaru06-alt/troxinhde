@@ -181,7 +181,7 @@ const AppCloudDataLoader: React.FC = () => {
           if (isAuthSigningOut() || auth?.currentUser?.uid !== fbUser.uid) {
             return;
           }
-          const isApprovedOwner = profile.ownerApplicationStatus === 'approved' || profile.role === 'owner' || isLandlord;
+          const isApprovedOwner = profile.role === 'owner';
           const targetRole = isSuperAdmin ? 'admin' : (isApprovedOwner ? 'owner' : (profile.role || 'user'));
 
           loginWithSocialUser({
@@ -326,7 +326,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 // Smart Home Route: Tự động điều hướng Chủ trọ vào trang Tổng quan & Phòng
 const HomeRoute: React.FC = () => {
   const { currentUser } = useAppStore();
-  if (currentUser && (currentUser.role === 'owner' || currentUser.ownerApplicationStatus === 'approved')) {
+  if (currentUser && currentUser.role === 'owner') {
     return <Navigate to="/chu-tro" replace />;
   }
   return <LandingPage />;

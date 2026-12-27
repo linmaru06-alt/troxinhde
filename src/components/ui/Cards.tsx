@@ -1,3 +1,4 @@
+import { calculateListingStatus } from '../../utils/listingLifecycle';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Room, Building, RoommatePost, MarketplaceItem } from '../../types';
@@ -33,6 +34,7 @@ export const formatCurrency = (amount?: number | null): string => {
 
 // 1. RoomCard
 export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
+  const expired = calculateListingStatus(room).isExpired;
   const { savedRoomIds, toggleSaveRoom, currentUser, removeRoom } = useAppStore();
   const [failedCover, setFailedCover] = React.useState<string>();
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
@@ -91,8 +93,8 @@ export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
               ✓ Đã xác minh
             </span>
           )}
-          <Badge variant={room.status === 'Còn trống' ? 'available' : room.status === 'Chờ duyệt' ? 'pending' : 'rented'} size="sm">
-            {String(room.status) === 'available' ? 'Còn trống' : room.status}
+          <Badge variant={expired ? 'pending' : room.status === 'Còn trống' ? 'available' : room.status === 'Chờ duyệt' ? 'pending' : 'rented'} size="sm">
+            {expired ? 'Hết hạn' : String(room.status) === 'available' ? 'Còn trống' : room.status}
           </Badge>
         </div>
 

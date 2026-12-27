@@ -1,3 +1,4 @@
+import { isPublicRoom } from '../lib/roomSearch';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
@@ -106,7 +107,7 @@ export const AdminModerationPage: React.FC = () => {
       const [r, b, o, rep, m] = await Promise.all([
         getAllRoomsAdmin(),
         getAllBuildingsAdmin(),
-        getPendingOwnerApplications(),
+        currentUser?.isDemoAccount ? [] : getPendingOwnerApplications(),
         getReportsAdmin(),
         getAllMarketplaceItemsAdmin(),
       ]);
@@ -376,7 +377,7 @@ export const AdminModerationPage: React.FC = () => {
     const mod = r.moderation_status || 'approved';
     const st = r.status || 'Còn trống';
     if (activeRoomTab === 'pending') return mod === 'pending' || st === 'Chờ duyệt' || st === 'pending';
-    if (activeRoomTab === 'approved') return (mod === 'approved' && st !== 'hidden') || st === 'Còn trống' || st === 'available';
+    if (activeRoomTab === 'approved') return isPublicRoom(r);
     if (activeRoomTab === 'rejected') return mod === 'rejected' || st === 'Bị từ chối' || st === 'hidden' || st === 'rejected';
     return true;
   });
@@ -536,14 +537,7 @@ export const AdminModerationPage: React.FC = () => {
                 {
                   id: 'approved',
                   label: 'Đang công khai',
-                  count: rooms.filter(
-                    (r) =>
-                      (r.moderation_status === 'approved' || r.status === 'Còn trống' || r.status === 'available') &&
-                      r.moderation_status !== 'pending' &&
-                      r.moderation_status !== 'rejected' &&
-                      r.status !== 'Chờ duyệt' &&
-                      r.status !== 'Bị từ chối'
-                  ).length,
+                  count: rooms.filter(isPublicRoom).length,
                 },
                 {
                   id: 'rejected',

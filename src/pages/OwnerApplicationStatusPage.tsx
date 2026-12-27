@@ -1,3 +1,4 @@
+import { fetchUserProfileFromSupabase } from '../lib/supabaseAuthSync';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -25,16 +26,14 @@ export const OwnerApplicationStatusPage: React.FC = () => {
     async function syncStatus() {
       if (!currentUser?.id) return;
       try {
-        const app = await getMyOwnerApplication(currentUser.id);
-        if (app && isMounted) {
-          setCloudStatus(app.status);
-          if (app.status !== currentUser.ownerApplicationStatus) {
-            setCurrentUser({
-              ...currentUser,
-              ownerApplicationStatus: app.status,
-              role: app.status === 'approved' ? 'owner' : currentUser.role,
-            });
-          }
+        const [app, profile] = await Promise.all([
+          getMyOwnerApplication(currentUser.id), fetchUserProfileFromSupabase(currentUser.id)
+        ]);
+        if (!isMounted || useAppStore.getState().currentUser?.id !== currentUser.id) return;
+        const verified = profile?.app_role === 'owner';
+        setCloudStatus(verified ? 'approved' : app?.status || 'none');
+        if (verified && currentUser.role !== 'owner') {
+          setCurrentUser({...currentUser, role:'owner', ownerApplicationStatus:'approved'});
         }
       } catch (err) {
         console.warn('[OwnerApplicationStatusPage] Lỗi đồng bộ trạng thái cloud:', err);
@@ -85,7 +84,10 @@ export const OwnerApplicationStatusPage: React.FC = () => {
       )}
 
       {/* Approved State */}
-      {(status === 'approved' || currentUser?.role === 'owner') && (
+      {status === 'approved' && currentUser?.role !== 'owner' && (
+        <div role="status">Hồ sơ đã được duyệt nhưng quyền chủ trọ chưa được xác nhận. Vui lòng liên hệ hỗ trợ trước khi đăng phòng.</div>
+      )}
+      {currentUser?.role === 'owner' && (
         <div className="bg-white rounded-3xl p-6 sm:p-10 border border-emerald-200 shadow-xl text-center space-y-6">
           <div className="w-20 h-20 bg-emerald-50 text-[#006d37] rounded-full flex items-center justify-center mx-auto shadow-xs">
             <CheckCircle2 className="w-10 h-10" />

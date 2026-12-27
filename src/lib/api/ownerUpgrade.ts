@@ -246,21 +246,5 @@ export async function getAllOwnerApplicationsAdmin(): Promise<OwnerApplication[]
     }
   }
 
-  // Luôn hòa nhập với Local Storage / Zustand Store
-  try {
-    const raw = localStorage.getItem('troxinh-storage');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const storeApps = parsed?.state?.ownerApplications || [];
-      storeApps.forEach((a: OwnerApplication) => {
-        if (!map.has(a.id)) {
-          map.set(a.id, a);
-        }
-      });
-    }
-  } catch (e) {
-    console.warn('[Admin API] Lỗi đọc local store:', e);
-  }
-
   return Array.from(map.values());
 }

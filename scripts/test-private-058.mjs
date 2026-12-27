@@ -1,0 +1,43 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+const sql=readFileSync('supabase/migrations/058_private_data_and_invoice.sql','utf8');
+await db.exec(`
+create role anon; create role authenticated;
+create table profiles(id int,firebase_uid text,app_role text,is_demo_account boolean);
+insert into profiles values (1,'u','renter',false),(2,'o','owner',false),(3,'a','admin',false),(4,'demo_admin_troxinh','admin',true);
+create function current_profile_id() returns int language sql as 'select current_setting(''test.uid'')::int';
+create function is_admin() returns boolean language sql as 'select current_profile_id() in (3,4)';
+create table owner_applications(user_id text,status text);
+insert into owner_applications values ('1','pending'),('2','approved');
+create table audit_logs(id int); insert into audit_logs values (7);
+create policy legacy on owner_applications using(true); create policy legacy on audit_logs using(true);
+create table invoices(id int,tenant_id text,room_id text,owner_id text,invoice_code text,billing_month int,billing_year int,total_amount int,status text);
+create table invoice_items(invoice_id int,amount int,description text);
+create table rooms(id int,building_id text,owner_id int,room_number text);
+create table buildings(id int,owner_id int,name text);
+create table k23_tenants(id int,owner_id int,phone text);
+insert into invoices values(1,'3','2','2','HD123456',1,2026,100,'unpaid');
+insert into k23_tenants values(3,2,'0900000001');
+insert into rooms values(2,'1',2,'P.1');insert into buildings values(1,2,'A');
+insert into invoice_items values(1,100,'rent');
+create function lookup_tenant_invoices(text) returns jsonb language sql as 'select null::jsonb';
+grant all on all tables in schema public to anon,authenticated;`);
+for(let i=0;i<2;i++)await db.exec(sql);
+await db.exec('set role anon');
+for(const name of ['audit_logs','owner_applications','invoices','invoice_items','k23_tenants'])await assert.rejects(db.query('select * from '+name),/permission denied/);
+await assert.rejects(db.query("select lookup_tenant_invoices('test')"),/permission denied/);
+const lookup=async (code,phone)=>(await db.query('select lookup_invoice_058($1,$2) as r',[code,phone])).rows[0].r;
+assert.deepEqual(await lookup('HD123456','0900000002'),[]);
+assert.deepEqual(await lookup('HD12345','0900000001'),[]);
+const [row]=await lookup('hd123456','+84 900000001');
+assert.equal(row.items[0].amount,100);assert.equal(row.room.room_number,'P.1');assert(!JSON.stringify(row).includes('0900000001'));
+for(const uid of [1,2,3,4]){
+ await db.exec(`reset role;set role authenticated;set test.uid='${uid}'`);
+ const apps=(await db.query('select user_id from owner_applications')).rows;
+ assert.equal(apps.length,[0,1,1,2,0][uid]);
+ if(uid<3)assert.equal(apps[0].user_id,String(uid));
+ assert.equal((await db.query('select * from audit_logs')).rows.length,uid===3?1:0);
+}
+await db.close();console.log('PASS 058 repeat, guest, renter, owner, admin, demo, exact lookup');

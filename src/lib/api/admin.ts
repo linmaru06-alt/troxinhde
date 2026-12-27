@@ -86,14 +86,6 @@ export async function getAuditLogs(): Promise<AuditLog[]> {
     }
   }
 
-  // Fallback đọc từ localStorage
-  try {
-    const raw = localStorage.getItem(LOCAL_AUDIT_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (err) {
-    console.warn('[Admin] Lỗi đọc audit_logs từ localStorage:', err);
-  }
-
   return [];
 }
 
@@ -155,14 +147,14 @@ export async function getAdminMetrics(
     const [roomsRes, profilesRes, ownerAppsRes, reportsRes, bookingsRes] = await Promise.all([
       roomsQuery,
       profilesQuery,
-      ownerAppsQuery,
+      demo ? null : ownerAppsQuery,
       reportsQuery,
       demo ? null : bookingsQuery,
     ]);
 
     const rooms = roomsRes.data || [];
     const profiles = profilesRes.data || [];
-    const ownerApps = ownerAppsRes.data || [];
+    const ownerApps = ownerAppsRes?.data || [];
     const reports = reportsRes.data || [];
     const bookings = bookingsRes?.data || [];
 
@@ -222,6 +214,8 @@ export async function getPendingRooms() {
       room_type,
       status,
       moderation_status,
+      expires_at,
+      availability_status,
       rejection_reason,
       amenities,
       description,
@@ -811,40 +805,6 @@ export async function getPendingOwnerApplications() {
     } catch (err) {
       console.warn('[Admin API] Lỗi query getPendingOwnerApplications từ Supabase:', err);
     }
-  }
-
-  // 2. Fallback kiểm tra thêm trong Zustand Store (nếu offline/chế độ demo)
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('troxinh_storage_v4') : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const storeApps = parsed?.state?.ownerApplications || [];
-      storeApps.filter((a: any) => a.status === 'pending').forEach((a: any) => {
-        if (!map.has(a.id)) {
-          map.set(a.id, {
-            id: a.id,
-            user_id: a.userId,
-            building_name: a.buildingName || 'Cơ sở trọ',
-            address: a.address || '',
-            district: a.district || '',
-            cccd_number: a.cccdNumber || a.taxOrCccdNumber || '',
-            cccd_image_url: a.cccdFrontUrl || a.cccdImageUrl,
-            legal_docs_note: a.legalDocsNote,
-            status: a.status || 'pending',
-            created_at: a.createdAt || new Date().toISOString(),
-            total_rooms: Number(a.totalRooms) || 1,
-            profiles: {
-              id: a.userId,
-              full_name: a.fullName || a.userName || 'Người dùng Trọ Xinh',
-              phone: a.userPhone || a.phone || 'Chưa có SĐT',
-              avatar_url: '/images/user-avatar.jpg',
-            },
-          });
-        }
-      });
-    }
-  } catch (localErr) {
-    console.warn('[Admin API] Lỗi đọc store local cho pending owner applications:', localErr);
   }
 
   return Array.from(map.values());

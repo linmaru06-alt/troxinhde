@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 // Only suites that can run without credentials or external writes.
 const suites = [
+  'test-private-058.mjs',
   'test-stabilization-db.mjs',
   'test-stabilization-db.mjs --056',
   'test-admin-reports.mjs',

@@ -41,7 +41,7 @@ import {
   syncRoommatePostToSupabase,
 } from '../lib/supabaseDataService';
 import { toggleSaveRoom as apiToggleSaveRoom, getSavedRooms } from '../lib/api/rooms';
-import { getAllOwnerApplicationsAdmin } from '../lib/api/ownerUpgrade';
+import { getMyOwnerApplication } from '../lib/api/ownerUpgrade';
 import {
   blockUser as apiBlockUser,
   unblockUser as apiUnblockUser,
@@ -656,7 +656,7 @@ export const useAppStore = create<AppState>()(
             user.ownerApplicationStatus = 'approved';
           }
         }
-        set({ currentUser: user });
+        set({ currentUser: user, ownerApplications: user && user.id === get().currentUser?.id ? get().ownerApplications : [] });
       },
 
       loginAsRole: (role) => {
@@ -789,6 +789,7 @@ export const useAppStore = create<AppState>()(
         logoutInFlight = (async () => {
           set({
             currentUser: null,
+            ownerApplications: [],
             savedRoomIds: [],
             savedRoommateIds: [],
             savedItemIds: [],
@@ -1751,6 +1752,7 @@ export const useAppStore = create<AppState>()(
       fetchInitialCloudData: async () => {
         set({ roomLoadState: 'loading' });
         try {
+          const viewer = get().currentUser?.id;
           const [roomResult, cloudBuildings, cloudRoommates, cloudItemsResult, cloudOwnerApps] = await Promise.all([
             fetchRoomsFromSupabase().then(rooms => ({ rooms, failed: false }))
               .catch(() => ({ rooms: get().rooms, failed: true })),
@@ -1760,7 +1762,7 @@ export const useAppStore = create<AppState>()(
             fetchMarketplaceItemsFromSupabase()
               .then((items) => ({ items, error: null as string | null }))
               .catch((err: any) => ({ items: [] as MarketplaceItem[], error: (err?.message || 'Không thể tải danh sách chợ đồ cũ') as string | null })),
-            getAllOwnerApplicationsAdmin().catch(() => [] as OwnerApplication[]),
+            viewer ? getMyOwnerApplication(viewer) : null,
           ]);
           const cloudRooms = roomResult.rooms;
           set({ roomLoadState: roomResult.failed ? 'error' : 'ready' });
@@ -1794,15 +1796,8 @@ export const useAppStore = create<AppState>()(
               ...cloudRoommates,
             ];
 
-            // Gộp danh sách đơn đăng ký chủ trọ
-            const appMap = new Map<string, OwnerApplication>();
-            cloudOwnerApps.forEach((a) => appMap.set(a.id, a));
-            (state.ownerApplications || []).forEach((a) => {
-              if (!appMap.has(a.id)) {
-                appMap.set(a.id, a);
-              }
-            });
-            const mergedOwnerApps = Array.from(appMap.values());
+            const mergedOwnerApps = viewer && viewer === state.currentUser?.id && cloudOwnerApps
+              ? [cloudOwnerApps] : [];
 
             return {
               rooms: mergedRooms,

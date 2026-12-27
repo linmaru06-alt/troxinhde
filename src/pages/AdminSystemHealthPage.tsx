@@ -18,8 +18,8 @@ import {
 
 interface ServiceStatus {
   name: string;
-  status: 'healthy' | 'degraded' | 'down';
-  latencyMs: number;
+  status: 'healthy' | 'degraded' | 'down' | 'unknown';
+  latencyMs: number | null;
   description: string;
   lastChecked: string;
 }
@@ -55,49 +55,22 @@ export const AdminSystemHealthPage: React.FC = () => {
       });
     }
 
-    // 2. Kiểm tra Firebase Auth Service
-    const fbStart = performance.now();
-    try {
-      const resp = await fetch('https://identitytoolkit.googleapis.com', { method: 'HEAD', mode: 'no-cors' });
-      const latency = Math.round(performance.now() - fbStart);
-      results.push({
-        name: 'Google Firebase Authentication (SMS OTP)',
-        status: 'healthy',
-        latencyMs: latency || 45,
-        description: 'Cổng xác thực Phone OTP & reCAPTCHA v3 hoạt động bình thường.',
-        lastChecked: new Date().toLocaleTimeString('vi-VN'),
-      });
-    } catch (err: any) {
-      results.push({
-        name: 'Google Firebase Authentication (SMS OTP)',
-        status: 'degraded',
-        latencyMs: Math.round(performance.now() - fbStart),
-        description: 'Độ trễ cao khi liên lạc với Google Identity Toolkit.',
-        lastChecked: new Date().toLocaleTimeString('vi-VN'),
-      });
+    // A browser session cannot establish SMS delivery or service uptime.
+    for (const name of ['Firebase Authentication (SMS OTP)', 'Supabase Storage']) {
+      results.push({name, status: 'unknown', latencyMs: null,
+        description: 'Chưa có phép kiểm tra độc lập cho dịch vụ này.',
+        lastChecked: new Date().toLocaleTimeString('vi-VN')});
     }
-
-    // 3. Kiểm tra Vercel Edge CDN & Frontend
-    const cdnStart = performance.now();
+    const start = performance.now();
     try {
-      results.push({
-        name: 'Vercel Edge Network (Global CDN)',
-        status: 'healthy',
-        latencyMs: 18,
-        description: 'Chứng chỉ SSL hợp lệ, bộ nhớ đệm phân phối tĩnh 100% khả dụng.',
-        lastChecked: new Date().toLocaleTimeString('vi-VN'),
-      });
-    } catch (e) {}
-
-    // 4. Supabase Storage (Bucket images)
-    results.push({
-      name: 'Supabase Storage (Ảnh phòng & Hợp đồng)',
-      status: 'healthy',
-      latencyMs: 32,
-      description: 'Bucket media công khai, tải ảnh nhanh qua CDN.',
-      lastChecked: new Date().toLocaleTimeString('vi-VN'),
-    });
-
+      const response = await fetch('/', {method:'HEAD',cache:'no-store', signal: AbortSignal.timeout(8000)});
+      results.push({name:'Website Vercel', status:response.ok ? 'healthy' : 'degraded',
+        latencyMs:Math.round(performance.now()-start), description:'Trang chủ trả HTTP '+response.status,
+        lastChecked:new Date().toLocaleTimeString('vi-VN')});
+    } catch {
+      results.push({name:'Website Vercel',status:'down',latencyMs:null,description:'Không nhận được phản hồi trang chủ.',
+        lastChecked:new Date().toLocaleTimeString('vi-VN')});
+    }
     setServices(results);
     setLastAutoCheck(new Date());
     setIsChecking(false);
@@ -143,23 +116,10 @@ export const AdminSystemHealthPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Tổng quan trạng thái hạ tầng */}
-        <div className="bg-emerald-500 text-white rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-xs">
-              <CheckCircle2 className="w-7 h-7 text-white" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black">Tất Cả Hệ Thống Đang Vận Hành Ổn Định</h2>
-              <p className="text-xs text-emerald-100 mt-0.5">
-                Không phát hiện sự cố gián đoạn dịch vụ nào trong 24 giờ qua. SLA đạt 99.98%.
-              </p>
-            </div>
-          </div>
-          <div className="text-center sm:text-right bg-black/10 px-4 py-2.5 rounded-2xl">
-            <span className="text-[10px] text-emerald-100 uppercase font-bold tracking-wider">Phiên bản</span>
-            <div className="text-sm font-extrabold">Public Beta 1.0.0</div>
-          </div>
+        <div role="status" className="rounded-2xl p-5 bg-slate-100">
+          <h2 className="font-bold">{isChecking ? 'Đang kiểm tra…' :
+            services.some(s => s.status === 'down' || s.status === 'degraded') ? 'Có dịch vụ cần kiểm tra' : 'Kết quả kiểm tra một phần'}</h2>
+          <p>{services.filter(s => s.status === 'healthy').length}/{services.length} dịch vụ đã phản hồi thành công trong lần kiểm tra gần nhất.</p>
         </div>
 
         {/* Lưới các dịch vụ thành phần */}
@@ -180,10 +140,9 @@ export const AdminSystemHealthPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Hoạt động
-                </div>
+                <span className={srv.status === 'healthy' ? 'text-green-700' : 'text-amber-800'}>
+                  {{healthy:'Đã phản hồi', degraded:'Có lỗi', down:'Mất kết nối', unknown:'Chưa kiểm tra'}[srv.status]}
+                </span>
               </div>
 
               <p className="text-xs text-gray-600 leading-relaxed">{srv.description}</p>
@@ -193,7 +152,7 @@ export const AdminSystemHealthPage: React.FC = () => {
                   <Clock className="w-3.5 h-3.5 text-gray-400" />
                   Độ trễ phản hồi:
                 </span>
-                <span className="font-mono font-bold text-gray-900">{srv.latencyMs} ms</span>
+                <span className="font-mono font-bold text-gray-900">{srv.latencyMs === null ? '—' : srv.latencyMs + ' ms'}</span>
               </div>
             </div>
           ))}

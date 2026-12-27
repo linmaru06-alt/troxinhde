@@ -34,7 +34,9 @@ export const NotificationsPage: React.FC = () => {
       const profile = await fetchUserProfileFromSupabase(currentUser.id);
       if (useAppStore.getState().currentUser?.id !== currentUser.id) return;
       if (profile?.app_role !== 'owner') {
-        showToast('Chưa xác nhận được quyền chủ trọ', 'Vui lòng kiểm tra lại hồ sơ hoặc liên hệ quản trị viên.', 'warning');
+        if (!profile) throw new Error('profile');
+        showToast('Tài khoản chưa có quyền chủ trọ', 'Kiểm tra trạng thái hồ sơ hiện tại.', 'warning');
+        navigate('/landlord-registration/trang-thai');
         return;
       }
       setCurrentUser({...currentUser, role:'owner', ownerApplicationStatus:'approved'});
@@ -54,7 +56,15 @@ export const NotificationsPage: React.FC = () => {
   const isOwner = currentUser?.role === 'owner' || location.pathname.startsWith('/chu-tro');
   const isAdmin = !isOwner && (currentUser?.role === 'admin' || location.pathname.startsWith('/admin'));
 
-  const cleanNotifications = useMemo(() => deduplicateChatNotifications(notifications), [notifications]);
+  const cleanNotifications = useMemo(() => deduplicateChatNotifications(notifications).map(item => {
+    const approval = item.type === 'owner_approved' || item.actionType === 'switch_to_owner' ||
+      ([item.actionLink, item.ctaUrl].includes('/chu-tro') && /chủ trọ/i.test(item.title)) ||
+      (/chủ trọ/i.test(item.title) && /đã được phê duyệt/i.test(item.title));
+    if (!approval || currentUser?.role === 'owner') return item;
+    return { ...item, type: 'owner_approved' as const, title: 'Cập nhật hồ sơ chủ trọ',
+      body: 'Thông báo này thuộc lịch sử xét duyệt. Kiểm tra quyền hiện tại trước khi chuyển giao diện.',
+      ctaLabel: 'Kiểm tra quyền chủ trọ' };
+  }), [notifications, currentUser?.role]);
   const unreadCount = useMemo(() => cleanNotifications.filter((n) => !n.read).length, [cleanNotifications]);
   const readCount = useMemo(() => cleanNotifications.filter((n) => n.read).length, [cleanNotifications]);
 
@@ -252,7 +262,7 @@ export const NotificationsPage: React.FC = () => {
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00a854] hover:bg-[#008f47] text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
                     >
                       <Building2 className="w-3.5 h-3.5" />
-                      <span>Chuyển sang giao diện Chủ trọ</span>
+                      <span>{currentUser?.role === 'owner' ? 'Chuyển sang giao diện Chủ trọ' : 'Kiểm tra quyền chủ trọ'}</span>
                     </button>
                   </div>
                 )}

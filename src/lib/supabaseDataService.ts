@@ -203,7 +203,7 @@ export async function fetchRoommatesFromSupabase(): Promise<RoommatePost[]> {
   };
 
   let directPosts: RoommatePost[] = [];
-  let cloudAuditPosts: RoommatePost[] = [];
+
 
   // 1. Tải từ bảng roommate_posts
   try {
@@ -221,67 +221,7 @@ export async function fetchRoommatesFromSupabase(): Promise<RoommatePost[]> {
     console.warn('[Supabase] Không thể tải roommate_posts:', err);
   }
 
-  // 2. Tải thêm các bài đăng người dùng từ tầng Cloud audit_logs
-  try {
-    const { data: auditData, error: auditErr } = await supabase
-      .from('audit_logs')
-      .select('*')
-      .eq('entity_type', 'roommate_post')
-      .eq('action', 'create_roommate_post')
-      .order('created_at', { ascending: false });
-
-    if (!auditErr && auditData) {
-      const activeCloud = auditData
-        .map((item: any) => item.data_after)
-        .filter((p: any) => p && p.status === 'active');
-        
-      const posterIds = Array.from(new Set(activeCloud.map((p: any) => p.poster_id).filter(Boolean)));
-      let profileMap: Record<string, any> = {};
-      
-      if (posterIds.length > 0) {
-        try {
-          const { data: profiles } = await supabase.from('profiles').select('id, full_name, avatar_url').in('id', posterIds);
-          if (profiles) {
-            profileMap = Object.fromEntries(profiles.map((p: any) => [p.id, p]));
-          }
-        } catch (err) {
-          console.warn('[Supabase] Lỗi khi tải profiles cho audit_logs:', err);
-        }
-      }
-
-      cloudAuditPosts = activeCloud.map((p: any) => {
-        if (p.poster_id && profileMap[p.poster_id]) {
-          p.profiles = profileMap[p.poster_id];
-        }
-        return mapRecord(p);
-      });
-    }
-  } catch (err) {
-    console.warn('[Supabase] Lỗi khi tải audit_logs roommate posts:', err);
-  }
-
-  // 3. Khử trùng lặp (giữ lại lat/lng/address từ audit_logs nếu bản roommate_posts chưa có) và sắp xếp mới nhất
-  const postMap = new Map<string, RoommatePost>();
-  cloudAuditPosts.forEach((p) => {
-    if (p.id) postMap.set(p.id, p);
-  });
-  directPosts.forEach((p) => {
-    if (!p.id) return;
-    const prev = postMap.get(p.id);
-    if (prev) {
-      postMap.set(p.id, {
-        ...prev,
-        ...p,
-        address: p.address || prev.address,
-        lat: p.lat ?? prev.lat,
-        lng: p.lng ?? prev.lng,
-      });
-    } else {
-      postMap.set(p.id, p);
-    }
-  });
-
-  return Array.from(postMap.values()).sort(
+  return directPosts.sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
@@ -379,24 +319,5 @@ export async function syncRoommatePostToSupabase(post: RoommatePost): Promise<bo
     console.warn('[Supabase] Thử insert roommate_posts:', directErr);
   }
 
-  // 2. Chuyển tiếp lưu Cloud audit_logs nếu RLS chặn (luôn giữ đủ address/lat/lng)
-  try {
-    const cloudPayload = {
-      action: 'create_roommate_post',
-      entity_type: 'roommate_post',
-      entity_id: post.id,
-      data_after: {
-        ...fullPayload,
-        linked_room_title: post.linkedRoomTitle,
-        linked_room_price: post.linkedRoomPrice,
-        linked_room_area: post.linkedRoomArea,
-      },
-    };
-    const { error: auditErr } = await supabase.from('audit_logs').insert(cloudPayload);
-    if (!auditErr) return true;
-  } catch (auditErr) {
-    console.warn('[Supabase] Lỗi khi sync roommate post qua audit_logs:', auditErr);
-  }
-
-  return true;
+  return false;
 }

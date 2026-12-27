@@ -8,7 +8,7 @@ async function attachInvoiceDetails(rows: Invoice[]): Promise<Invoice[]> {
   const tenantIds = [...new Set(rows.flatMap(row => row.tenant_id ? [row.tenant_id] : []))];
   const [rooms, tenants, items] = await Promise.all([
     roomIds.length ? supabase.from('rooms').select('id, room_number, title, building_id, price').in('id', roomIds) : null,
-    tenantIds.length ? supabase.from('tenants').select('id, full_name, phone').in('id', tenantIds) : null,
+    tenantIds.length ? supabase.from('k23_tenants').select('id, full_name, phone').in('id', tenantIds) : null,
     supabase.from('invoice_items').select('*').in('invoice_id', rows.map(row => row.id)),
   ]);
   for (const result of [rooms, tenants, items]) if (result?.error) throw result.error;
@@ -78,6 +78,18 @@ export async function saveInvoiceWithItems(params: {
 
   const { invoice, items } = params;
 
+  // Only attach an unambiguous tenant at creation. Never infer a tenant on public reads.
+  let tenantId = invoice.tenant_id;
+  if (!invoice.id && !tenantId && invoice.room_id && invoice.billing_year && invoice.billing_month) {
+    const year = invoice.billing_year, month = invoice.billing_month;
+    const { data, error } = await supabase.from('k23_contracts').select('tenant_id')
+      .eq('room_id', invoice.room_id).eq('owner_id', invoice.owner_id).eq('status','active')
+      .lte('start_date', new Date(Date.UTC(year,month,0)).toISOString().slice(0,10))
+      .gte('end_date', new Date(Date.UTC(year,month-1,1)).toISOString().slice(0,10)).limit(2);
+    if (error) throw error;
+    if (data?.length === 1) tenantId = data[0].tenant_id;
+  }
+
   // Calculate total from items
   const totalAmount = items.reduce((sum, item) => sum + (item.amount || 0), 0);
   const paidAmount = invoice.paid_amount || 0;
@@ -85,6 +97,7 @@ export async function saveInvoiceWithItems(params: {
   // 1. Upsert Invoice
   const invoicePayload = {
     ...invoice,
+    ...(tenantId ? { tenant_id: tenantId } : {}),
     total_amount: Math.max(0, totalAmount),
     paid_amount: paidAmount,
     status:
@@ -192,63 +205,11 @@ export interface TenantPortalInvoiceResult extends Invoice {
   } | null;
 }
 
-export async function searchTenantPortalInvoices(rawQuery: string): Promise<TenantPortalInvoiceResult[]> {
-  const cleaned = (rawQuery || '').trim();
-  if (!isSupabaseConfigured || cleaned.length < 3) return [];
-
-  // 1. Ưu tiên gọi RPC bảo mật lookup_tenant_invoices (nếu đã chạy migration 052)
-  try {
-    const { data: rpcRows, error: rpcErr } = await supabase.rpc('lookup_tenant_invoices', {
-      p_query: cleaned,
-    });
-    if (!rpcErr && Array.isArray(rpcRows)) {
-      return rpcRows as TenantPortalInvoiceResult[];
-    }
-  } catch {
-    // Fallback sang truy vấn trực tiếp bên dưới
-  }
-
-  // 2. Truy vấn trực tiếp bảng invoices + rooms + buildings + tenants + invoice_items
-  const phoneDigits = cleaned.replace(/\s+/g, '');
-  const { data, error } = await supabase
-    .from('invoices')
-    .select(`
-      *,
-      room:rooms(
-        id,
-        room_number,
-        title,
-        building_id,
-        price,
-        building:buildings(id, name, address, bank_id, bank_account_no, bank_account_name)
-      ),
-      tenant:tenants(id, full_name, phone),
-      items:invoice_items(*)
-    `)
-    .order('billing_year', { ascending: false })
-    .order('billing_month', { ascending: false })
-    .limit(50);
-
-  if (error || !data) {
-    return [];
-  }
-
-  return data
-    .filter((inv: any) => {
-      const invPhone = String(inv.tenant?.phone || '').replace(/\s+/g, '');
-      const invCode = String(inv.invoice_code || '').toUpperCase();
-      return (
-        (phoneDigits.length >= 6 && invPhone.includes(phoneDigits)) ||
-        invCode === cleaned.toUpperCase()
-      );
-    })
-    .map((inv: any) => {
-      const rawBld = inv.room?.building;
-      const bld = Array.isArray(rawBld) ? rawBld[0] : rawBld;
-      return {
-        ...inv,
-        building_info: bld || null,
-      } as TenantPortalInvoiceResult;
-    });
+export async function searchTenantPortalInvoices(code: string, phone: string): Promise<TenantPortalInvoiceResult[]> {
+  const { data, error } = await supabase.rpc('lookup_invoice_058', {
+    p_code: code.trim(), p_phone: phone.trim(),
+  });
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error('Phản hồi hóa đơn không hợp lệ.');
+  return data;
 }
-

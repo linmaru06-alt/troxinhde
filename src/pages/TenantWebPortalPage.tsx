@@ -20,7 +20,10 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export const TenantWebPortalPage: React.FC = () => {
   const [searchPhone, setSearchPhone] = useState<string>('');
-  const [submittedQuery, setSubmittedQuery] = useState<string>('');
+  const [code, setCode] = useState('');
+  const [failure, setFailure] = useState('');
+  const request = React.useRef(0);
+  const [submittedQuery, setSubmittedQuery] = useState<{code:string;phone:string} | null>(null);
   const [tenantInvoices, setTenantInvoices] = useState<TenantPortalInvoiceResult[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
@@ -34,31 +37,36 @@ export const TenantWebPortalPage: React.FC = () => {
 
   const { createIssue } = useK23Operations();
 
-  const fetchTenantInvoices = useCallback(async (queryStr: string, silent = false) => {
-    const trimmed = queryStr.trim();
-    if (trimmed.length < 3) return;
+  const fetchTenantInvoices = useCallback(async (query: {code:string;phone:string}, silent = false) => {
+    const id = ++request.current;
     if (!silent) setIsLoading(true);
     try {
-      const rows = await searchTenantPortalInvoices(trimmed);
-      setTenantInvoices(rows);
+      const rows = await searchTenantPortalInvoices(query.code, query.phone);
+      if (request.current === id) { setTenantInvoices(rows); setFailure(''); }
+    } catch {
+      if (request.current === id) {
+        setTenantInvoices([]);
+        setFailure('Không tải được hóa đơn từ máy chủ. Vui lòng thử lại sau.');
+      }
     } finally {
-      if (!silent) setIsLoading(false);
+      if (request.current === id) setIsLoading(false);
     }
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = searchPhone.trim();
-    if (trimmed.length < 3) return;
-    setSubmittedQuery(trimmed);
-    void fetchTenantInvoices(trimmed);
+    const query = {code: code.trim(), phone: searchPhone.trim()};
+    setTenantInvoices([]);
+    setFailure('');
+    setSubmittedQuery(query);
+    void fetchTenantInvoices(query);
   };
 
   const latestInvoice: TenantPortalInvoiceResult | undefined = tenantInvoices[0];
 
   // Lắng nghe Realtime + Polling + Kiểm tra ngay khi khách thuê chuyển từ App Ngân hàng quay lại trình duyệt
   useEffect(() => {
-    if (!latestInvoice || latestInvoice.status === 'paid' || !submittedQuery) return;
+    if (isLoading || !latestInvoice || latestInvoice.status === 'paid' || !submittedQuery) return;
 
     const pollTimer = setInterval(() => {
       void fetchTenantInvoices(submittedQuery, true);
@@ -97,7 +105,7 @@ export const TenantWebPortalPage: React.FC = () => {
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       if (channel && supabase) supabase.removeChannel(channel);
     };
-  }, [latestInvoice?.id, latestInvoice?.status, submittedQuery, fetchTenantInvoices]);
+  }, [isLoading, latestInvoice?.id, latestInvoice?.status, submittedQuery, fetchTenantInvoices]);
 
   const handleCopy = (text: string, type: 'code' | 'acc') => {
     navigator.clipboard.writeText(text);
@@ -120,7 +128,7 @@ export const TenantWebPortalPage: React.FC = () => {
       room_id: latestInvoice.room_id,
       room_number: latestInvoice.room?.room_number || 'Phòng',
       tenant_name: latestInvoice.tenant?.full_name || 'Khách thuê',
-      tenant_phone: latestInvoice.tenant?.phone || searchPhone,
+      tenant_phone: submittedQuery?.phone || '',
       owner_id: latestInvoice.owner_id,
       title: issueTitle.trim(),
       description: issueDesc.trim() || undefined,
@@ -171,21 +179,22 @@ export const TenantWebPortalPage: React.FC = () => {
             Tra Cứu Tiền Nhà &amp; Hóa Đơn
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-            Nhập số điện thoại hoặc mã hóa đơn để xem bảng kê chi tiết, quét VietQR thanh toán trực tiếp cho chủ trọ và tự động xác nhận ngay trên màn hình.
+            Nhập mã hóa đơn và số điện thoại trong hợp đồng để xem bảng kê chi tiết, quét VietQR thanh toán trực tiếp cho chủ trọ và tự động xác nhận ngay trên màn hình.
           </p>
         </div>
 
         {/* Thanh tìm kiếm số điện thoại / mã hóa đơn */}
         <form
           onSubmit={handleSearchSubmit}
-          className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2"
+          className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-3"
         >
+          <input required minLength={4} maxLength={100} aria-label="Mã hóa đơn" placeholder="Mã hóa đơn" value={code} onChange={e=>setCode(e.target.value)} className="w-full border-b p-2" />
           <Phone className="w-5 h-5 text-slate-400 ml-2 shrink-0" />
           <input
             type="text"
             value={searchPhone}
             onChange={(e) => setSearchPhone(e.target.value)}
-            placeholder="Nhập SĐT khách thuê hoặc mã hóa đơn (VD: HD123456)..."
+            required minLength={9} maxLength={25} aria-label="Số điện thoại" placeholder="Số điện thoại hợp đồng"
             className="flex-1 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
           />
           <Button
@@ -199,7 +208,8 @@ export const TenantWebPortalPage: React.FC = () => {
         </form>
 
         {/* Kết quả tra cứu */}
-        {submittedQuery && !isLoading && (
+        {failure && <p role="alert" className="text-red-700">{failure}</p>}
+        {submittedQuery && !failure && !isLoading && (
           <div className="space-y-6 animate-in fade-in duration-300">
             {latestInvoice ? (
               <>
@@ -426,7 +436,7 @@ export const TenantWebPortalPage: React.FC = () => {
                 <AlertCircle className="w-10 h-10 text-slate-300 mx-auto" />
                 <h3 className="text-base font-bold text-slate-800">Không tìm thấy hóa đơn</h3>
                 <p className="text-xs text-slate-500">
-                  Không có hóa đơn nào khớp với thông tin vừa nhập. Vui lòng kiểm tra lại số điện thoại hoặc mã hóa đơn do chủ trọ cung cấp.
+                  Không có hóa đơn nào khớp với thông tin vừa nhập. Vui lòng kiểm tra lại số điện thoại và mã hóa đơn do chủ trọ cung cấp.
                 </p>
               </div>
             )}
