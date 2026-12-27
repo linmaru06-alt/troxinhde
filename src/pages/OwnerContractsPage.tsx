@@ -42,6 +42,7 @@ import { Button } from '../components/ui/Button';
 import { formatPrice } from '../components/ui/Cards';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
+import { useK23Operations } from '../hooks/queries/useK23Operations';
 import { useK23Tenants } from '../hooks/queries/useK23Tenants';
 import { useAppStore } from '../store/useAppStore';
 import { K23Contract, K23Tenant, CreateContractParams } from '../types/k23Tenants';
@@ -87,6 +88,7 @@ export const OwnerContractsPage: React.FC = () => {
     isRenewing,
     isTerminating,
   } = useK23Tenants();
+  const { issues, issuesError, isLoadingIssues } = useK23Operations('issues');
 
   // 🌟 Điều hướng 3 Lớp có URL riêng biệt (Deep Linking Routing):
   // Lớp 1: ${baseRoute}
@@ -382,7 +384,7 @@ export const OwnerContractsPage: React.FC = () => {
                 className="rounded-2xl border-amber-200 text-amber-800 bg-amber-50/60 hover:bg-amber-100"
               >
                 <Wrench className="w-4 h-4 mr-2 text-amber-600" />
-                Sự cố phòng (3)
+                Sự cố phòng ({issuesError ? 'Lỗi tải' : isLoadingIssues ? '…' : issues.length})
               </Button>
               <Button
                 variant="outline"

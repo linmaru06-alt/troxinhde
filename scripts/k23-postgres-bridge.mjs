@@ -9,7 +9,7 @@ await db.exec(
   readFileSync('supabase/migrations/057_k23_operations.sql', 'utf8'),
 );
 await db.exec(`
-update rooms set title='Phòng kiểm thử',room_number='201',price=3500000,status='available';
+update rooms set title='Phòng kiểm thử',room_number='P.201',price=3500000,status='available';
 insert into buildings values ('d0000000-0000-0000-0000-000000000002','Nhà Mộc','Cơ sở B','${owner}');
 update building_services set service_id=id,is_active=true;
 insert into building_services(id,service_id,owner_id,building_id,is_active)

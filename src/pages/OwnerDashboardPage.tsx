@@ -224,7 +224,7 @@ export const OwnerDashboardPage: React.FC = () => {
                 title="Quản lý gói đăng phòng"
               >
                 <Crown className="w-3.5 h-3.5 text-amber-600" />
-                <span>{currentPlan.name}: {activeListingPlanId === 'free' ? `Còn ${freeRemaining}/2 phòng free` : `${totalApprovedRooms} phòng`}</span>
+                <span>{currentPlan.name}: {activeListingPlanId === 'free' ? `Còn ${freeRemaining}/{listingQuota?.freeQuota ?? 2} phòng miễn phí` : `${totalApprovedRooms} phòng`}</span>
               </Link>
               <OfflineSyncStatusBadge />
             </div>

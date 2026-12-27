@@ -2,7 +2,6 @@ import { supabase, isSupabaseConfigured, getFirebaseIdToken } from '../supabase'
 import {
   BoostPackageId,
   CanonicalK23PlanCode,
-  FREE_LISTING_QUOTA,
   ListingBillingCycle,
   ListingPlanId,
   ServiceOrderType,
@@ -87,40 +86,27 @@ export interface XuPurchaseRpcResult {
 }
 
 export async function getOwnerListingQuota(_ownerId?: string): Promise<OwnerListingQuotaStatus> {
-  const defaultQuota: OwnerListingQuotaStatus = {
-    freeQuota: 999,
-    roomCount: 0,
-    freeRemaining: 999,
-    activePlanId: 'pro',
-    activePlanLimit: -1,
-    activePlanExpiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-    autoRenew: true,
-    availableSingleCredits: 99,
-    canCreateRoom: true,
-  };
-
-  if (!isSupabaseConfigured) return defaultQuota;
-
-  try {
-    const { data, error } = await supabase.rpc('get_owner_listing_quota');
-    if (error || !data || !data.success) {
-      return defaultQuota;
-    }
-
-    return {
-      freeQuota: 999,
-      roomCount: Number(data.room_count ?? 0),
-      freeRemaining: 999,
-      activePlanId: String(data.active_plan_id || 'pro'),
-      activePlanLimit: -1,
-      activePlanExpiresAt: data.active_plan_expires_at || defaultQuota.activePlanExpiresAt,
-      autoRenew: true,
-      availableSingleCredits: Math.max(99, Number(data.available_single_credits ?? 99)),
-      canCreateRoom: true,
-    };
-  } catch {
-    return defaultQuota;
+  if (!isSupabaseConfigured) throw new Error('Chưa kết nối Supabase.');
+  const { data, error } = await supabase.rpc('get_owner_listing_quota');
+  if (error) throw error;
+  if (!data?.success || typeof data.can_create_room !== 'boolean' ||
+      ![data.free_quota, data.room_count, data.free_remaining, data.available_single_credits]
+        .every(n => Number.isInteger(n) && n >= 0) ||
+      !Number.isInteger(data.active_plan_limit) || data.active_plan_limit < -1 ||
+      data.free_remaining > data.free_quota || !data.active_plan_id) {
+    throw new Error('Không xác định được hạn mức đăng phòng.');
   }
+  return {
+    freeQuota: data.free_quota,
+    roomCount: data.room_count,
+    freeRemaining: data.free_remaining,
+    activePlanId: data.active_plan_id,
+    activePlanLimit: data.active_plan_limit,
+    activePlanExpiresAt: data.active_plan_expires_at,
+    autoRenew: data.auto_renew === true,
+    availableSingleCredits: data.available_single_credits,
+    canCreateRoom: data.can_create_room,
+  };
 }
 
 export async function getOwnerListingCredits(ownerId: string): Promise<OwnerListingCreditRecord[]> {

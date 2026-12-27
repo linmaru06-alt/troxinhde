@@ -78,6 +78,8 @@ def test(t):
     main.locator("details select").select_option(room)
     main.get_by_role("button", name="Liên kết với Nhà Mộc").click()
     expect(main.locator("summary")).to_have_count(0)
+    expect(main.locator("aside")).to_contain_text("P.201")
+    expect(main).not_to_contain_text("P.P.")
     print("PASS room link")
     for key, val in zip(["old0", "new0", "old1", "new1"], ["1240", "1200", "82", "87"]):
         fill(key, val)

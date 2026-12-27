@@ -1,3 +1,4 @@
+import { roomLabel } from '../../../utils/roomLabel';
 import React, { useState } from 'react';
 import {
   X,
@@ -175,7 +176,7 @@ export const IssueManagementModal: React.FC<IssueManagementModalProps> = ({ isOp
                   >
                     {rooms.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.roomNumber ? `P.${r.roomNumber}` : r.title}
+                        {roomLabel(r.roomNumber, r.title)}
                       </option>
                     ))}
                   </select>

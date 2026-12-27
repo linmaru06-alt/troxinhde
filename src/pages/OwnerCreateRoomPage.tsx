@@ -86,9 +86,11 @@ export const OwnerCreateRoomPage: React.FC = () => {
   });
 
   const quotaData = quotaQuery.data;
+  const quotaUnavailable = !isEditMode && isSupabaseConfigured && (!quotaData || quotaQuery.isError);
+  const freeLimit = quotaData?.freeQuota ?? FREE_LISTING_QUOTA;
   const fallbackLimitReached =
     !isEditMode && currentPlan.roomLimit !== 999 && myRooms.length >= currentPlan.roomLimit;
-  const isLimitReached = !isEditMode && (quotaData ? !quotaData.canCreateRoom : fallbackLimitReached);
+  const isLimitReached = !isEditMode && !quotaUnavailable && (quotaData ? !quotaData.canCreateRoom : fallbackLimitReached);
 
   const [showUpgradeModal, setShowUpgradeModal] = useState<boolean>(false);
 
@@ -381,6 +383,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
       return;
     }
 
+    if (quotaUnavailable) return;
     if (!isEditMode && isLimitReached) {
       setShowUpgradeModal(true);
       showToast(
@@ -551,7 +554,14 @@ export const OwnerCreateRoomPage: React.FC = () => {
 
       <main className="flex-1 p-4 sm:p-8 max-w-6xl space-y-6 overflow-y-auto">
         {/* Free / Plan Quota Banner */}
-        {!isEditMode && !isLimitReached && (
+        {quotaUnavailable && (
+          <div role="status">
+            {quotaQuery.isError ? (
+              <>Không tải được hạn mức đăng phòng. <button type="button" onClick={() => quotaQuery.refetch()}>Thử lại</button></>
+            ) : 'Đang kiểm tra hạn mức đăng phòng…'}
+          </div>
+        )}
+        {!isEditMode && !quotaUnavailable && !isLimitReached && (
           <div className="p-3.5 bg-emerald-50/80 rounded-2xl border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-950 shadow-2xs">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#006d37] shrink-0" />
@@ -559,7 +569,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                 {quotaData ? (
                   quotaData.freeRemaining > 0 ? (
                     <>
-                      Bạn còn <strong>{quotaData.freeRemaining}/{FREE_LISTING_QUOTA} phòng đầu miễn phí</strong> (0 Xu).
+                      Bạn còn <strong>{quotaData.freeRemaining}/{freeLimit} phòng đầu miễn phí</strong> (0 Xu).
                     </>
                   ) : quotaData.activePlanId !== 'free' ? (
                     <>
@@ -575,7 +585,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                   )
                 ) : (
                   <>
-                    Mỗi tài khoản chủ trọ được đăng miễn phí <strong>{FREE_LISTING_QUOTA} phòng đầu tiên</strong>.
+                    Mỗi tài khoản chủ trọ được đăng miễn phí <strong>{freeLimit} phòng đầu tiên</strong>.
                   </>
                 )}
               </span>
@@ -595,7 +605,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-sm font-bold text-gray-900">
-                  Bạn đã dùng hết {FREE_LISTING_QUOTA} phòng miễn phí hoặc hạn mức gói hiện tại
+                  Bạn đã dùng hết {freeLimit} phòng miễn phí hoặc hạn mức gói hiện tại
                 </p>
                 <p className="text-xs text-gray-600">
                   Chọn Tin lẻ (30–50 Xu) hoặc nâng cấp gói Tin nổi bật (149 Xu) / Gói Pro (450 Xu) để tiếp tục đăng thêm phòng.
@@ -970,7 +980,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                   variant="primary"
                   size="lg"
                   className="w-full sm:flex-1 shadow-md"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || quotaUnavailable}
                 >
                   {isSubmitting
                     ? isEditMode
@@ -1363,7 +1373,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
               </div>
               <div>
                 <p className="font-extrabold text-gray-900 text-sm">
-                  Bạn đã sử dụng hết {FREE_LISTING_QUOTA} phòng đầu miễn phí
+                  Bạn đã sử dụng hết {freeLimit} phòng đầu miễn phí
                 </p>
                 <p className="text-gray-600">
                   Chọn 1 trong 4 gói đăng phòng dưới đây để mở rộng lượt đăng (thanh toán bằng Xu nội bộ, VietQR hoặc MoMo):

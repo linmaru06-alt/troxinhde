@@ -1,3 +1,4 @@
+import { roomLabel } from '../../../utils/roomLabel';
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import {
@@ -25,7 +26,7 @@ export type Scope = {
   period: string;
 };
 export const label = (r: Room) =>
-  r.room_number ? 'P.' + r.room_number : r.title;
+  roomLabel(r.room_number, r.title);
 export type Fields = Record<string, string>;
 export function Pending({ q }: { q: UseQueryResult<unknown> }) {
   return q.isError ? (

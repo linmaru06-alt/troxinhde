@@ -273,7 +273,7 @@ export const OwnerSubscriptionManagePage: React.FC = () => {
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {activePlanCode === 'free' ? (
-                    <>Còn <strong>{quotaData?.freeRemaining ?? Math.max(0, FREE_LISTING_QUOTA - totalUsedRooms)}/{FREE_LISTING_QUOTA} phòng miễn phí</strong> đầu tiên</>
+                    <>Còn <strong>{quotaData?.freeRemaining ?? Math.max(0, FREE_LISTING_QUOTA - totalUsedRooms)}/{quotaData?.freeQuota ?? FREE_LISTING_QUOTA} phòng miễn phí</strong> đầu tiên</>
                   ) : (
                     <>
                       Hiệu lực đến:{' '}
