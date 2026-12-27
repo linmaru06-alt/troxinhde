@@ -11,6 +11,7 @@ import { RoomCard, formatPrice, formatCurrency } from '../components/ui/Cards';
 import { Room } from '../types';
 import { FREE_LISTING_QUOTA, LISTING_PLANS } from '../lib/monetizationCatalog';
 import { getOwnerListingQuota, consumeListingCreditForRoom } from '../lib/api/monetization';
+import { isSameUserId } from '../lib/demoAliases';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   Eye,
@@ -61,7 +62,9 @@ export const OwnerCreateRoomPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id, buildingId: routeBuildingId } = useParams<{ id?: string; buildingId?: string }>();
-  const { buildings, addRoom, updateRoom, currentUser, rooms, ownerSubscription, showToast } = useAppStore();
+  const { buildings: allBuildings, addRoom, updateRoom, currentUser, rooms, ownerSubscription, showToast } = useAppStore();
+
+  const buildings = allBuildings.filter(b => isSameUserId(b.ownerId, currentUser?.id) || b.ownerId === currentUser?.firebaseUid);
 
   // Xác định chế độ: Chỉnh sửa phòng cũ hay Tạo phòng mới
   const editingRoom = id ? rooms.find((r) => r.id === id) : undefined;
@@ -124,7 +127,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
     if (initialDraft?.buildingId) return initialDraft.buildingId;
     if (editingRoom?.buildingId) return editingRoom.buildingId;
     if (routeBuildingId && buildings.some((b) => b.id === routeBuildingId)) return routeBuildingId;
-    return buildings[0]?.id || 'bld_1';
+    return buildings[0]?.id || '';
   });
 
   const [roomNumber, setRoomNumber] = useState<string>(() => {
@@ -179,7 +182,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
     );
   });
 
-  const selectedBuilding = buildings.find((b) => b.id === buildingId) || buildings[0];
+  const selectedBuilding = buildings.find((b) => b.id === buildingId);
 
   const [useCustomLocation, setUseCustomLocation] = useState<boolean>(() => {
     if (typeof initialDraft?.useCustomLocation === 'boolean') return initialDraft.useCustomLocation;
@@ -389,12 +392,11 @@ export const OwnerCreateRoomPage: React.FC = () => {
     }
 
     const ownerId = currentUser?.id || '00000000-0000-0000-0000-000000000001';
-    const bldId =
-      buildingId && buildingId.length === 36
-        ? buildingId
-        : selectedBuilding?.id && selectedBuilding.id.length === 36
-        ? selectedBuilding.id
-        : 'b0000000-0000-0000-0000-000000000001';
+    if (!selectedBuilding || selectedBuilding.id.length !== 36) {
+      setSubmitError('Vui lòng chọn tòa nhà của bạn trước khi lưu phòng.');
+      return;
+    }
+    const bldId = selectedBuilding.id;
 
     setIsSubmitting(true);
     try {
@@ -422,6 +424,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
       if (isEditMode && editingRoom) {
         // CẬP NHẬT PHÒNG HIỆN CÓ
         await apiUpdateRoom(editingRoom.id, {
+          building_id: bldId,
           title: title.trim(),
           room_number: roomNumber.trim(),
           price: Number(price),
@@ -437,6 +440,8 @@ export const OwnerCreateRoomPage: React.FC = () => {
           lng: finalCoords.lng,
         });
 
+        queryClient.invalidateQueries({ queryKey: ['operations-rooms'] });
+        queryClient.invalidateQueries({ queryKey: ['operations-meter'] });
         updateRoom(editingRoom.id, {
           buildingId: bldId,
           buildingName: selectedBuilding?.name || editingRoom.buildingName,
@@ -731,10 +736,12 @@ export const OwnerCreateRoomPage: React.FC = () => {
                   Thuộc Tòa Nhà
                 </label>
                 <select
-                  value={buildingId}
+                  value={selectedBuilding?.id || ''}
+                  required
                   onChange={(e) => setBuildingId(e.target.value)}
                   className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-[#006d37] focus:outline-none"
                 >
+                  <option value="" disabled>Chọn tòa nhà của bạn</option>
                   {buildings.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name} — {b.address} ({b.district})

@@ -32,7 +32,12 @@ def intercept(route):
         return send([dict(id=building, owner_id=owner, name="Nhà Mộc", rooms=[]),
                      dict(id="second", owner_id=owner, name="Tòa B", rooms=[])])
     if table == "rooms":
-        return send([dict(id=room, title="Phòng kiểm thử", room_number="201", building_id=building,
+        if req.method == "PATCH":
+            assert "owner_id=eq."+owner in req.url and "building_id=is.null" in req.url
+            assert req.post_data_json == {"building_id": building}
+            db["link"] = building
+            return send({"id": room})
+        return send([dict(id=room, title="Phòng kiểm thử", room_number="201", building_id=db.get("link"),
                           owner_id=owner, status="available", price=3500000, room_images=[], buildings={})])
     if table == "building_services":
         return send([dict(id=i, service=dict(icon=i, charge_type="per_unit"), is_active=True)
@@ -88,6 +93,11 @@ def test(t):
         fit()
         main.locator(".primary").click()
 
+    main.locator("summary").click()
+    main.locator("details select").select_option(room)
+    main.get_by_role("button", name="Liên kết với Nhà Mộc").click()
+    expect(main.locator("summary")).to_have_count(0)
+    print("PASS room link")
     for key, val in zip(["old0", "new0", "old1", "new1"], ["1240", "1200", "82", "87"]):
         fill(key, val)
     submit()

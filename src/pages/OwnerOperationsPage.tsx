@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, CheckCircle2 } from 'lucide-react';
 import {
+  Form,
   Scope,
   Fields,
   Room,
@@ -60,24 +61,27 @@ function Workspace({ id }: { id: string }) {
   const [period, setPeriod] = useState(today().slice(0, 7));
   const [drafts, setDrafts] = useState<Record<string, Fields>>({});
   const rooms = useQuery({
-    queryKey: ['operations-rooms', q.data?.owner, b?.id],
+    queryKey: ['operations-rooms', q.data?.owner],
     enabled: !!b && ['dien-nuoc', 'hop-dong', 'su-co'].includes(tab),
     queryFn: async () => {
       const { data, error } = await supabase
         .from('rooms')
-        .select('id,title,room_number,price')
+        .select('id,title,room_number,price,building_id')
         .eq('owner_id', q.data!.owner)
-        .eq('building_id', b!.id)
         .order('room_number');
       if (error) throw error;
-      return data as Room[];
+      return data as (Room & { building_id: string | null })[];
     },
   });
+  const unlinked =
+    rooms.data?.filter(
+      (r) => !q.data?.list.some((x) => x.id === r.building_id),
+    ) ?? [];
   const scope: Scope = {
     owner: q.data?.owner || '',
     building: b?.id || '',
     name: b?.name || '',
-    rooms: rooms.data || [],
+    rooms: rooms.data?.filter((r) => r.building_id === b?.id) || [],
     period,
   };
   return (
@@ -139,6 +143,63 @@ function Workspace({ id }: { id: string }) {
                 }}
               />
             )}
+            {rooms.isSuccess &&
+              unlinked.length > 0 &&
+              ['dien-nuoc', 'hop-dong', 'su-co'].includes(tab) && (
+                <details key={b.id} className="my-4 rounded-xl bg-amber-50 p-4">
+                  <summary className="cursor-pointer font-semibold">
+                    {unlinked.length} phòng chưa liên kết đúng tòa nhà · Chọn
+                    phòng
+                  </summary>
+                  <Form
+                    action={'Liên kết với ' + b.name}
+                    refresh={[
+                      'operations-rooms',
+                      'operations-meter',
+                      'k23_meter_readings',
+                      'k23_meter_readings_prev',
+                    ]}
+                    save={async (v) => {
+                      const room = unlinked.find((r) => r.id === v.room);
+                      if (!room) throw new Error('Vui lòng chọn phòng.');
+                      const update = supabase
+                        .from('rooms')
+                        .update({ building_id: b.id })
+                        .eq('id', room.id)
+                        .eq('owner_id', scope.owner);
+                      if (room.building_id == null)
+                        update.is('building_id', null);
+                      else update.eq('building_id', room.building_id);
+                      const { error } = await update.select('id').single();
+                      if (error) throw error;
+                      useAppStore
+                        .getState()
+                        .updateRoom(room.id, {
+                          buildingId: b.id,
+                          buildingName: b.name,
+                        });
+                    }}
+                  >
+                    <label>
+                      Phòng cần liên kết
+                      <select name="room" required defaultValue="">
+                        <option disabled value="">
+                          Chọn phòng
+                        </option>
+                        {unlinked.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.room_number} · {r.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <small>
+                      Chỉ thay đổi tòa nhà của phòng đã chọn. Hãy kiểm tra địa
+                      chỉ trước khi lưu.
+                    </small>
+                  </Form>
+                </details>
+              )}
             <div className="op-grid" key={b.id + period + tab}>
               {tab === 'nhan-vien' ? (
                 <Staff {...scope} />
