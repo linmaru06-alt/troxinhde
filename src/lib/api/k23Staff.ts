@@ -130,7 +130,7 @@ export async function createStaffAssignment(
  */
 export async function updateStaffPermissions(
   assignmentId: string,
-  permissions: Partial<StaffPermissions>
+  permissions: Partial<StaffPermissions & Pick<K23StaffAssignment, "role_type">>
 ): Promise<boolean> {
   if (isSupabaseConfigured) {
     const { error } = await supabase

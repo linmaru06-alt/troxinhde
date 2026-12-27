@@ -268,6 +268,7 @@ export const OwnerDashboardPage: React.FC = () => {
               </select>
             </div>
 
+            <Link className="inline-flex items-center justify-center rounded-xl bg-[#006d37] px-4 py-2 text-sm font-bold text-white" to="/chu-tro/van-hanh">Vận hành K23</Link>
             <Link to="/chu-tro/toa-nha/tao-moi">
               <Button variant="outline" size="sm" leftIcon={<Building2 className="w-4 h-4 text-emerald-600" />}>
                 Thêm Tòa

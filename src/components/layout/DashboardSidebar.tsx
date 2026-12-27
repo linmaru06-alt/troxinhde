@@ -62,6 +62,7 @@ export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin' }> = ({ role }
         { to: '/chu-tro', label: 'Tổng quan & Vận hành', icon: LayoutDashboard },
         { to: '/chu-tro/toa-nha', label: 'Tòa nhà & Biểu phí', icon: Building2 },
         { to: '/chu-tro/phong/tao-moi', label: 'Đăng phòng mới', icon: PlusCircle },
+        { to: '/chu-tro/van-hanh', label: 'Vận hành K23', icon: Activity },
         { to: '/chu-tro/chot-so', label: 'Chốt điện nước', icon: Zap, badgeText: 'K23' },
         { to: '/chu-tro/hoa-don', label: 'Hóa đơn tiền phòng', icon: Receipt, badgeText: 'VietQR' },
         { to: '/chu-tro/hop-dong', label: 'Sổ khách & Hợp đồng', icon: FileText, badgeText: 'K23' },

@@ -75,6 +75,7 @@ const OwnerWalletPage = React.lazy(() => import('./pages/OwnerWalletPage').then(
 const OwnerProfilePage = React.lazy(() => import('./pages/OwnerProfilePage').then((m) => ({ default: m.OwnerProfilePage })));
 // K23 Landlord PMS
 const OwnerServicesPage = React.lazy(() => import('./pages/OwnerServicesPage').then((m) => ({ default: m.OwnerServicesPage })));
+const OwnerOperationsPage = React.lazy(() => import("./pages/OwnerOperationsPage"));
 const OwnerMeterReadingPage = React.lazy(() => import('./pages/OwnerMeterReadingPage').then((m) => ({ default: m.OwnerMeterReadingPage })));
 const OwnerInvoiceListPage = React.lazy(() => import('./pages/OwnerInvoiceListPage').then((m) => ({ default: m.OwnerInvoiceListPage })));
 const OwnerContractsPage = React.lazy(() => import('./pages/OwnerContractsPage').then((m) => ({ default: m.OwnerContractsPage })));
@@ -729,6 +730,7 @@ const AppContent: React.FC = () => {
             />
 
             {/* K23 Landlord PMS Routes */}
+            <Route path="/chu-tro/van-hanh" element={<OwnerRoute><OwnerOperationsPage /></OwnerRoute>} />
             <Route
               path="/chu-tro/chot-so"
               element={
