@@ -128,6 +128,7 @@ export const AdminModerationPage: React.FC = () => {
   useEffect(() => {
     fetchData();
 
+    if (currentUser?.isDemoAccount) return;
     // Lắng nghe Realtime bảng owner_applications: Tự động cập nhật khi có đơn nộp mới hoặc trạng thái thay đổi
     const channel = supabase
       .channel('admin-owner-apps-realtime')

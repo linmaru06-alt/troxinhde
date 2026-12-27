@@ -1752,7 +1752,8 @@ export const useAppStore = create<AppState>()(
       fetchInitialCloudData: async () => {
         set({ roomLoadState: 'loading' });
         try {
-          const viewer = get().currentUser?.id;
+          const sessionUser = get().currentUser;
+          const viewer = sessionUser?.role === 'admin' ? undefined : sessionUser?.id;
           const [roomResult, cloudBuildings, cloudRoommates, cloudItemsResult, cloudOwnerApps] = await Promise.all([
             fetchRoomsFromSupabase().then(rooms => ({ rooms, failed: false }))
               .catch(() => ({ rooms: get().rooms, failed: true })),
