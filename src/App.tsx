@@ -1,3 +1,4 @@
+import { demoViews, isDemoOwner } from './demo/navigation';
 import React from 'react';
 import { useRealtimeNotifications } from './hooks/useRealtimeNotifications';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
@@ -273,7 +274,10 @@ const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     );
   }
 
-  if (location.pathname.replace(/\/$/, "") === "/chu-tro" && (currentUser.firebaseUid === "demo_owner_troxinh" || currentUser.isDemoAccount)) return <DemoPortfolio />;
+  const demoView = demoViews.get(location.pathname.replace(/\/$/, ''));
+  if (demoView && isDemoOwner(currentUser)) {
+    return <DemoPortfolio view={demoView} />;
+  }
   return <>{children}</>;
 };
 
