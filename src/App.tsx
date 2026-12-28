@@ -234,6 +234,7 @@ const RouteNavigationHandler = () => {
 };
 
 // Route Guard for Owner SaaS Routes (with edge-case pending redirect)
+const DemoPortfolio = React.lazy(() => import("./demo/DemoPortfolio"));
 const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const { currentUser } = useAppStore();
@@ -272,6 +273,7 @@ const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     );
   }
 
+  if (location.pathname.replace(/\/$/, "") === "/chu-tro" && (currentUser.firebaseUid === "demo_owner_troxinh" || currentUser.isDemoAccount)) return <DemoPortfolio />;
   return <>{children}</>;
 };
 
