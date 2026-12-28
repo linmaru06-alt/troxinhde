@@ -82,6 +82,8 @@ export const appleProvider = {};
 export class RecaptchaVerifier {}
 export const signInWithPhoneNumber = async () => { throw new Error('stub'); };
 export const signInWithPopup = async () => { throw new Error('stub'); };
+export const signInWithRedirect = async () => { throw new Error('stub'); };
+export const getRedirectResult = async () => null;
 export const signInWithEmailAndPassword = async (_auth, email) => {
   const user = {
     uid: 'fb_uid_email_001',
