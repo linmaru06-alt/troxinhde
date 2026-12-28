@@ -41,6 +41,8 @@ import {
 import { ImageUploader } from '../components/ui/ImageUploader';
 import { MapPinPicker, MiniRoomMap } from '../components/map/TroXinhMap';
 import { createRoom, updateRoom as apiUpdateRoom } from '../lib/api/rooms';
+import { createBuilding } from '../lib/api/buildings';
+import { resolveUserIdToUuid } from '../lib/api/messages';
 import { geocodeAddressCached, resolveEntityCoordsSync } from '../lib/geocoding';
 
 const COMMON_AMENITIES = [
@@ -126,10 +128,19 @@ export const OwnerCreateRoomPage: React.FC = () => {
 
   // Form State
   const [buildingId, setBuildingId] = useState<string>(() => {
-    if (initialDraft?.buildingId) return initialDraft.buildingId;
+    const uuidBuildings = buildings.filter((b) => b.id.length === 36);
+    if (initialDraft?.buildingId) {
+      const draftMatched = buildings.find((b) => b.id === initialDraft.buildingId);
+      if (draftMatched) {
+        if (draftMatched.id.length === 36) return draftMatched.id;
+        const uuidSibling = uuidBuildings.find((b) => b.name === draftMatched.name);
+        if (uuidSibling) return uuidSibling.id;
+        return draftMatched.id;
+      }
+    }
     if (editingRoom?.buildingId) return editingRoom.buildingId;
     if (routeBuildingId && buildings.some((b) => b.id === routeBuildingId)) return routeBuildingId;
-    return buildings[0]?.id || '';
+    return uuidBuildings[0]?.id || buildings[0]?.id || '';
   });
 
   const [roomNumber, setRoomNumber] = useState<string>(() => {
@@ -395,11 +406,41 @@ export const OwnerCreateRoomPage: React.FC = () => {
     }
 
     const ownerId = currentUser?.id || '00000000-0000-0000-0000-000000000001';
-    if (!selectedBuilding || selectedBuilding.id.length !== 36) {
+    if (!selectedBuilding) {
       setSubmitError('Vui lòng chọn tòa nhà của bạn trước khi lưu phòng.');
       return;
     }
-    const bldId = selectedBuilding.id;
+
+    let bldId = selectedBuilding.id;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(bldId)) {
+      const uuidSibling = buildings.find((b) => b.name === selectedBuilding.name && UUID_RE.test(b.id));
+      if (uuidSibling) {
+        bldId = uuidSibling.id;
+      } else if (isSupabaseConfigured) {
+        try {
+          const cleanOwnerUuid = await resolveUserIdToUuid(ownerId);
+          const createdBld = await createBuilding({
+            owner_id: cleanOwnerUuid,
+            name: selectedBuilding.name,
+            address: selectedBuilding.address,
+            district: selectedBuilding.district,
+            city: selectedBuilding.city || 'Hà Nội',
+            lat: selectedBuilding.geo?.lat,
+            lng: selectedBuilding.geo?.lng,
+            description: selectedBuilding.description,
+            amenities: selectedBuilding.amenities || [],
+            cover_image_url: selectedBuilding.images?.[0],
+          });
+          if (createdBld?.id && UUID_RE.test(createdBld.id)) {
+            bldId = createdBld.id;
+            setBuildingId(bldId);
+          }
+        } catch (syncBldErr) {
+          console.warn('[OwnerCreateRoomPage] Không thể đồng bộ tòa nhà cũ lên Supabase:', syncBldErr);
+        }
+      }
+    }
 
     setIsSubmitting(true);
     try {

@@ -125,7 +125,7 @@ export const OwnerCreateBuildingPage: React.FC = () => {
         if (resolved) finalGeo = resolved;
       }
 
-      await createBuilding({
+      const createdBuilding = await createBuilding({
         owner_id: ownerId,
         name: name.trim(),
         address: address.trim(),
@@ -139,6 +139,7 @@ export const OwnerCreateBuildingPage: React.FC = () => {
       });
 
       const id = addBuilding({
+        id: createdBuilding?.id,
         ownerId: currentUser.id || ownerId,
         ownerName: currentUser.name || 'Chủ trọ',
         ownerPhone: currentUser.phone || '',

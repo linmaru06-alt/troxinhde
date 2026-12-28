@@ -207,7 +207,7 @@ interface AppState {
   syncBlocksAndHides: (userId: string) => Promise<void>;
 
   // Room & Building management
-  addBuilding: (building: Omit<Building, 'id'>) => string;
+  addBuilding: (building: Omit<Building, 'id'> & { id?: string }) => string;
   updateBuilding: (buildingId: string, updates: Partial<Building>) => void;
   removeBuilding: (id: string) => void;
   addRoom: (room: Omit<Room, 'id' | 'views' | 'savedCount' | 'createdAt'>) => string;
@@ -1278,7 +1278,7 @@ export const useAppStore = create<AppState>()(
       },
 
       addBuilding: (data) => {
-        const newId = `bld_${Date.now()}`;
+        const newId = data.id || `bld_${Date.now()}`;
         const newBuilding: Building = {
           ...data,
           id: newId,
@@ -1287,7 +1287,10 @@ export const useAppStore = create<AppState>()(
           verifiedBadge: false,
           geo: data.geo || { lat: 21.0333, lng: 105.7937 },
         };
-        set((state) => ({ buildings: [newBuilding, ...state.buildings], localCreatedBuildings: [newBuilding, ...state.localCreatedBuildings] }));
+        set((state) => ({
+          buildings: [newBuilding, ...state.buildings.filter((b) => b.id !== newId)],
+          localCreatedBuildings: [newBuilding, ...state.localCreatedBuildings.filter((b) => b.id !== newId)],
+        }));
         get().showToast('Tạo hồ sơ tòa nhà thành công!', 'Hồ sơ đã được gửi để kiểm duyệt', 'success');
         return newId;
       },
@@ -1784,10 +1787,17 @@ export const useAppStore = create<AppState>()(
               ...validCloudRooms,
             ];
 
-            const localBuildings = state.localCreatedBuildings || [];
+            const localBuildings = (state.localCreatedBuildings || []).filter(
+              (lb) =>
+                !cloudBuildings.some(
+                  (cb) =>
+                    cb.id === lb.id ||
+                    (cb.name === lb.name && cb.ownerId === lb.ownerId)
+                )
+            );
             const mergedBuildings = [
-              ...localBuildings.filter((lb) => !cloudBuildings.some((cb) => cb.id === lb.id)),
               ...cloudBuildings,
+              ...localBuildings,
             ];
 
             const localRoommates = state.localCreatedRoommates || [];
