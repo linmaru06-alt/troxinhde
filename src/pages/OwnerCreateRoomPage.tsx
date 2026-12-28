@@ -1,7 +1,8 @@
+import { useOwnerData } from '../demo/ownerData';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAppStore, SUBSCRIPTION_PLANS } from '../store/useAppStore';
+import { SUBSCRIPTION_PLANS } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -64,7 +65,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id, buildingId: routeBuildingId } = useParams<{ id?: string; buildingId?: string }>();
-  const { buildings: allBuildings, addRoom, updateRoom, currentUser, rooms, ownerSubscription, showToast } = useAppStore();
+  const { portfolio, buildings: allBuildings, addRoom, updateRoom, currentUser, rooms, ownerSubscription, showToast } = useOwnerData();
 
   const buildings = allBuildings.filter(b => isSameUserId(b.ownerId, currentUser?.id) || b.ownerId === currentUser?.firebaseUid);
 
@@ -88,11 +89,11 @@ export const OwnerCreateRoomPage: React.FC = () => {
   });
 
   const quotaData = quotaQuery.data;
-  const quotaUnavailable = !isEditMode && isSupabaseConfigured && (!quotaData || quotaQuery.isError);
+  const quotaUnavailable = !portfolio && !isEditMode && isSupabaseConfigured && (!quotaData || quotaQuery.isError);
   const freeLimit = quotaData?.freeQuota ?? FREE_LISTING_QUOTA;
   const fallbackLimitReached =
     !isEditMode && currentPlan.roomLimit !== 999 && myRooms.length >= currentPlan.roomLimit;
-  const isLimitReached = !isEditMode && !quotaUnavailable && (quotaData ? !quotaData.canCreateRoom : fallbackLimitReached);
+  const isLimitReached = !portfolio && !isEditMode && !quotaUnavailable && (quotaData ? !quotaData.canCreateRoom : fallbackLimitReached);
 
   const [showUpgradeModal, setShowUpgradeModal] = useState<boolean>(false);
 
@@ -413,7 +414,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
 
     let bldId = selectedBuilding.id;
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!UUID_RE.test(bldId)) {
+    if (!portfolio && !UUID_RE.test(bldId)) {
       const uuidSibling = buildings.find((b) => b.name === selectedBuilding.name && UUID_RE.test(b.id));
       if (uuidSibling) {
         bldId = uuidSibling.id;
@@ -467,7 +468,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
 
       if (isEditMode && editingRoom) {
         // CẬP NHẬT PHÒNG HIỆN CÓ
-        await apiUpdateRoom(editingRoom.id, {
+        if(!portfolio) await apiUpdateRoom(editingRoom.id, {
           building_id: bldId,
           title: title.trim(),
           room_number: roomNumber.trim(),
@@ -510,7 +511,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
         navigate(`/chu-tro/phong/${editingRoom.id}`);
       } else {
         // TẠO PHÒNG MỚI (LƯU SUPABASE TRƯỚC HẾT)
-        const createdRoom = await createRoom({
+        const createdRoom = portfolio ? null : await createRoom({
           building_id: bldId,
           owner_id: ownerId,
           title: title.trim(),
@@ -569,7 +570,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
 
         // Xóa bản nháp sau khi tạo thành công
         localStorage.removeItem(draftStorageKey);
-        showToast('Đăng tin thành công!', 'Tin đăng của bạn đã được xuất bản công khai ngay lập tức.', 'success');
+        showToast('Đăng tin thành công!', portfolio ? 'Đã thêm phòng vào dữ liệu demo.' : 'Tin đăng của bạn đã được xuất bản công khai ngay lập tức.', 'success');
         navigate('/chu-tro');
       }
     } catch (err: any) {

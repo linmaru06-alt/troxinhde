@@ -1,8 +1,9 @@
+import { useOwnerData } from '../demo/ownerData';
 import { timeSlots } from '../lib/viewingSlots';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useAppStore, SUBSCRIPTION_PLANS } from '../store/useAppStore';
+import { SUBSCRIPTION_PLANS } from '../store/useAppStore';
 import { useRealtimeRoomStatus } from '../hooks/useRealtimeRoomStatus';
 import { Room } from '../types';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
@@ -48,23 +49,29 @@ import { RepostRoomModal } from '../components/k23/rooms/RepostRoomModal';
 import { ListingVerificationModal } from '../components/k23/trust/ListingVerificationModal';
 import { calculateListingStatus } from '../utils/listingLifecycle';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { getOwnerViewingRequests, transitionBookingStatus, ViewingRequestItem } from '../lib/api/bookings';
+import { getOwnerViewingRequests, transitionBookingStatus, ViewingRequestItem } from '../demo/ownerApi';
 
 export const OwnerDashboardPage: React.FC = () => {
   const {
+    portfolio,
     rooms = [],
     buildings = [],
     currentUser,
     ownerSubscription,
     updateRoomStatus,
     showToast,
-  } = useAppStore();
+  } = useOwnerData();
   const [cloudBookings, setCloudBookings] = useState<ViewingRequestItem[]>([]);
   const [selectedStatusTab, setSelectedStatusTab] = useState<'all' | 'Còn trống' | 'Đã cho thuê' | 'Chờ duyệt' | 'Hết hạn'>('all');
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [rescheduleTime, setRescheduleTime] = useState<string>('');
   const [selectedBuildingId, setSelectedBuildingId] = useState<string>('all');
-  const [selectedCycle, setSelectedCycle] = useState<string>('11/2026');
+  const cycles = portfolio ? Array.from({length:4},(_,i)=>{
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    return String(date.getMonth()+1).padStart(2,'0')+'/'+date.getFullYear();
+  }) : ['11/2026','10/2026','09/2026','08/2026'];
+  const [selectedCycle, setSelectedCycle] = useState<string>(()=>cycles.find(c=>portfolio?.invoices.some(i=>i.billing_month===Number(c.slice(0,2))&&i.billing_year===Number(c.slice(3))))||cycles[0]);
   const [isStaffModalOpen, setIsStaffModalOpen] = useState<boolean>(false);
   const [isTariffModalOpen, setIsTariffModalOpen] = useState<boolean>(false);
   const [isTaxModalOpen, setIsTaxModalOpen] = useState<boolean>(false);
@@ -192,14 +199,17 @@ export const OwnerDashboardPage: React.FC = () => {
   });
 
   // Tính toán doanh thu & tiến độ tài chính theo thiết kế Stitch
+  const periodBills = portfolio?.invoices.filter(i=>i.billing_month===Number(selectedCycle.slice(0,2)) && i.billing_year===Number(selectedCycle.slice(3)) && scopedRooms.some(r=>r.id===i.room_id));
+  const paidCount = periodBills?.filter(i=>i.remaining===0).length;
+  const late = periodBills?.filter(i=>i.status==='overdue');
   const avgRent = 3500000;
-  const expectedMonthlyRevenue = totalApprovedRooms > 0 ? totalApprovedRooms * avgRent : 61000000;
-  const collectedMonthlyRevenue = rentedRooms > 0 ? rentedRooms * avgRent : 45000000;
-  const uncollectedRoomsCount = Math.max(0, totalApprovedRooms - rentedRooms);
-  const uncollectedAmount = totalApprovedRooms > 0 ? uncollectedRoomsCount * avgRent : 12500000;
-  const overdueRoomsCount = Math.min(1, rentedRooms > 3 ? 1 : 0);
-  const overdueAmount = overdueRoomsCount * avgRent;
-  const collectionProgress = totalApprovedRooms > 0 ? Math.round((rentedRooms / totalApprovedRooms) * 100) : 72;
+  const expectedMonthlyRevenue = (periodBills?.reduce((a,i)=>a+i.total_amount,0)) ?? (totalApprovedRooms > 0 ? totalApprovedRooms * avgRent : 61000000);
+  const collectedMonthlyRevenue = (periodBills?.reduce((a,i)=>a+i.paid_amount,0)) ?? (rentedRooms > 0 ? rentedRooms * avgRent : 45000000);
+  const uncollectedRoomsCount = (periodBills?.filter(i=>i.remaining>0).length) ?? (Math.max(0, totalApprovedRooms - rentedRooms));
+  const uncollectedAmount = (periodBills?.reduce((a,i)=>a+i.remaining,0)) ?? (totalApprovedRooms > 0 ? uncollectedRoomsCount * avgRent : 12500000);
+  const overdueRoomsCount = (late?.length) ?? (Math.min(1, rentedRooms > 3 ? 1 : 0));
+  const overdueAmount = (late?.reduce((a,i)=>a+i.remaining,0)) ?? (overdueRoomsCount * avgRent);
+  const collectionProgress = (periodBills ? Math.round((paidCount||0)*100/(periodBills.length||1)) : undefined) ?? (totalApprovedRooms > 0 ? Math.round((rentedRooms / totalApprovedRooms) * 100) : 72);
 
   return (
     <div className="flex bg-gray-50 min-h-[calc(100vh-4rem)]">
@@ -224,7 +234,7 @@ export const OwnerDashboardPage: React.FC = () => {
                 title="Quản lý gói đăng phòng"
               >
                 <Crown className="w-3.5 h-3.5 text-amber-600" />
-                <span>{currentPlan.name}: {activeListingPlanId === 'free' ? `Còn ${freeRemaining}/{listingQuota?.freeQuota ?? 2} phòng miễn phí` : `${totalApprovedRooms} phòng`}</span>
+                <span>{currentPlan.name}: {activeListingPlanId === 'free' ? `Còn ${freeRemaining}/${listingQuota?.freeQuota ?? 2} phòng miễn phí` : `${totalApprovedRooms} phòng`}</span>
               </Link>
               <OfflineSyncStatusBadge />
             </div>
@@ -261,10 +271,7 @@ export const OwnerDashboardPage: React.FC = () => {
                 onChange={(e) => setSelectedCycle(e.target.value)}
                 className="bg-transparent text-gray-800 font-bold outline-none cursor-pointer text-xs"
               >
-                <option value="11/2026">Kỳ Tháng 11/2026</option>
-                <option value="10/2026">Kỳ Tháng 10/2026</option>
-                <option value="09/2026">Kỳ Tháng 09/2026</option>
-                <option value="08/2026">Kỳ Tháng 08/2026</option>
+                {cycles.map(c=><option key={c} value={c}>Kỳ Tháng {c}</option>)}
               </select>
             </div>
 
@@ -302,7 +309,7 @@ export const OwnerDashboardPage: React.FC = () => {
 
             <div className="text-left sm:text-right">
               <span className="text-xs text-gray-500 font-medium block">Mục tiêu dự kiến tháng này:</span>
-              <span className="text-sm font-black text-gray-900">{formatPrice(expectedMonthlyRevenue)} ({totalApprovedRooms || 25} phòng)</span>
+              <span className="text-sm font-black text-gray-900">{formatPrice(expectedMonthlyRevenue)} ({periodBills?.length ?? (totalApprovedRooms || 25)} phòng)</span>
             </div>
           </div>
 
@@ -313,12 +320,12 @@ export const OwnerDashboardPage: React.FC = () => {
                 {formatPrice(collectedMonthlyRevenue)}
               </div>
               <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Đã thu {rentedRooms || 18}/{totalApprovedRooms || 25} phòng
+                <CheckCircle2 className="w-3.5 h-3.5" /> Đã thu {paidCount ?? (rentedRooms || 18)}/{periodBills?.length ?? (totalApprovedRooms || 25)} phòng
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 space-y-1">
-              <span className="text-xs font-bold text-amber-800 block">Chưa thu ({uncollectedRoomsCount || 7} phòng)</span>
+              <span className="text-xs font-bold text-amber-800 block">Chưa thu ({portfolio ? uncollectedRoomsCount : uncollectedRoomsCount || 7} phòng)</span>
               <div className="text-2xl sm:text-3xl font-black text-amber-800">
                 {formatPrice(uncollectedAmount)}
               </div>
@@ -327,11 +334,11 @@ export const OwnerDashboardPage: React.FC = () => {
 
             <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-100 space-y-1">
               <span className="text-xs font-bold text-rose-800 block flex items-center justify-between">
-                <span>Quá hạn ({overdueRoomsCount || 1} phòng)</span>
+                <span>Quá hạn ({portfolio ? overdueRoomsCount : overdueRoomsCount || 1} phòng)</span>
                 <span className="px-1.5 py-0.2 rounded-md bg-rose-600 text-white text-[9px] font-black uppercase">Cần nhắc</span>
               </span>
               <div className="text-2xl sm:text-3xl font-black text-rose-700">
-                {formatPrice(overdueAmount || 3500000)}
+                {formatPrice(portfolio ? overdueAmount : overdueAmount || 3500000)}
               </div>
               <Link to="/chu-tro/hoa-don" className="text-[11px] text-rose-600 font-bold hover:underline flex items-center gap-1">
                 Gửi nhắc nợ Zalo ngay →
@@ -343,7 +350,7 @@ export const OwnerDashboardPage: React.FC = () => {
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-gray-600">
-                Tiến độ thu tiền phòng: <strong className="text-emerald-700">{rentedRooms || 18}/{totalApprovedRooms || 25} phòng</strong>
+                Tiến độ thu tiền phòng: <strong className="text-emerald-700">{paidCount ?? (rentedRooms || 18)}/{periodBills?.length ?? (totalApprovedRooms || 25)} phòng</strong>
               </span>
               <span className="text-emerald-700 font-black">{collectionProgress}% hoàn thành</span>
             </div>

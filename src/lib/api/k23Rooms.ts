@@ -88,7 +88,7 @@ export function generateRoomsPreview(params: {
 /**
  * Tạo hàng loạt phòng vào Supabase & hệ thống Trọ Xinh
  */
-export async function createBatchRooms(params: BatchCreateRoomsParams): Promise<{
+export async function createBatchRooms(params: BatchCreateRoomsParams, demo = false): Promise<{
   success: boolean;
   createdRooms: Room[];
   error?: string;
@@ -115,7 +115,7 @@ export async function createBatchRooms(params: BatchCreateRoomsParams): Promise<
     // 1. Chuẩn bị dữ liệu danh sách phòng
     const dbPayloads: any[] = [];
     let cleanOwnerUuid = params.ownerId;
-    if (isSupabaseConfigured) {
+    if (!demo && isSupabaseConfigured) {
       try {
         cleanOwnerUuid = await resolveUserIdToUuid(params.ownerId);
       } catch {
@@ -162,7 +162,7 @@ export async function createBatchRooms(params: BatchCreateRoomsParams): Promise<
 
       createdRooms.push(newRoom);
 
-      if (isSupabaseConfigured) {
+      if (!demo && isSupabaseConfigured) {
         dbPayloads.push({
           title: newRoom.title,
           name: newRoom.title,
@@ -190,7 +190,7 @@ export async function createBatchRooms(params: BatchCreateRoomsParams): Promise<
     }
 
     // 2. Insert vào Supabase nếu đã kết nối
-    if (isSupabaseConfigured && dbPayloads.length > 0) {
+    if (!demo && isSupabaseConfigured && dbPayloads.length > 0) {
       let { data, error } = await supabase.from('rooms').insert(dbPayloads).select();
       if (error && /column .* does not exist|schema cache/i.test(error.message || '')) {
         const legacyPayloads = dbPayloads.map(({ address, district, lat, lng, ...rest }) => rest);

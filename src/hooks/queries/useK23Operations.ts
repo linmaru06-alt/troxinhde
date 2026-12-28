@@ -8,7 +8,7 @@ import {
   createK23Expense,
   deleteK23Expense,
   calculateNetProfit,
-} from '../../lib/api/k23Operations';
+} from '../../demo/ownerApi';
 import { K23Issue, K23Expense } from '../../types/k23Operations';
 
 export function useK23Operations(active: 'issues' | 'expenses' | null = null) {

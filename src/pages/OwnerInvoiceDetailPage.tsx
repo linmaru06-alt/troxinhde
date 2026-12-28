@@ -1,10 +1,10 @@
+import { useOwnerData } from '../demo/ownerData';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
-import { useAppStore } from '../store/useAppStore';
 import { useInvoiceDetail, useSaveInvoice } from '../hooks/queries/useK23';
-import { getBuildingBankAccount } from '../lib/api/k23Services';
+import { getBuildingBankAccount } from '../demo/ownerApi';
 import { InvoiceBillView } from '../components/k23/InvoiceBillView';
 import { ShareBillButton } from '../components/k23/ShareBillButton';
 import { ExportPdfButton } from '../components/k23/billing/ExportPdfButton';
@@ -25,7 +25,7 @@ import {
 export const OwnerInvoiceDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { currentUser, buildings, showToast } = useAppStore();
+  const { currentUser, buildings, showToast } = useOwnerData();
 
   const billViewRef = useRef<HTMLDivElement>(null);
 
@@ -75,7 +75,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
           setAccountName(bank.accountName || currentUser?.name?.toUpperCase() || '');
         } else if (currentUser?.isDemoAccount) {
           setBankId('MB');
-          setAccountNo('0912345678');
+          setAccountNo('');
           setAccountName('DEMO CHU TRO K23');
         } else {
           setBankId('TCB');
@@ -85,7 +85,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
       });
     } else if (currentUser?.isDemoAccount) {
       setBankId('MB');
-      setAccountNo('0912345678');
+      setAccountNo('');
       setAccountName('DEMO CHU TRO K23');
     }
 

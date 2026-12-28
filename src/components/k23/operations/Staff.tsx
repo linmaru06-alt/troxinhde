@@ -5,7 +5,7 @@ import {
   getStaffAssignments,
   createStaffAssignment,
   updateStaffPermissions,
-} from '../../../lib/api/k23Staff';
+} from '../../../demo/ownerApi';
 import type { StaffRoleType } from '../../../types/k23Staff';
 import { Scope, Form, Pending, Row } from './Shared';
 const rights = {

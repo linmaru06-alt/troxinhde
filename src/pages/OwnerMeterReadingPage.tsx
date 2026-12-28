@@ -1,9 +1,9 @@
+import { useOwnerData } from '../demo/ownerData';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
 import { SubscriptionBanner } from '../components/k23/subscription/SubscriptionBanner';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
-import { useAppStore } from '../store/useAppStore';
 import {
   useBuildingServices,
   useMeterReadings,
@@ -17,7 +17,7 @@ import { Zap, Building2, Calendar, ChevronLeft, ChevronRight } from 'lucide-reac
 
 export const OwnerMeterReadingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentUser, buildings, rooms, showToast } = useAppStore();
+  const { portfolio,currentUser, buildings, rooms, showToast } = useOwnerData();
 
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
@@ -41,7 +41,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
   }, [firstBuildingId, selectedBuildingId]);
   const unlinked = rooms.filter(r => r.ownerId === currentUser?.id && !myBuildings.some(b => b.id === r.buildingId));
   // Filter rooms of the selected building
-  const buildingRooms = rooms.filter((r) => r.ownerId === currentUser?.id && r.buildingId === selectedBuildingId);
+  const buildingRooms = rooms.filter((r) => r.ownerId === currentUser?.id && r.buildingId === selectedBuildingId && (!portfolio || r.status==='Đã cho thuê'));
 
   // Fetch building services (prices)
   const { data: services = [], isError: serviceError, isLoading: serviceLoading } = useBuildingServices(selectedBuildingId);

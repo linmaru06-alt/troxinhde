@@ -1,7 +1,6 @@
-import { isDemoOwner } from '../../demo/navigation';
+import { useOwnerData } from '../../demo/ownerData';
 import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { useAppStore } from '../../store/useAppStore';
 import {
   LayoutDashboard,
   Building2,
@@ -45,8 +44,8 @@ interface NavSection {
   items: NavLinkItem[];
 }
 
-export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin'; demoBookings?: number }> = ({ role, demoBookings }) => {
-  const { logout, currentUser, wallet, notifications = [], ownerApplications = [], bookings = [] } = useAppStore();
+export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin' }> = ({ role }) => {
+  const { portfolio, logout, currentUser, wallet, notifications = [], ownerApplications = [], bookings = [] } = useOwnerData();
 
   const cleanNotifs = deduplicateChatNotifications(notifications || []);
   const unreadNotifs = (cleanNotifs || []).filter((n) => !n?.read).length;
@@ -54,7 +53,7 @@ export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin'; demoBookings?
     (n) => !n?.read && (n?.type === 'chat_message' || n?.type === 'message')
   ).length;
   const pendingOwnerApps = (ownerApplications || []).filter((a) => a?.status === 'pending').length;
-  const pendingBookings = (bookings || []).filter((b) => b?.status === 'Chờ chủ trọ xác nhận').length;
+  const pendingBookings = (portfolio?.bookings || bookings || []).filter((b) => b?.status === 'Chờ chủ trọ xác nhận').length;
 
   const ownerSections: NavSection[] = [
     {
@@ -66,9 +65,8 @@ export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin'; demoBookings?
         { to: '/chu-tro/van-hanh', label: 'Vận hành K23', icon: Activity },
         { to: '/chu-tro/chot-so', label: 'Chốt điện nước', icon: Zap, badgeText: 'K23' },
         { to: '/chu-tro/hoa-don', label: 'Hóa đơn tiền phòng', icon: Receipt, badgeText: 'VietQR' },
-        ...(isDemoOwner(currentUser) ? [{ to: '/chu-tro/so-khach', label: 'Thành viên', icon: Users }] : []),
         { to: '/chu-tro/hop-dong', label: 'Sổ khách & Hợp đồng', icon: FileText, badgeText: 'K23' },
-        { to: '/chu-tro/lich-hen', label: 'Lịch hẹn xem phòng', icon: Calendar, badge: demoBookings ?? pendingBookings },
+        { to: '/chu-tro/lich-hen', label: 'Lịch hẹn xem phòng', icon: Calendar, badge: pendingBookings },
       ],
     },
     {

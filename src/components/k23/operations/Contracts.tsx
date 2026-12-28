@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import {
   getOwnerContracts,
   createK23Contract,
-} from '../../../lib/api/k23Tenants';
+} from '../../../demo/ownerApi';
 import {
   Scope,
   Form,

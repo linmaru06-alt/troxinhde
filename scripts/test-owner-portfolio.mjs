@@ -42,3 +42,77 @@ for (const date of ["2027-01-05", "2028-02-29", "2026-12-31"]) {
   }
 }
 console.log("PASS owner demo: 70 current members, 10 former tenants, 90 bills");
+
+// Exercise the data adapters used by the existing owner pages, including
+// persistence across a fresh import, without connecting to external services.
+const native = await build({
+  stdin: {
+    contents:
+      "export * from './src/demo/ownerApi'; export * from './src/demo/ownerData'",
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "node",
+  plugins: [
+    {
+      name: "isolate-owner-data",
+      setup(b) {
+        b.onResolve({ filter: /store\/useAppStore$|lib\/api\// }, (args) => ({
+          path: args.path,
+          namespace: "fixture",
+        }));
+        b.onLoad({ filter: /.*/, namespace: "fixture" }, (args) => ({
+          contents: args.path.includes("store/")
+            ? "export const useAppStore={getState:()=>({currentUser:globalThis.ownerFixture})}"
+            : 'module.exports=new Proxy({}, {get:()=>()=>{throw Error("unexpected network")}})',
+        }));
+      },
+    },
+  ],
+});
+const memory = new Map();
+Object.defineProperty(globalThis, "sessionStorage", {
+  value: { getItem: (k) => memory.get(k), setItem: (k, v) => memory.set(k, v) },
+  configurable: true,
+});
+globalThis.ownerFixture = {
+  id: "demo",
+  role: "owner",
+  isDemoAccount: true,
+  name: "Chủ mẫu",
+};
+const url =
+  "data:text/javascript;base64," +
+  Buffer.from(native.outputFiles[0].text).toString("base64");
+const api = await import(url);
+const store = api.sample();
+assert.equal(store.rooms.length, 37);
+assert.equal(store.readings.length, 180);
+assert.equal(
+  store.contracts
+    .filter((c) => c.status !== "terminated")
+    .flatMap((c) => c.members).length,
+  70,
+);
+assert.equal(store.bookings.length, 3);
+const invoices = await api.getInvoices({ ownerId: "demo" });
+assert.equal(invoices.length, 90);
+for (const i of invoices)
+  assert.equal(
+    i.items.reduce((sum, item) => sum + item.amount, 0),
+    i.total_amount,
+  );
+const pending = invoices.find((i) => i.remaining > 0);
+await api.updateInvoiceStatus(pending.id, "paid");
+const again = await import(url + "#after-refresh");
+assert.equal((await again.getInvoiceById(pending.id)).remaining, 0);
+await again.terminateK23Contract(pending.contract_id);
+assert.equal(
+  again.sample().rooms.find((r) => r.id === pending.room_id).status,
+  "Còn trống",
+);
+globalThis.ownerFixture = { role: "owner", id: "real" };
+assert.equal(again.sample(), undefined);
+console.log("PASS native owner screens, demo isolation and reload");

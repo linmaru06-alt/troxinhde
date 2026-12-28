@@ -1,3 +1,4 @@
+import {sample,useOwnerData} from '../demo/ownerData';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ export default function OwnerOperationsPage() {
   );
 }
 function Workspace({ id }: { id: string }) {
+  const {portfolio} = useOwnerData();
   const [params, set] = useSearchParams();
   const tab =
     (Object.keys(tabs).find(
@@ -45,6 +47,8 @@ function Workspace({ id }: { id: string }) {
   const q = useQuery({
     queryKey: ['operations-buildings', id],
     queryFn: async () => {
+      const demo=sample();
+      if(demo)return {owner:id,list:demo.blocks.map(b=>({...b,label:b.name+' — '+b.address,shortLabel:b.name}))};
       const owner = await resolveUserIdToUuid(id);
       if (!owner) throw new Error('Chưa xác định được hồ sơ chủ trọ.');
       const { data: list, error } = await supabase
@@ -79,6 +83,8 @@ function Workspace({ id }: { id: string }) {
     queryKey: ['operations-rooms', q.data?.owner],
     enabled: !!b && ['dien-nuoc', 'hop-dong', 'su-co'].includes(tab),
     queryFn: async () => {
+      const demo=sample();
+      if(demo)return demo.rooms.map(r=>({id:r.id,title:r.title,room_number:r.roomNumber,price:r.price,building_id:r.buildingId}));
       const { data, error } = await supabase
         .from('rooms')
         .select('id,title,room_number,price,building_id')
@@ -96,7 +102,7 @@ function Workspace({ id }: { id: string }) {
     owner: q.data?.owner || '',
     building: b?.id || '',
     name: b?.name || '',
-    rooms: rooms.data?.filter((r) => r.building_id === b?.id) || [],
+    rooms: rooms.data?.filter((r) => r.building_id === b?.id && (tab!=='dien-nuoc'||!portfolio||portfolio.rooms.some(room=>room.id===r.id&&room.status==='Đã cho thuê'))) || [],
     period,
   };
   return (

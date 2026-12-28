@@ -1,4 +1,3 @@
-import { demoViews, isDemoOwner } from './demo/navigation';
 import React from 'react';
 import { useRealtimeNotifications } from './hooks/useRealtimeNotifications';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
@@ -235,7 +234,6 @@ const RouteNavigationHandler = () => {
 };
 
 // Route Guard for Owner SaaS Routes (with edge-case pending redirect)
-const DemoPortfolio = React.lazy(() => import("./demo/DemoPortfolio"));
 const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const { currentUser } = useAppStore();
@@ -274,10 +272,6 @@ const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     );
   }
 
-  const demoView = demoViews.get(location.pathname.replace(/\/$/, ''));
-  if (demoView && isDemoOwner(currentUser)) {
-    return <DemoPortfolio view={demoView} />;
-  }
   return <>{children}</>;
 };
 

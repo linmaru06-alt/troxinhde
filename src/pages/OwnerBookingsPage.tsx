@@ -1,7 +1,7 @@
+import { useOwnerData } from '../demo/ownerData';
 import { timeSlots } from '../lib/viewingSlots';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAppStore } from '../store/useAppStore';
 import { supabase } from '../lib/supabase';
 import {
   getOwnerViewingRequests,
@@ -11,7 +11,7 @@ import {
   transitionBookingStatus,
   getBookingAuditLogs,
   BookingAuditEvent,
-} from '../lib/api/bookings';
+} from '../demo/ownerApi';
 import { BookingTimeline } from '../components/booking/BookingTimeline';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -52,7 +52,7 @@ const TIME_HOURS = [
 ];
 
 export const OwnerBookingsPage: React.FC = () => {
-  const { currentUser, rooms, bookings: storeBookings = [], showToast } = useAppStore();
+  const { portfolio,currentUser, rooms, bookings: storeBookings = [], showToast } = useOwnerData();
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<ViewingRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -115,7 +115,7 @@ export const OwnerBookingsPage: React.FC = () => {
       cloudData.forEach((b) => mergedMap.set(b.id, b));
 
       // Add local store bookings for owner's rooms if not in cloud
-      storeBookings.forEach((lb) => {
+      if(!portfolio) storeBookings.forEach((lb) => {
         const isMyRoom = myRoomIds.includes(lb.roomId) && lb.renterId !== currentUser.id;
         if (isMyRoom && !mergedMap.has(lb.id)) {
           mergedMap.set(lb.id, {

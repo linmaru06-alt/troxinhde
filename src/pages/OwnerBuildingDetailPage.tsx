@@ -1,3 +1,4 @@
+import {useOwnerData,write} from '../demo/ownerData';
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -28,7 +29,7 @@ import {
 export const OwnerBuildingDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { buildings, rooms, updateRoomStatus, showToast, currentUser } = useAppStore();
+  const { portfolio, buildings, rooms, updateRoomStatus, showToast, currentUser } = useOwnerData();
 
   const [activeTab, setActiveTab] = useState<'rooms' | 'services'>('rooms');
   const [isBatchModalOpen, setIsBatchModalOpen] = useState<boolean>(false);
@@ -51,7 +52,8 @@ export const OwnerBuildingDetailPage: React.FC = () => {
   };
 
   const handleBatchSuccess = (newRooms: any[]) => {
-    useAppStore.setState((state) => ({
+    if(portfolio) write(d=>{d.rooms.push(...newRooms)});
+    else useAppStore.setState((state) => ({
       rooms: [...newRooms, ...state.rooms],
     }));
     showToast('Khởi tạo thành công! 🎉', `Đã tạo ${newRooms.length} phòng vào tòa nhà!`, 'success');

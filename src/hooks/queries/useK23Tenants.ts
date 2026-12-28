@@ -6,7 +6,7 @@ import {
   createK23Contract,
   renewK23Contract,
   terminateK23Contract,
-} from '../../lib/api/k23Tenants';
+} from '../../demo/ownerApi';
 import { CreateContractParams } from '../../types/k23Tenants';
 
 export function useK23Tenants() {

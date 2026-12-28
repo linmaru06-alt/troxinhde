@@ -1,6 +1,6 @@
+import { useOwnerData } from '../demo/ownerData';
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useAppStore } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -25,7 +25,7 @@ import {
 export const OwnerRoomDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { rooms, updateRoomStatus, showToast } = useAppStore();
+  const { rooms, updateRoomStatus, showToast } = useOwnerData();
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
 

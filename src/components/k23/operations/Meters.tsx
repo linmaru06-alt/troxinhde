@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getBuildingServices } from '../../../lib/api/k23Services';
+import { getBuildingServices } from '../../../demo/ownerApi';
 import {
   getMeterReadings,
   getPreviousMeterReadings,
   batchSaveMeterReadings,
-} from '../../../lib/api/k23MeterReadings';
+} from '../../../demo/ownerApi';
 import { Scope, Form, Pending, Row, label } from './Shared';
 export function Meters({ building, period, rooms, owner }: Scope) {
   const [year, month] = period.split('-').map(Number);

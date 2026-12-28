@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   getOwnerExpenses,
   createK23Expense,
-} from '../../../lib/api/k23Operations';
+} from '../../../demo/ownerApi';
 import type { K23Expense } from '../../../types/k23Operations';
 import { Scope, Form, Pending, Row, date, today, money } from './Shared';
 const categories = {

@@ -1,11 +1,11 @@
+import { useOwnerData } from '../../../demo/ownerData';
 import React, { useState, useEffect } from 'react';
-import { useAppStore } from '../../../store/useAppStore';
 import {
   useServiceCatalog,
   useBuildingServices,
   useSaveBuildingServices,
 } from '../../../hooks/queries/useK23';
-import { getBuildingBankAccount, saveBuildingBankAccount } from '../../../lib/api/k23Services';
+import { getBuildingBankAccount, saveBuildingBankAccount } from '../../../demo/ownerApi';
 import { POPULAR_BANKS } from '../../../lib/vietqr';
 import {
   Settings,
@@ -42,7 +42,7 @@ export const BuildingServicesConfig: React.FC<BuildingServicesConfigProps> = ({
   onSaved,
   className = '',
 }) => {
-  const { currentUser, buildings, showToast } = useAppStore();
+  const { portfolio,currentUser, buildings, showToast } = useOwnerData();
   const isDemo =
     currentUser?.isDemoAccount ||
     currentUser?.id === '00000000-0000-0000-0000-000000000002' ||
@@ -166,7 +166,7 @@ export const BuildingServicesConfig: React.FC<BuildingServicesConfigProps> = ({
       });
 
       // Lưu cấu hình tài khoản ngân hàng nhận tiền phòng trực tiếp lên Supabase buildings
-      await saveBuildingBankAccount(selectedBuildingId, {
+      if(!portfolio) await saveBuildingBankAccount(selectedBuildingId, {
         bankId,
         accountNo,
         accountName,
@@ -174,7 +174,7 @@ export const BuildingServicesConfig: React.FC<BuildingServicesConfigProps> = ({
 
       showToast(
         'Đã lưu thành công! ✅',
-        `Đã cập nhật bảng giá & thông tin VietQR cho ${currentBuilding?.name || 'tòa nhà'}`,
+        portfolio ? 'Đã lưu biểu phí mẫu. Demo không lưu thông tin ngân hàng.' : `Đã cập nhật bảng giá & thông tin VietQR cho ${currentBuilding?.name || 'tòa nhà'}`,
         'success'
       );
 

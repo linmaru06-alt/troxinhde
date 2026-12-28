@@ -1,9 +1,9 @@
+import { useOwnerData } from '../demo/ownerData';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
 import { SubscriptionBanner } from '../components/k23/subscription/SubscriptionBanner';
 import React, { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
-import { useAppStore } from '../store/useAppStore';
 import { useInvoices, useUpdateInvoiceStatus, useDeleteInvoice } from '../hooks/queries/useK23';
 import { InvoiceStatusBadge } from '../components/k23/InvoiceStatusBadge';
 import { ZaloReminderButton } from '../components/k23/zalo/ZaloReminderButton';
@@ -37,9 +37,10 @@ import {
 
 export const OwnerInvoiceListPage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentUser, buildings, showToast } = useAppStore();
+  const { portfolio,currentUser, buildings, showToast } = useOwnerData();
 
   const now = new Date();
+  if(portfolio && !portfolio.invoices.some(i=>i.billing_year===now.getFullYear()&&i.billing_month===now.getMonth()+1)) now.setMonth(now.getMonth()-1,1);
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [statusFilter, setStatusFilter] = useState<string>('all');

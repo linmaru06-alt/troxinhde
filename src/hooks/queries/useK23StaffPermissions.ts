@@ -10,7 +10,7 @@ import {
   createStaffAssignment,
   updateStaffPermissions,
   deleteStaffAssignment,
-} from '../../lib/api/k23Staff';
+} from '../../demo/ownerApi';
 
 export function useK23StaffPermissions(enabled = true) {
   const { currentUser, showToast } = useAppStore();

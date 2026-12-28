@@ -1,3 +1,4 @@
+import {sample} from '../../demo/ownerData';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getServiceCatalog,
@@ -12,14 +13,14 @@ import {
   saveInvoiceWithItems,
   updateInvoiceStatus,
   deleteInvoice,
-} from '../../lib/api';
+} from '../../demo/ownerApi';
 import { InvoiceStatus, Invoice, InvoiceItem } from '../../types/k23';
 
 // ------------------- Services -------------------
 
 export function useServiceCatalog() {
   return useQuery({
-    queryKey: ['k23_service_catalog'],
+    queryKey: ['k23_service_catalog',sample()?.owner],
     queryFn: getServiceCatalog,
     staleTime: 10 * 60 * 1000,
   });
@@ -81,6 +82,8 @@ export function useSaveMeterReading() {
     mutationFn: saveMeterReading,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['k23_meter_readings'] });
+      queryClient.invalidateQueries({queryKey:['operations-meter']});
+      queryClient.invalidateQueries({queryKey:['k23_meter_readings_prev']});
     },
   });
 }
@@ -91,6 +94,8 @@ export function useBatchSaveMeterReadings() {
     mutationFn: batchSaveMeterReadings,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['k23_meter_readings'] });
+      queryClient.invalidateQueries({queryKey:['operations-meter']});
+      queryClient.invalidateQueries({queryKey:['k23_meter_readings_prev']});
       queryClient.invalidateQueries({ queryKey: ['k23_invoices'] });
     },
   });
@@ -114,7 +119,7 @@ export function useInvoices(params: {
 
 export function useInvoiceDetail(id?: string) {
   return useQuery({
-    queryKey: ['k23_invoice_detail', id],
+    queryKey: ['k23_invoice_detail', id, sample()?.owner],
     queryFn: () => getInvoiceById(id!),
     enabled: Boolean(id),
   });

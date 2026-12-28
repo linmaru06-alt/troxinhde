@@ -1,6 +1,6 @@
+import { useOwnerData } from '../demo/ownerData';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAppStore } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -29,8 +29,8 @@ import { updateBuilding as apiUpdateBuilding } from '../lib/api/buildings';
 import { useK23Subscription } from '../hooks/queries/useK23Subscription';
 
 export const OwnerBuildingListPage: React.FC = () => {
-  const { buildings, currentUser, ownerApplications, addBuilding, updateBuilding, removeBuilding, showToast } =
-    useAppStore();
+  const { portfolio, buildings, currentUser, ownerApplications, addBuilding, updateBuilding, removeBuilding, showToast } =
+    useOwnerData();
   const { currentPlan, buildingCount, maxBuildings, roomCount, maxRooms, isTrial } = useK23Subscription();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -218,8 +218,8 @@ export const OwnerBuildingListPage: React.FC = () => {
               <Crown className="w-3.5 h-3.5 text-amber-600" />
               <span>
                 {currentPlan?.name || 'K23'}{isTrial ? ' (Dùng thử)' : ''}:{' '}
-                {buildingCount}/{maxBuildings === -1 ? '∞' : maxBuildings} tòa •{' '}
-                {roomCount}/{maxRooms === -1 ? '∞' : maxRooms} phòng
+                {portfolio?.blocks.length ?? buildingCount}/{maxBuildings === -1 ? '∞' : maxBuildings} tòa •{' '}
+                {portfolio?.rooms.length ?? roomCount}/{maxRooms === -1 ? '∞' : maxRooms} phòng
               </span>
             </Link>
             <Link to="/chu-tro/toa-nha/tao-moi">

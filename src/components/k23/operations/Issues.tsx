@@ -1,8 +1,9 @@
+import {sample,write} from '../../../demo/ownerData';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
-import { getOwnerIssues, createK23Issue } from '../../../lib/api/k23Operations';
+import { getOwnerIssues, createK23Issue } from '../../../demo/ownerApi';
 import type { K23Issue } from '../../../types/k23Operations';
 import { Scope, Form, Pending, Row, date, today, label } from './Shared';
 const states = {
@@ -71,6 +72,11 @@ export function Issues({ owner, building, name, rooms }: Scope) {
             save={async (v) => {
               const note = v.note.trim();
               const status = v.status as K23Issue['status'];
+              if(sample())return write(d=>{
+                const row=d.issues.find(i=>i.id===item.id)!;
+                row.status=status;row.assigned_to=v.assigned.trim();
+                if(note)row.description=[row.description,note].filter(Boolean).join('\n');
+              });
               const request = supabase
                 .from('k23_issues')
                 .update({

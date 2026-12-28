@@ -1,3 +1,4 @@
+import { useOwnerData } from '../demo/ownerData';
 import React, { useState, useMemo } from 'react';
 import {
   FileText,
@@ -54,12 +55,12 @@ import { IssueManagementModal } from '../components/k23/issues/IssueManagementMo
 import { TenantDocumentCabinetModal } from '../components/k23/tenants/TenantDocumentCabinetModal';
 import { ZaloReminderModal } from '../components/k23/zalo/ZaloReminderModal';
 import { ESignatureModal } from '../components/k23/contracts/ESignatureModal';
-import { getInvoices } from '../lib/api/k23Invoices';
+import { getInvoices } from '../demo/ownerApi';
 import { Invoice } from '../types/k23';
 import { extractZaloDataFromInvoice } from '../utils/zaloTemplateBuilder';
 
 export const OwnerContractsPage: React.FC = () => {
-  const { currentUser, rooms } = useAppStore();
+  const { currentUser, rooms, portfolio } = useOwnerData();
   const navigate = useNavigate();
   const location = useLocation();
   const { roomId: urlRoomId, contractId: urlContractId } = useParams<{ roomId?: string; contractId?: string }>();
@@ -90,6 +91,12 @@ export const OwnerContractsPage: React.FC = () => {
   } = useK23Tenants();
   const { issues, issuesError, isLoadingIssues } = useK23Operations('issues');
 
+  // The existing room and profile layers use one row per occupant.
+  // Keep one legal contract for totals, the table and deposits.
+  const profiles = useMemo(() => contracts.flatMap((c:import('../demo/ownerData').SampleContract) =>
+    c.members?.map((tenant,i)=>i ? {...c,id:c.id+'~'+tenant.id,tenant,tenant_id:tenant.id,deposit_amount:0} : c) || [c]
+  ), [contracts]);
+
   // 🌟 Điều hướng 3 Lớp có URL riêng biệt (Deep Linking Routing):
   // Lớp 1: ${baseRoute}
   // Lớp 2: ${baseRoute}/phong/:roomId
@@ -105,7 +112,7 @@ export const OwnerContractsPage: React.FC = () => {
   const selectedRoomId = useMemo(() => {
     if (urlRoomId) return urlRoomId;
     if (urlContractId) {
-      const match = contracts.find((c) => c.id === urlContractId);
+      const match = profiles.find((c) => c.id === urlContractId);
       return match?.room_id || null;
     }
     return null;
@@ -192,7 +199,7 @@ export const OwnerContractsPage: React.FC = () => {
     });
 
     // 2. Gắn contracts vào từng phòng
-    contracts.forEach((c) => {
+    profiles.forEach((c) => {
       const rId = c.room_id || c.room?.room_number || 'default_room';
       let entry = map.get(rId);
       if (!entry) {
@@ -212,6 +219,8 @@ export const OwnerContractsPage: React.FC = () => {
         map.set(rId, entry);
       }
 
+      if (portfolio && statusFilter !== 'terminated' && c.status === 'terminated') return;
+      if (portfolio && statusFilter === 'terminated' && c.status !== 'terminated') return;
       entry.contracts.push(c);
       if (c.tenant) {
         entry.tenants.push(c.tenant);
@@ -257,7 +266,7 @@ export const OwnerContractsPage: React.FC = () => {
     if (found) return found;
 
     const roomObj = rooms.find((r) => r.id === selectedRoomId);
-    const roomContracts = contracts.filter((c) => c.room_id === selectedRoomId);
+    const roomContracts = profiles.filter((c) => c.room_id === selectedRoomId);
     return {
       roomId: selectedRoomId,
       roomNumber: roomObj?.roomNumber || roomObj?.title || `Phòng ${selectedRoomId}`,
@@ -276,8 +285,10 @@ export const OwnerContractsPage: React.FC = () => {
   // Hợp đồng / Thành viên đang chọn ở Lớp 3
   const activeContractData = useMemo(() => {
     if (!selectedContractId) return null;
-    return contracts.find((c) => c.id === selectedContractId) || null;
+    return profiles.find((c) => c.id === selectedContractId) || null;
   }, [contracts, selectedContractId]);
+
+  const debt = portfolio?.invoices.filter(i=>i.contract_id===activeContractData?.id.split('~')[0]).reduce((n,i)=>n+i.remaining,0) ?? 0;
 
   // Danh sách hợp đồng đã lọc cho chế độ bảng phẳng (Table view)
   const filteredContracts = useMemo(() => {
@@ -978,7 +989,7 @@ export const OwnerContractsPage: React.FC = () => {
                           <div>
                             <span className="text-slate-500 block">Giá thuê thỏa thuận:</span>
                             <strong className="text-emerald-700 text-sm font-black">
-                              {formatPrice(activeContractData.rent_amount)}/tháng
+                              {formatPrice(activeContractData.rent_amount)}
                             </strong>
                           </div>
                           <div>
@@ -994,7 +1005,7 @@ export const OwnerContractsPage: React.FC = () => {
                           <div>
                             <span className="text-slate-500 block">Trạng thái chữ ký pháp lý:</span>
                             <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Đã ký (hồ sơ giấy lưu trữ)
+                              <CheckCircle2 className="w-3.5 h-3.5" /> {portfolio?'Hợp đồng mẫu':'Đã ký (hồ sơ giấy lưu trữ)'}
                             </span>
                           </div>
                         </div>
@@ -1011,11 +1022,11 @@ export const OwnerContractsPage: React.FC = () => {
                           </div>
                           <div>
                             <div className="text-xs font-black text-slate-900">Tình trạng công nợ tiền phòng</div>
-                            <div className="text-[11px] text-slate-600">Đã thu đủ kỳ tháng hiện tại</div>
+                            <div className="text-[11px] text-slate-600">{portfolio ? debt ? 'Chưa thu đủ' : 'Không còn dư nợ' : 'Đã thu đủ kỳ tháng hiện tại'}</div>
                           </div>
                         </div>
                         <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold shadow-2xs">
-                          Còn nợ: 0 đ
+                          Còn nợ: {debt.toLocaleString('vi-VN')} đ
                         </span>
                       </div>
                     </div>
@@ -1039,7 +1050,7 @@ export const OwnerContractsPage: React.FC = () => {
                               <img
                                 className="object-cover w-full h-full"
                                 alt="Mặt trước CCCD"
-                                src="https://images.unsplash.com/photo-1633332755192-727a05c4013d?auto=format&fit=crop&w=400&q=80"
+                                src={activeContractData.tenant?.id_card_front_url || "https://images.unsplash.com/photo-1633332755192-727a05c4013d?auto=format&fit=crop&w=400&q=80"}
                               />
                             </div>
                             <span className="font-mono text-[10px] text-slate-400 block truncate">
@@ -1053,7 +1064,7 @@ export const OwnerContractsPage: React.FC = () => {
                               <img
                                 className="object-cover w-full h-full"
                                 alt="Mặt sau CCCD"
-                                src="https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=400&q=80"
+                                src={activeContractData.tenant?.id_card_back_url || "https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=400&q=80"}
                               />
                             </div>
                             <span className="text-[10px] text-slate-400 block truncate">Cục CSQLHC TTXH</span>
@@ -1189,7 +1200,7 @@ export const OwnerContractsPage: React.FC = () => {
                             </td>
 
                             <td className="py-4 px-6">
-                              <div className="font-bold text-slate-900">{formatPrice(c.rent_amount)}/tháng</div>
+                              <div className="font-bold text-slate-900">{formatPrice(c.rent_amount)}</div>
                               <div className="text-xs font-semibold text-teal-700 mt-0.5">
                                 Cọc: {formatPrice(c.deposit_amount)}
                               </div>
@@ -1323,7 +1334,7 @@ export const OwnerContractsPage: React.FC = () => {
               return await terminateContract(cId);
             }}
             onOpenZalo={(t) => {
-              const matched = contracts.find((c) => c.tenant_id === t.id);
+              const matched = profiles.find((c) => c.tenant_id === t.id);
               if (matched) handleOpenZaloForContract(matched);
             }}
           />

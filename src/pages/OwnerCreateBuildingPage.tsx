@@ -1,7 +1,7 @@
+import { useOwnerData } from '../demo/ownerData';
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAppStore } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -25,7 +25,7 @@ import { resolveUserIdToUuid } from '../lib/api/messages';
 export const OwnerCreateBuildingPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { addBuilding, currentUser, showToast } = useAppStore();
+  const { portfolio, addBuilding, currentUser, showToast } = useOwnerData();
   const {
     canAddBuilding,
     isLoadingSubscription,
@@ -125,7 +125,7 @@ export const OwnerCreateBuildingPage: React.FC = () => {
         if (resolved) finalGeo = resolved;
       }
 
-      const createdBuilding = await createBuilding({
+      const createdBuilding = portfolio ? null : await createBuilding({
         owner_id: ownerId,
         name: name.trim(),
         address: address.trim(),
@@ -161,8 +161,8 @@ export const OwnerCreateBuildingPage: React.FC = () => {
       });
 
       queryClient.invalidateQueries({ queryKey: ['k23-building-count'] });
-      showToast('Tạo hồ sơ tòa nhà thành công!', 'Hồ sơ đã được gửi để kiểm duyệt.', 'success');
-      navigate(`/toa-nha/${id}`);
+      showToast('Tạo hồ sơ tòa nhà thành công!', portfolio ? 'Đã thêm tòa vào dữ liệu demo.' : 'Hồ sơ đã được gửi để kiểm duyệt.', 'success');
+      navigate(portfolio ? `/chu-tro/toa-nha/${id}` : `/toa-nha/${id}`);
     } catch (err: any) {
       showToast('Lỗi khi tạo tòa nhà', err?.message || 'Không thể lưu lên cơ sở dữ liệu. Vui lòng thử lại!', 'error');
     } finally {

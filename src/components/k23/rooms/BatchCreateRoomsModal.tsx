@@ -1,3 +1,4 @@
+import {sample} from '../../../demo/ownerData';
 import React, { useState, useMemo } from 'react';
 import {
   X,
@@ -161,7 +162,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
       defaultImage: building.images && building.images.length > 0 ? building.images[0] : undefined,
     };
 
-    const res = await createBatchRooms(params);
+    const res = await createBatchRooms(params, !!sample());
     setIsLoading(false);
 
     if (res.success && res.createdRooms.length > 0) {
