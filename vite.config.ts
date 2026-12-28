@@ -1,4 +1,4 @@
-import "./scripts/ocr-assets.mjs";
+import "./ocr-assets.mjs";
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
