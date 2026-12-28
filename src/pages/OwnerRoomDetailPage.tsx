@@ -1,3 +1,4 @@
+import { InvoiceHistory } from '../components/k23/A5Preview';
 import { useOwnerData } from '../demo/ownerData';
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -29,7 +30,7 @@ export const OwnerRoomDetailPage: React.FC = () => {
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
 
-  const room = rooms.find((r) => r.id === id) || rooms[0];
+  const room = rooms.find((r) => r.id === id);
 
   if (!room) {
     return <div className="p-8 text-center">Không tìm thấy phòng</div>;
@@ -172,6 +173,7 @@ export const OwnerRoomDetailPage: React.FC = () => {
         </div>
 
         {/* Action buttons */}
+        <InvoiceHistory roomId={room.id}/>
         <div className="flex items-center justify-between gap-3 pt-4 border-t border-gray-200">
           <Link to="/chu-tro">
             <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="w-4 h-4" />}>

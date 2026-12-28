@@ -60,7 +60,7 @@ export function extractZaloDataFromInvoice(invoice: Invoice): ZaloMessageData {
     billingMonth: invoice.billing_month,
     billingYear: invoice.billing_year,
     totalAmount: invoice.total_amount,
-    remainingAmount: invoice.remaining,
+    remainingAmount: Math.max(0,invoice.total_amount-(invoice.paid_amount||0)),
     dueDate: dueDateStr,
     invoiceCode: invoice.invoice_code,
     notes: invoice.notes || undefined,
@@ -68,16 +68,14 @@ export function extractZaloDataFromInvoice(invoice: Invoice): ZaloMessageData {
     elecAmount,
     waterUsage,
     waterAmount,
-    bankName: 'MBBank',
-    bankAccount: '0388123456',
-    accountHolder: 'TRAN QUOC TUAN',
   };
 }
 
 export function buildZaloMessage(type: ZaloTemplateType, data: ZaloMessageData): string {
   const currentUrl = typeof window !== 'undefined' ? window.location.origin : 'https://troxinhde-zeta.vercel.app';
-  const billLink = `${currentUrl}/demo-hoa-don`;
+  const billLink = `${currentUrl}/tra-cuu-phong?code=${encodeURIComponent(data.invoiceCode)}`;
 
+  if (data.invoiceCode.startsWith('DEMO-')) return `DEMO • Không chuyển tiền. Hóa đơn ${data.invoiceCode} • ${data.roomNumber} • Còn lại ${formatCurrency(data.remainingAmount ?? data.totalAmount)}. Xem trong phiên demo: ${billLink}`;
   switch (type) {
     case 'bill_announcement':
       return `🏠 [TRỌ XINH] THÔNG BÁO TIỀN PHÒNG THÁNG ${data.billingMonth}/${data.billingYear}
@@ -86,12 +84,6 @@ Chủ nhà xin gửi thông tin hóa đơn tiền phòng kỳ này:
 
 💰 TỔNG CẦN THANH TOÁN: ${formatCurrency(data.remainingAmount ?? data.totalAmount)}
 ${(data.elecUsage ?? 0) > 0 ? `⚡ Điện tiêu thụ: ${data.elecUsage} kWh (${formatCurrency(data.elecAmount)})\n` : ''}${(data.waterUsage ?? 0) > 0 ? `💧 Nước sinh hoạt: ${data.waterUsage} m³ (${formatCurrency(data.waterAmount)})\n` : ''}📅 Hạn thanh toán: Trước ${data.dueDate}
-
-💳 Quý khách vui lòng chuyển khoản quét mã VietQR tự động hoặc chuyển theo thông tin:
-- Ngân hàng: ${data.bankName}
-- Số tài khoản: ${data.bankAccount}
-- Chủ tài khoản: ${data.accountHolder}
-- Nội dung: TROXINH ${data.invoiceCode.replace(/[^a-zA-Z0-9]/g, '')}
 
 👉 Xem chi tiết hóa đơn và mã QR tại: ${billLink}
 Cảm ơn bạn đã luôn hợp tác! Chúc bạn tháng mới an vui.`;
@@ -103,7 +95,7 @@ Hóa đơn tiền phòng tháng ${data.billingMonth} của bạn sẽ đến h�
 Số tiền cần thanh toán: ${formatCurrency(data.remainingAmount ?? data.totalAmount)}.
 
 Bạn nhớ sắp xếp thanh toán đúng hạn giúp chủ nhà nhé.
-Nội dung chuyển khoản: TROXINH ${data.invoiceCode.replace(/[^a-zA-Z0-9]/g, '')}
+Nội dung chuyển khoản: TROXINH ${data.invoiceCode}
 Xem lại hóa đơn tại: ${billLink}
 Cảm ơn bạn nhiều!`;
 

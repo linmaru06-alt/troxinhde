@@ -81,7 +81,6 @@ export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin' }> = ({ role }
         { to: '/chu-tro/quan-ly-goi-k23', label: 'Gói quản lý K23', icon: Crown, isVip: true },
         { to: '/chu-tro/goi-dich-vu', label: 'Bảng giá & Nâng cấp', icon: Sparkles },
         { to: '/chu-tro/day-tin', label: 'Đẩy tin VIP phòng', icon: Rocket },
-        { to: '/demo-hoa-don', label: 'Demo 1 tháng K23', icon: Sparkles, badgeText: 'MẪU' },
       ],
     },
     {

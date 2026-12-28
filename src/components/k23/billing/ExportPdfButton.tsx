@@ -25,22 +25,16 @@ export const ExportPdfButton: React.FC<ExportPdfButtonProps> = ({
     const safeTitle = roomTitle.replace(/\s+/g, '-');
     const fileName = `Hoa-Don-${safeTitle}-${invoiceCode}.pdf`;
 
-    const ok = await exportInvoiceToPdf(targetRef.current, fileName, {
-      format: 'a4',
-      orientation: 'portrait',
-      marginMm: 8,
-    });
-
-    setIsExporting(false);
-    if (ok) {
+    try {
+      await exportInvoiceToPdf(targetRef.current, fileName);
       setIsSuccess(true);
       setTimeout(() => setIsSuccess(false), 2500);
-    }
+    } catch { alert('Không xuất được PDF A5. Kiểm tra kết nối và mã QR.'); }
+    finally { setIsExporting(false); }
   };
 
   const handlePrint = () => {
-    if (!targetRef.current) return;
-    printInvoiceDirect(targetRef.current);
+    if (targetRef.current) printInvoiceDirect(targetRef.current).catch(e=>alert(e.message));
   };
 
   return (

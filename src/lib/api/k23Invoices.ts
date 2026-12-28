@@ -21,6 +21,7 @@ async function attachInvoiceDetails(rows: Invoice[]): Promise<Invoice[]> {
 }
 
 export async function getInvoices(params: {
+  roomId?: string;
   ownerId: string;
   buildingId?: string;
   month?: number;
@@ -34,6 +35,7 @@ export async function getInvoices(params: {
     .select('*')
     .eq('owner_id', params.ownerId);
 
+  if (params.roomId) query = query.eq('room_id', params.roomId);
   if (params.month) {
     query = query.eq('billing_month', params.month);
   }
@@ -136,16 +138,19 @@ export async function saveInvoiceWithItems(params: {
   if (!savedInvoice) return null;
 
   // 2. Refresh invoice items: delete existing items and insert new ones
-  await supabase.from('invoice_items').delete().eq('invoice_id', savedInvoice.id);
+  if (invoice.id) {
+    const { error } = await supabase.from('invoice_items').delete().eq('invoice_id', savedInvoice.id);
+    if (error) throw error;
+  }
 
   if (items.length > 0) {
     const itemsPayload = items.map((it) => ({
       invoice_id: savedInvoice!.id,
       item_type: it.item_type || 'service',
       description: it.description || '',
-      quantity: it.quantity || 1,
+      quantity: it.quantity ?? 1,
       unit_price: it.unit_price || 0,
-      amount: it.amount ?? (it.quantity || 1) * (it.unit_price || 0),
+      amount: it.amount ?? (it.quantity ?? 1) * (it.unit_price || 0),
     }));
 
     const { error: itemsError } = await supabase

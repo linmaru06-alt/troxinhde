@@ -42,7 +42,7 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
       buildingAddress,
       ownerName,
       ownerPhone,
-      bankId = 'TCB',
+      bankId = '',
       bankAccountNo = '',
       bankAccountName = '',
       bankName,
@@ -54,18 +54,14 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
     ref
   ) => {
     // 1. Phân giải thông tin hiển thị cơ bản
-    const roomNumber =
-      invoice.room?.room_number?.replace(/^P\.?/i, '').trim() ||
-      invoice.room?.title?.replace(/[^0-9]/g, '') ||
-      '403';
-    const displayBuildingName = buildingName || 'GIAHUNG - 58TB';
-    const displayAddress =
-      buildingAddress || '1-55/58 ngõ 58 Thanh Bình, Hà Đông, Hà Nội';
-    const displayHotlines = ownerPhone || '0989368836 / 0985488834';
-    const tenantName = invoice.tenant?.full_name || 'Nguyễn Thị Vui';
-    const tenantPhone = invoice.tenant?.phone || '0977627495';
-    const custCode = customerCode || `GH-${roomNumber.padStart(6, '0')}`;
-
+    const roomNumber = invoice.room?.room_number || invoice.room?.title || '—';
+    const displayBuildingName = buildingName || 'Trọ Xinh';
+    const displayAddress = buildingAddress || '—';
+    const displayHotlines = ownerPhone || '—';
+    const tenantName = invoice.tenant?.full_name || '—';
+    const tenantPhone = invoice.tenant?.phone || '—';
+    const custCode = customerCode || invoice.invoice_code;
+    const demo = invoice.invoice_code.startsWith('DEMO-');
     // Tìm thông tin ngân hàng chuẩn
     const matchedBank = POPULAR_BANKS.find(
       (b) => b.id.toUpperCase() === bankId.toUpperCase()
@@ -79,191 +75,26 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
     const codeToTransfer = transferSyntax || defaultTransferCode;
 
     // Số tiền cần thanh toán
-    const totalAmount = invoice.remaining ?? invoice.total_amount ?? 5821000;
+    const paid = Number(invoice.paid_amount || 0);
+    const totalAmount = Math.max(0, Number(invoice.total_amount) - paid);
     const amountInWords = convertNumberToVietnameseWords(totalAmount);
-
-    // Ngày tạo hóa đơn / in ấn
-    const invoiceDate = invoice.created_at ? new Date(invoice.created_at) : new Date();
-    const formattedPrintDate = invoiceDate.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-    const formattedPrintTime = `${formattedPrintDate} 15:03:43 (GMT+7)`;
-
-    // 2. Tự động bóc tách các dòng khoản thu chuẩn kế toán
-    const rows: TableRowData[] = [];
+    const formattedPrintTime = new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
     const items = invoice.items || [];
-
-    // Phân loại items từ invoice
-    const rentItem = items.find((i) => i.item_type === 'rent' || /thuê|phòng/i.test(i.description));
-    const elecItem = items.find((i) => /điện/i.test(i.description));
-    const waterItem = items.find((i) => /nước/i.test(i.description));
-    const serviceItems = items.filter(
-      (i) => i !== rentItem && i !== elecItem && i !== waterItem && i.item_type !== 'deduction'
-    );
-    const extraItem = items.find((i) => i.item_type === 'deduction' || /giảm trừ|sửa chữa|thu thêm/i.test(i.description));
-
-    // Helper trích xuất chỉ số điện/nước từ chuỗi (ví dụ: "11.318 ➔ 11.577" hoặc "1450 -> 1520")
-    const extractMeterReadings = (desc?: string, qty: number = 0) => {
-      if (!desc) return { start: 0, end: 0 };
-      const match = desc.match(/([\d\.,]+)\s*(?:➔|->|-|đến)\s*([\d\.,]+)/);
-      if (match) {
-        const start = parseFloat(match[1].replace(/\./g, '').replace(/,/g, '.'));
-        const end = parseFloat(match[2].replace(/\./g, '').replace(/,/g, '.'));
-        return { start, end };
-      }
-      return { start: 0, end: qty };
-    };
-
-    // 1. Tiền thuê phòng
-    const rentPrice = rentItem ? rentItem.unit_price : invoice.room?.price || 3800000;
-    const rentAmount = rentItem ? rentItem.amount : rentPrice;
-    rows.push({
-      stt: 1,
-      name: `Tiền thuê phòng T${invoice.billing_month}/${invoice.billing_year}`,
-      startReading: 0,
-      endReading: 0,
-      multiplier: 1,
-      quantity: rentItem ? rentItem.quantity : 1,
-      unit: 'Tháng',
-      unitPrice: rentPrice,
-      amount: rentAmount,
-      note: '',
+    const rows: TableRowData[] = items.map((item, index) => {
+      const label = item.description || 'Khoản thu';
+      const meter = label.match(/([\d.,]+)\s*(?:➔|→|->|đến)\s*([\d.,]+)/i);
+      const electric = /điện/i.test(label);
+      const water = /nước/i.test(label);
+      return {
+        stt: index + 1,
+        name: meter ? label.replace(/\([^()]*?(?:➔|→|->|đến)[^()]*?\)/,'').trim() || label : label,
+        startReading: meter?.[1] ?? '', endReading: meter?.[2] ?? '',
+        multiplier: 1, quantity: item.quantity ?? '—',
+        unit: electric ? 'kWh' : water ? 'm³' : item.item_type==='rent' || /thuê phòng/i.test(label) ? 'Tháng' : /xe/i.test(label) ? 'Xe' : 'Lần',
+        unitPrice: Number(item.unit_price ?? item.amount), amount: Number(item.amount), note: ''
+      };
     });
-
-    // 2. Tiền điện
-    const prevMonth = invoice.billing_month === 1 ? 12 : invoice.billing_month - 1;
-    const prevYear = invoice.billing_month === 1 ? invoice.billing_year - 1 : invoice.billing_year;
-    const elecPrice = elecItem ? elecItem.unit_price : 4000;
-    const elecQty = elecItem ? elecItem.quantity : 259;
-    const elecAmount = elecItem ? elecItem.amount : elecPrice * elecQty;
-    const elecReadings = extractMeterReadings(elecItem?.description, elecQty);
-    rows.push({
-      stt: 2,
-      name: `Tiền điện T${prevMonth}/${prevYear}`,
-      startReading: elecReadings.start > 0 ? elecReadings.start.toLocaleString('vi-VN') : '11.318',
-      endReading: elecReadings.end > 0 ? elecReadings.end.toLocaleString('vi-VN') : '11.577',
-      multiplier: 1,
-      quantity: elecQty,
-      unit: 'KWh',
-      unitPrice: elecPrice,
-      amount: elecAmount,
-      note: '',
-    });
-
-    // 3. Tiền nước
-    const waterPrice = waterItem ? waterItem.unit_price : 35000;
-    const waterQty = waterItem ? waterItem.quantity : 11;
-    const waterAmount = waterItem ? waterItem.amount : waterPrice * waterQty;
-    const waterReadings = extractMeterReadings(waterItem?.description, waterQty);
-    rows.push({
-      stt: 3,
-      name: `Tiền nước T${prevMonth}/${prevYear}`,
-      startReading: waterReadings.start > 0 ? waterReadings.start.toLocaleString('vi-VN') : '456',
-      endReading: waterReadings.end > 0 ? waterReadings.end.toLocaleString('vi-VN') : '467',
-      multiplier: 1,
-      quantity: waterQty,
-      unit: 'm3',
-      unitPrice: waterPrice,
-      amount: waterAmount,
-      note: '',
-    });
-
-    // 4. Tiền dịch vụ
-    rows.push({
-      stt: 4,
-      name: 'Tiền dịch vụ:',
-      startReading: '',
-      endReading: '',
-      multiplier: '',
-      quantity: '',
-      unit: '',
-      unitPrice: 0,
-      amount: 0,
-      note: '',
-      isGroupHeader: true,
-    });
-
-    if (serviceItems.length > 0) {
-      serviceItems.forEach((it) => {
-        let detectedUnit = 'Phòng';
-        if (/xe/i.test(it.description)) detectedUnit = 'Xe';
-        else if (/người/i.test(it.description)) detectedUnit = 'Người';
-        else if (/rác|vệ sinh/i.test(it.description)) detectedUnit = 'Người';
-        else if (/wifi|internet|mạng/i.test(it.description)) detectedUnit = 'Phòng';
-
-        rows.push({
-          stt: '-',
-          name: `${it.description.replace(/\(.*\)/, '').trim()} T${invoice.billing_month}/${invoice.billing_year}`,
-          startReading: 0,
-          endReading: 0,
-          multiplier: 1,
-          quantity: it.quantity,
-          unit: detectedUnit,
-          unitPrice: it.unit_price,
-          amount: it.amount,
-          note: '',
-          isSubRow: true,
-        });
-      });
-    } else {
-      // Dịch vụ mẫu chuẩn theo ảnh
-      rows.push({
-        stt: '-',
-        name: `Internet T${invoice.billing_month}/${invoice.billing_year}`,
-        startReading: 0,
-        endReading: 0,
-        multiplier: 1,
-        quantity: 0,
-        unit: 'Phòng',
-        unitPrice: 0,
-        amount: 0,
-        note: '',
-        isSubRow: true,
-      });
-      rows.push({
-        stt: '-',
-        name: `Trông xe, bảo vệ T${invoice.billing_month}/${invoice.billing_year}`,
-        startReading: 0,
-        endReading: 0,
-        multiplier: 1,
-        quantity: 2,
-        unit: 'Xe',
-        unitPrice: 0,
-        amount: 0,
-        note: '',
-        isSubRow: true,
-      });
-      rows.push({
-        stt: '-',
-        name: `Dịch vụ chung T${invoice.billing_month}/${invoice.billing_year}`,
-        startReading: 0,
-        endReading: 0,
-        multiplier: 1,
-        quantity: 4,
-        unit: 'Người',
-        unitPrice: 150000,
-        amount: 600000,
-        note: '',
-        isSubRow: true,
-      });
-    }
-
-    // 5. Sửa chữa/Giảm trừ/Thu thêm
-    rows.push({
-      stt: 5,
-      name: extraItem ? extraItem.description : 'Sửa chữa/Giảm trừ/Thu thêm',
-      startReading: 0,
-      endReading: 0,
-      multiplier: 1,
-      quantity: extraItem ? extraItem.quantity : 0,
-      unit: 'Lượt',
-      unitPrice: extraItem ? extraItem.unit_price : 0,
-      amount: extraItem ? extraItem.amount : 0,
-      note: '',
-    });
-
+    const canPay = !demo && totalAmount>0 && invoice.status!=='paid' && invoice.status!=='draft' && Boolean(bankAccountNo && bankId);
     // 3. Tạo link VietQR động chuẩn in ấn (chỉ lấy mã QR Code vuông sạch)
     const qrOnlyUrl = generateVietQrUrl({
       bankId,
@@ -275,11 +106,11 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
     });
 
     // Hạn thanh toán
-    const dueDayText = dueDayNote || 'mùng 1';
+    const dueDayText = dueDayNote || invoice.due_date?.slice(0,10).split('-').reverse().join('/');
 
     return (
       <div
-        ref={ref}
+        ref={ref} data-a5={invoice.invoice_code}
         className="w-full max-w-[760px] mx-auto bg-white text-slate-900 p-6 sm:p-10 font-sans shadow-md border border-slate-200 select-text"
         style={{
           fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
@@ -291,9 +122,9 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-2">
           <div>
             <h2 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-1.5">
-              <span className="text-[#0284c7]">{displayBuildingName.split('-')[0] || 'GIAHUNG'}</span>
+              <span className="text-[#0284c7]">{displayBuildingName.split('-')[0]}</span>
               {displayBuildingName.includes('-') && (
-                <span className="text-[#d97706]">-{displayBuildingName.split('-')[1]}</span>
+                <span className="text-[#d97706]">-{displayBuildingName.split('-').slice(1).join('-')}</span>
               )}
             </h2>
             <p className="text-[11px] sm:text-xs text-slate-700 mt-0.5">
@@ -311,7 +142,7 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
             PHIẾU THANH TOÁN THUÊ PHÒNG
           </h1>
           <p className="text-xs sm:text-sm font-semibold text-slate-700 mt-1">
-            Kỳ thu: Tháng {invoice.billing_month} năm {invoice.billing_year}
+            {demo && <strong>DEMO • </strong>}Kỳ thu: Tháng {invoice.billing_month} năm {invoice.billing_year}
           </p>
         </div>
 
@@ -327,7 +158,7 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
             <div className="flex items-center">
-              <span className="w-36 text-slate-700">Mã khách hàng:</span>
+              <span className="w-36 text-slate-700">Mã hóa đơn:</span>
               <span className="font-semibold text-slate-950">{custCode}</span>
             </div>
             <div className="flex items-center sm:pr-8">
@@ -458,10 +289,10 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
                       {row.unit}
                     </td>
                     <td className="py-1.5 px-2 text-right font-mono text-slate-800 border-r border-slate-700">
-                      {row.unitPrice > 0 ? row.unitPrice.toLocaleString('vi-VN') : '0'}
+                      {row.unitPrice !== 0 ? row.unitPrice.toLocaleString('vi-VN') : '0'}
                     </td>
                     <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-950 border-r border-slate-700">
-                      {row.amount > 0 ? row.amount.toLocaleString('vi-VN') : '0'}
+                      {row.amount !== 0 ? row.amount.toLocaleString('vi-VN') : '0'}
                     </td>
                     <td className="py-1.5 px-1.5 text-center text-slate-400">
                       {row.note}
@@ -470,7 +301,8 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
                 );
               })}
 
-              {/* Dòng Tổng số tiền phải thanh toán */}
+              {!items.length && <tr><td colSpan={10} className="p-2">Chưa có chi tiết khoản thu</td></tr>}
+              {paid>0 && <tr><td colSpan={10} className="text-right p-2">Tổng cộng: {Number(invoice.total_amount).toLocaleString('vi-VN')} đ • Đã thu: {paid.toLocaleString('vi-VN')} đ</td></tr>}
               <tr
                 className="border-b border-slate-700 font-bold"
                 style={{ backgroundColor: '#eef7f2' }}
@@ -514,8 +346,9 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
             style={{ color: '#b91c1c' }}
           >
             <p className="font-semibold italic">
-              Quý khách vui lòng thanh toán trước ngày {dueDayText}, giữ lại phiếu để đối chiếu.
+              {totalAmount===0 ? 'Đã thanh toán đủ' : demo ? 'Bản mẫu • Không chuyển tiền' : invoice.status==='draft' ? 'Bản nháp' : dueDayText ? 'Hạn thanh toán: '+dueDayText : 'Vui lòng giữ phiếu để đối chiếu.'}
             </p>
+            {canPay && <>
             <p className="font-bold pt-0.5">
               Đề nghị chuyển khoản vào tài khoản sau:
             </p>
@@ -538,30 +371,31 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
                 {codeToTransfer}
               </span>
             </div>
+            </>}
           </div>
 
           {/* Cột phải: Ngày lập, Người lập & Mã QR chuyển khoản */}
           <div className="sm:col-span-4 flex flex-col items-center text-center">
             <p className="text-[11px] sm:text-xs text-slate-700 italic mb-0.5">
-              Hà Nội, ngày {invoiceDate.getDate()} tháng {invoice.billing_month} năm {invoice.billing_year}
+              {invoice.created_at && 'Ngày lập: '+new Date(invoice.created_at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}
             </p>
             <p className="text-xs font-black uppercase text-slate-900 tracking-wider mb-2">
               NGƯỜI LẬP
             </p>
 
             {/* Mã QR Code VietQR động */}
-            {bankAccountNo ? (
+            {canPay ? (
               <div className="w-32 h-32 sm:w-36 sm:h-36 bg-white p-1 border border-slate-300 rounded shadow-xs flex items-center justify-center">
                 <img
                   src={qrOnlyUrl}
                   alt="VietQR Code"
                   className="w-full h-full object-contain"
-                  loading="lazy"
+                  crossOrigin="anonymous"
                 />
               </div>
             ) : (
               <div className="w-32 h-32 border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">
-                Chưa có QR
+                {demo ? 'DEMO' : totalAmount===0 ? 'Đã thu đủ' : 'Chưa có QR'}
               </div>
             )}
           </div>
@@ -570,10 +404,10 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
         {/* ================= ĐÁY PHIẾU: NGƯỜI IN & SỐ TRANG ================= */}
         <div className="mt-8 pt-2 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-500">
           <div>
-            <span className="font-semibold text-slate-700">{displayBuildingName.split('-')[0] || 'GIA HƯNG'}</span>
+            <span className="font-semibold text-slate-700">{displayBuildingName}</span>
             <span> - Phiếu thanh toán thuê phòng</span>
             <span className="block sm:inline sm:ml-2">
-              Người in: {creatorName} | Ngày giờ in: {formattedPrintTime}
+              Người lập: {ownerName || creatorName} | Ngày giờ in: {formattedPrintTime}
             </span>
           </div>
           <div className="font-mono mt-1 sm:mt-0">Trang 1/1</div>

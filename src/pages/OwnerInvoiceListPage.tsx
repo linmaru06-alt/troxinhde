@@ -1,8 +1,9 @@
+import { A5List } from '../components/k23/A5Preview';
 import { useOwnerData } from '../demo/ownerData';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
 import { SubscriptionBanner } from '../components/k23/subscription/SubscriptionBanner';
 import React, { useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { useInvoices, useUpdateInvoiceStatus, useDeleteInvoice } from '../hooks/queries/useK23';
 import { InvoiceStatusBadge } from '../components/k23/InvoiceStatusBadge';
@@ -37,12 +38,15 @@ import {
 
 export const OwnerInvoiceListPage: React.FC = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [a5,setA5] = useState(params.get('a5')==='1');
+  const month = Number(params.get('month')), year = Number(params.get('year'));
   const { portfolio,currentUser, buildings, showToast } = useOwnerData();
 
   const now = new Date();
   if(portfolio && !portfolio.invoices.some(i=>i.billing_year===now.getFullYear()&&i.billing_month===now.getMonth()+1)) now.setMonth(now.getMonth()-1,1);
-  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<number>(Number.isInteger(month)&&month>=1&&month<=12?month:now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(Number.isInteger(year)&&year>=2000&&year<=2100?year:now.getFullYear());
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const isDemo = currentUser?.isDemoAccount || currentUser?.id === '00000000-0000-0000-0000-000000000002' || currentUser?.id === 'user_owner_1';
@@ -53,7 +57,7 @@ export const OwnerInvoiceListPage: React.FC = () => {
       (currentUser?.firebaseUid && b.ownerId === currentUser.firebaseUid)
   );
 
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string>('all');
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string>(params.get('building')||'all');
   const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState<Invoice | null>(null);
   const [isProrationOpen, setIsProrationOpen] = useState<boolean>(false);
   const [isExpenseOpen, setIsExpenseOpen] = useState<boolean>(false);
@@ -255,6 +259,7 @@ export const OwnerInvoiceListPage: React.FC = () => {
             </div>
           </div>
 
+          <button type="button" className="text-sm font-bold text-emerald-700 border rounded-xl px-4 py-2" aria-pressed={a5} onClick={()=>setA5(!a5)}>{a5?'Xem bảng':'Xem A5'}</button>
           {/* Metrics Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {/* Total */}
@@ -438,7 +443,7 @@ export const OwnerInvoiceListPage: React.FC = () => {
                 Đi đến trang chốt số ngay
               </button>
             </div>
-          ) : (
+          ) : a5 ? <A5List invoices={invoices} onPay={setSelectedInvoiceForPayment}/> : (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 uppercase font-semibold text-[11px] border-b border-slate-200 dark:border-slate-700">

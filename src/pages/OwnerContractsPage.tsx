@@ -1,3 +1,4 @@
+import { InvoiceHistory, useRoomBills } from '../components/k23/A5Preview';
 import { useOwnerData } from '../demo/ownerData';
 import React, { useState, useMemo } from 'react';
 import {
@@ -288,7 +289,8 @@ export const OwnerContractsPage: React.FC = () => {
     return profiles.find((c) => c.id === selectedContractId) || null;
   }, [contracts, selectedContractId]);
 
-  const debt = portfolio?.invoices.filter(i=>i.contract_id===activeContractData?.id.split('~')[0]).reduce((n,i)=>n+i.remaining,0) ?? 0;
+  const {bills,isLoading:loadingBills,isError:billError}=useRoomBills(activeContractData?.room_id,activeContractData);
+  const debt = bills.filter(i=>i.status!=='draft').reduce((n,i)=>n+Math.max(0,i.total_amount-i.paid_amount),0);
 
   // Danh sách hợp đồng đã lọc cho chế độ bảng phẳng (Table view)
   const filteredContracts = useMemo(() => {
@@ -1014,7 +1016,8 @@ export const OwnerContractsPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* 3. Tình trạng công nợ */}
+                      <InvoiceHistory roomId={activeContractData.room_id} lease={activeContractData}/>
+        {/* 3. Tình trạng công nợ */}
                       <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
@@ -1022,11 +1025,11 @@ export const OwnerContractsPage: React.FC = () => {
                           </div>
                           <div>
                             <div className="text-xs font-black text-slate-900">Tình trạng công nợ tiền phòng</div>
-                            <div className="text-[11px] text-slate-600">{portfolio ? debt ? 'Chưa thu đủ' : 'Không còn dư nợ' : 'Đã thu đủ kỳ tháng hiện tại'}</div>
+                            <div className="text-[11px] text-slate-600">{billError?'Không tải được':loadingBills?'Đang tải…':!bills.length?'Chưa có hóa đơn':debt?'Chưa thu đủ':'Không còn dư nợ'}</div>
                           </div>
                         </div>
                         <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold shadow-2xs">
-                          Còn nợ: {debt.toLocaleString('vi-VN')} đ
+                          {loadingBills||billError||!bills.length?'—':'Còn nợ: '+debt.toLocaleString('vi-VN')+' đ'}
                         </span>
                       </div>
                     </div>

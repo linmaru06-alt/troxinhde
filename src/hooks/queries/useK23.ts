@@ -104,6 +104,7 @@ export function useBatchSaveMeterReadings() {
 // ------------------- Invoices -------------------
 
 export function useInvoices(params: {
+  roomId?: string;
   ownerId: string;
   buildingId?: string;
   month?: number;

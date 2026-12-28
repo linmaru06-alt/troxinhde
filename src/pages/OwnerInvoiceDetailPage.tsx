@@ -64,13 +64,14 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
     );
 
     // Tải cấu hình tài khoản ngân hàng thật của tòa nhà từ Supabase buildings
+    setAccountNo('');
     const bId = invoice.room?.building_id;
     let cancelled = false;
     if (bId) {
       getBuildingBankAccount(bId).then((bank) => {
         if (cancelled) return;
         if (bank && bank.accountNo) {
-          setBankId(bank.bankId || 'TCB');
+          setBankId(bank.bankId || '');
           setAccountNo(bank.accountNo);
           setAccountName(bank.accountName || currentUser?.name?.toUpperCase() || '');
         } else if (currentUser?.isDemoAccount) {
@@ -119,11 +120,11 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
       if (field === 'description') {
         item.description = val;
       } else if (field === 'quantity') {
-        item.quantity = parseFloat(val) || 1;
-        item.amount = (item.quantity || 1) * (item.unit_price || 0);
+        item.quantity = parseFloat(val) || 0;
+        item.amount = (item.quantity ?? 1) * (item.unit_price || 0);
       } else if (field === 'unit_price') {
         item.unit_price = parseFloat(val) || 0;
-        item.amount = (item.quantity || 1) * item.unit_price;
+        item.amount = (item.quantity ?? 1) * item.unit_price;
       }
 
       copy[index] = item;
@@ -154,7 +155,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
         },
         items: items.map((it) => ({
           ...it,
-          amount: (it.quantity || 1) * (it.unit_price || 0),
+          amount: Number(it.amount ?? 0),
         })),
       });
 
@@ -202,7 +203,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
 
   // Compute live preview total
   const liveTotal = items.reduce(
-    (sum, it) => sum + ((it.quantity || 1) * (it.unit_price || 0)),
+    (sum, it) => sum + Number(it.amount ?? 0),
     0
   );
   const liveRemaining = Math.max(0, liveTotal - paidAmount);
@@ -227,7 +228,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
           {/* Top Bar Navigation */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap gap-2 items-center justify-between">
             <Link
               to="/chu-tro/hoa-don"
               className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-emerald-600 transition-colors"
@@ -236,7 +237,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
               <span>Quay lại danh sách hóa đơn</span>
             </Link>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ExportPdfButton
                 targetRef={billViewRef}
                 invoiceCode={invoice.invoice_code}

@@ -496,19 +496,19 @@ export const AccountDropdownMenu: React.FC<AccountDropdownMenuProps> = ({
                 <ChevronRight className="w-4 h-4 text-gray-400" />
               </Link>
 
-              <Link
-                to="/demo-hoa-don"
+              {isLandlord && <Link
+                to="/chu-tro/hoa-don?a5=1"
                 onClick={onClose}
                 className="flex items-center justify-between px-3.5 py-3 text-xs font-bold text-emerald-800 bg-emerald-50/60 hover:bg-emerald-50 transition"
               >
                 <div className="flex items-center gap-3">
                   <Sparkles className="w-4 h-4 text-[#00a854] stroke-[2.2]" />
-                  <span>Demo 1 tháng trọ K23</span>
+                  <span>Hóa đơn tiền phòng</span>
                 </div>
                 <span className="px-1.5 py-0.5 text-[9px] font-black rounded-md bg-[#00a854] text-white uppercase tracking-wider">
-                  MẪU
+                  A5
                 </span>
-              </Link>
+              </Link>}
             </div>
           </div>
 

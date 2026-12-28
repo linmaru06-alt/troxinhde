@@ -147,7 +147,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
 
     // 2. Generate invoice for each room
     let count = 0;
-    const dueDate = new Date(selectedYear, selectedMonth - 1, 5).toISOString().split('T')[0];
+    const dueDate = `${selectedYear}-${String(selectedMonth).padStart(2,'0')}-05`;
 
     for (const row of rows) {
       // Find extra services like Trash, Wifi
@@ -190,9 +190,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
         ...extraItems,
       ];
 
-      const invoiceCode = `INV-${selectedYear}${String(selectedMonth).padStart(2, '0')}-${
-        row.roomNumber.replace(/\D/g, '') || row.roomId.slice(0, 3)
-      }`;
+      const invoiceCode = `HD${selectedYear}${String(selectedMonth).padStart(2,'0')}P${row.roomId.replace(/[^a-z0-9]/gi,'').slice(-10).toUpperCase()}`;
 
       await saveInvoiceMutation.mutateAsync({
         invoice: {
@@ -212,7 +210,7 @@ export const OwnerMeterReadingPage: React.FC = () => {
     if (showToast) {
       showToast(`Đã tự động tạo hóa đơn cho ${count} phòng!`, 'success');
     }
-    navigate('/chu-tro/hoa-don');
+    navigate(`/chu-tro/hoa-don?a5=1&month=${selectedMonth}&year=${selectedYear}&building=${encodeURIComponent(selectedBuildingId)}`);
   };
 
   const handlePrevMonth = () => {

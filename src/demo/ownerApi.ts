@@ -98,6 +98,7 @@ export const batchSaveMeterReadings = route(
 export const getInvoices = route(inv.getInvoices, (d, p) =>
   d.invoices.filter(
     (i) =>
+      (!p.roomId || i.room_id === p.roomId) &&
       (!p.month || i.billing_month === p.month) &&
       (!p.year || i.billing_year === p.year) &&
       (!p.status || i.status === p.status) &&

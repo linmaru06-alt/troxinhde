@@ -1,3 +1,5 @@
+import { A5Preview } from '../components/k23/A5Preview';
+import { sample } from '../demo/ownerData';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
@@ -20,7 +22,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export const TenantWebPortalPage: React.FC = () => {
   const [searchPhone, setSearchPhone] = useState<string>('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(()=>new URLSearchParams(window.location.search).get('code')||'');
   const [failure, setFailure] = useState('');
   const request = React.useRef(0);
   const [submittedQuery, setSubmittedQuery] = useState<{code:string;phone:string} | null>(null);
@@ -41,7 +43,10 @@ export const TenantWebPortalPage: React.FC = () => {
     const id = ++request.current;
     if (!silent) setIsLoading(true);
     try {
-      const rows = await searchTenantPortalInvoices(query.code, query.phone);
+      const demo = query.code.startsWith('DEMO-') ? sample() : null;
+      const rows = demo ? demo.invoices.filter(i=>i.invoice_code===query.code && i.tenant?.phone===query.phone)
+        .map(i=>({...i,building_info:{name:demo.blocks.find(b=>b.id===i.room?.building_id)?.name}}))
+        : await searchTenantPortalInvoices(query.code, query.phone);
       if (request.current === id) { setTenantInvoices(rows); setFailure(''); }
     } catch {
       if (request.current === id) {
@@ -66,7 +71,7 @@ export const TenantWebPortalPage: React.FC = () => {
 
   // Lắng nghe Realtime + Polling + Kiểm tra ngay khi khách thuê chuyển từ App Ngân hàng quay lại trình duyệt
   useEffect(() => {
-    if (isLoading || !latestInvoice || latestInvoice.status === 'paid' || !submittedQuery) return;
+    if (isLoading || !latestInvoice || latestInvoice.invoice_code.startsWith("DEMO-") || latestInvoice.status === 'paid' || !submittedQuery) return;
 
     const pollTimer = setInterval(() => {
       void fetchTenantInvoices(submittedQuery, true);
@@ -146,7 +151,7 @@ export const TenantWebPortalPage: React.FC = () => {
     }, 2000);
   };
 
-  const buildingBankId = latestInvoice?.building_info?.bank_id || 'TCB';
+  const buildingBankId = latestInvoice?.building_info?.bank_id || '';
   const buildingAccountNo = (latestInvoice?.building_info?.bank_account_no || '').trim();
   const buildingAccountName = (latestInvoice?.building_info?.bank_account_name || '').trim();
   const matchedBank = POPULAR_BANKS.find((b) => b.id.toUpperCase() === buildingBankId.toUpperCase());
@@ -156,7 +161,7 @@ export const TenantWebPortalPage: React.FC = () => {
   const transferContent = latestInvoice ? `TROXINH ${latestInvoice.invoice_code}` : '';
 
   const vietQrImageUrl =
-    latestInvoice && buildingAccountNo && remainingAmount > 0
+    latestInvoice && buildingBankId && buildingAccountNo && remainingAmount > 0
       ? generateVietQrUrl({
           bankId: buildingBankId,
           accountNo: buildingAccountNo,
@@ -213,6 +218,7 @@ export const TenantWebPortalPage: React.FC = () => {
           <div className="space-y-6 animate-in fade-in duration-300">
             {latestInvoice ? (
               <>
+                <details className="bg-white p-4 rounded-xl min-w-0"><summary className="font-bold text-emerald-700 cursor-pointer">Xem hóa đơn A5</summary><A5Preview portal invoice={latestInvoice}/></details>
                 <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
                   <div className="p-5 bg-gradient-to-r from-emerald-800 to-teal-800 text-white flex items-center justify-between">
                     <div>
@@ -388,6 +394,7 @@ export const TenantWebPortalPage: React.FC = () => {
                     <div className="pt-2">
                       <button
                         type="button"
+                        disabled={latestInvoice.invoice_code.startsWith('DEMO-')}
                         onClick={() => setIsIssueModalOpen(true)}
                         className="w-full py-3 rounded-2xl border border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
                       >

@@ -96,7 +96,7 @@ export async function getBuildingBankAccount(buildingId: string): Promise<Buildi
     if (error || !data) return null;
 
     return {
-      bankId: data.bank_id || 'TCB',
+      bankId: data.bank_id || '',
       accountNo: data.bank_account_no || '',
       accountName: data.bank_account_name || '',
     };
