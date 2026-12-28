@@ -1,3 +1,4 @@
+import { SignProfile } from '../components/k23/contracts/ESignatureModal';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { resolveUserIdToUuid } from '../lib/demoAliases';
@@ -123,6 +124,7 @@ export const RenterProfilePage: React.FC = () => {
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-sm flex flex-col md:flex-row gap-8 items-start relative overflow-hidden">
         <div className="absolute right-0 top-0 w-64 h-64 bg-emerald-50 rounded-full blur-3xl -z-10 opacity-60"></div>
         
+        <SignProfile/>
         {/* Avatar & Basic Info */}
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 flex-1 w-full text-center sm:text-left z-10">
           <AvatarUploader

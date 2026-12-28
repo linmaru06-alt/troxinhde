@@ -1,3 +1,4 @@
+import { SignatureInbox } from '../components/k23/contracts/ESignatureModal';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -869,6 +870,7 @@ export const AdminDashboardPage: React.FC = () => {
             </table>
           </div>
         </div>
+        <SignatureInbox admin/>
       </main>
 
       {/* Modal xác nhận 2 bước */}

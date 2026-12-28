@@ -431,6 +431,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
               <div className="w-full sticky top-4">
                 <MeterProofs invoice={previewInvoice}/>
                 <InvoiceBillView
+                  showOwnerMark
                   ref={billViewRef}
                   invoice={previewInvoice}
                   buildingName={building?.name || 'Nhà trọ Trọ Xinh'}

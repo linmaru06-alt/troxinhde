@@ -1,3 +1,4 @@
+import { SignatureInbox } from '../components/k23/contracts/ESignatureModal';
 import { A5Preview } from '../components/k23/A5Preview';
 import { sample } from '../demo/ownerData';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -175,6 +176,7 @@ export const TenantWebPortalPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 font-sans py-8 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto space-y-6">
+        <SignatureInbox/>
         {/* Header cổng khách thuê */}
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">

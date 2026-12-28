@@ -1,367 +1,686 @@
-import React, { useRef, useState, useEffect } from 'react';
+import { useState, useRef, useEffect, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import type { K23Contract } from "../../../types/k23Tenants";
+import { useAppStore } from "../../../store/useAppStore";
 import {
-  X,
-  PenTool,
-  CheckCircle2,
-  RotateCcw,
-  ShieldCheck,
-  FileText,
-  Printer,
-  Copy,
-  Check,
-  Sparkles,
-} from 'lucide-react';
-import { Button } from '../../ui/Button';
-import { K23Contract } from '../../../types/k23Tenants';
-import { generateContractHash, generateCT01Document } from '../../../utils/k23Ct01Generator';
-
-interface ESignatureModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  contract?: K23Contract | null;
-  onSignedSuccess?: (hash: string, signatureDataUrl: string) => void;
+  signApi,
+  useSign,
+  state,
+  when,
+  makePdf,
+  sha,
+  demoUser,
+  type Doc,
+} from "../../../lib/sign060";
+import { generateCT01Document } from "../../../utils/k23Ct01Generator";
+const primary =
+  "rounded-xl px-4 py-2 text-xs font-bold bg-emerald-700 text-white disabled:opacity-50";
+const secondary =
+  "rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-700 font-bold bg-white disabled:opacity-50";
+const input = "w-full rounded-lg border p-2 text-sm text-slate-900 bg-white";
+const title = (d: Doc) =>
+  (d.kind === "lease" ? "Hợp đồng " : "Thanh lý ") +
+  d.code +
+  " · Bản " +
+  d.version;
+function useTask() {
+  const [busy, setBusy] = useState(false),
+    [message, tell] = useState("");
+  const client = useQueryClient();
+  async function run(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    tell("");
+    try {
+      await fn();
+      await client.invalidateQueries({ queryKey: ["sign060"] });
+    } catch (e) {
+      tell(
+        e instanceof Error ? e.message : "Không lưu được. Vui lòng thử lại.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    busy,
+    run,
+    tell,
+    notice: (
+      <p
+        role="status"
+        className="text-sm font-medium text-amber-800 break-words"
+      >
+        {busy ? "Đang xử lý…" : message}
+      </p>
+    ),
+  };
 }
-
-export const ESignatureModal: React.FC<ESignatureModalProps> = ({
+function Pad({
+  change,
+  template = true,
+}: {
+  change: (v: string) => void;
+  template?: boolean;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const active = useRef<number | null>(null);
+  const saved = useSign<string>("mark", {}, template);
+  const [reuse, set] = useState(false);
+  function point(e: PointerEvent<HTMLCanvasElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    return [
+      ((e.clientX - r.left) * 800) / r.width,
+      ((e.clientY - r.top) * 240) / r.height,
+    ] as const;
+  }
+  function clear() {
+    ref.current?.getContext("2d")?.clearRect(0, 0, 800, 240);
+    set(false);
+    change("");
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <b>Ký bằng tay</b>
+        {saved.data && (
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => {
+              set(true);
+              change(saved.data!);
+            }}
+          >
+            Dùng chữ ký đã lưu
+          </button>
+        )}
+        <button type="button" className={secondary} onClick={clear}>
+          Ký lại
+        </button>
+      </div>
+      {reuse ? (
+        <img className="h-24" src={saved.data} alt="Mẫu chữ ký" />
+      ) : (
+        <canvas
+          aria-label="Vùng ký tên"
+          className="w-full touch-none bg-white border border-dashed border-emerald-500 rounded-xl"
+          width={800}
+          height={240}
+          ref={ref}
+          onPointerDown={(e) => {
+            if (!e.isPrimary) return;
+            const c = e.currentTarget;
+            c.setPointerCapture(e.pointerId);
+            active.current = e.pointerId;
+            const g = c.getContext("2d")!;
+            g.strokeStyle = "#153983";
+            g.lineCap = "round";
+            g.lineJoin = "round";
+            g.lineWidth = 4;
+            g.beginPath();
+            g.moveTo(...point(e));
+          }}
+          onPointerMove={(e) => {
+            if (active.current !== e.pointerId) return;
+            const g = e.currentTarget.getContext("2d")!;
+            g.lineTo(...point(e));
+            g.stroke();
+          }}
+          onLostPointerCapture={(e) => {
+            if (active.current === e.pointerId) {
+              active.current = null;
+              const c = e.currentTarget;
+              const px = c.getContext("2d")!.getImageData(0, 0, 800, 240).data;
+              let n = 0;
+              for (let i = 3; i < px.length; i += 4) if (px[i]) n++;
+              change(n > 120 ? c.toDataURL() : "");
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+function Consent({
+  label,
+  onSign,
+  busy,
+  template = true,
+}: {
+  label: string;
+  onSign: (ink: string) => void;
+  busy: boolean;
+  template?: boolean;
+}) {
+  const [ink, set] = useState(""),
+    [ok, agree] = useState(false);
+  return (
+    <div className="space-y-3">
+      <Pad change={set} template={template} />
+      <label className="block">
+        <input
+          type="checkbox"
+          checked={ok}
+          onChange={(e) => agree(e.target.checked)}
+        />{" "}
+        Tôi đã đọc và đồng ý ký điện tử vào nội dung trên.
+      </label>
+      <button
+        type="button"
+        disabled={!ink || !ok || busy}
+        className={primary}
+        onClick={() => onSign(ink)}
+      >
+        {label}
+      </button>
+    </div>
+  );
+}
+function Archive({ d, demo }: { d: Doc; demo: boolean }) {
+  const { run, busy, notice, tell } = useTask();
+  return (
+    <div>
+      <button
+        type="button"
+        className={secondary}
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            const pdf = await makePdf(d, demo);
+            pdf.save("TroXinh-" + d.id + ".pdf");
+            if (d.state === "signed" && !d.archived) {
+              await archive(d, demo);
+              tell("Đã lưu PDF riêng tư.");
+            }
+          })
+        }
+      >
+        {d.state === "signed" ? "Tải PDF đã ký" : "Tải PDF xem trước"}
+      </button>
+      {d.archived && (
+        <span className="ml-2 text-xs">
+          Đã lưu PDF {demo ? "trong phiên demo" : "riêng tư"}
+        </span>
+      )}
+      {notice}
+    </div>
+  );
+}
+async function archive(d: Doc, demo: boolean) {
+  const pdf = await makePdf(d, demo);
+  await signApi("archive", {
+    id: d.id,
+    pdf: pdf.output("datauristring").split(",")[1],
+  });
+}
+export function SignProfile() {
+  const [open, toggle] = useState(false),
+    [ink, set] = useState("");
+  const { run, busy, notice, tell } = useTask();
+  const mark = useSign<string>("mark", {}, open);
+  return (
+    <details
+      className="bg-white rounded-xl border p-4 text-sm text-slate-800"
+      onToggle={(e) => toggle(e.currentTarget.open)}
+    >
+      <summary className="cursor-pointer font-bold text-emerald-800">
+        Chữ ký điện tử của tôi
+      </summary>
+      {open && (
+        <div className="space-y-3 mt-3">
+          {mark.error && <p>{mark.error.message}</p>}
+          {mark.data && (
+            <img className="h-20" src={mark.data} alt="Chữ ký đã lưu" />
+          )}
+          <p>Mẫu riêng tư. Chỉ dùng khi bạn chọn trong từng tài liệu.</p>
+          <Pad change={set} template={false} />
+          <button
+            type="button"
+            disabled={busy || !ink}
+            className={primary}
+            onClick={() =>
+              run(async () => {
+                await signApi("save_mark", { ink });
+                tell("Đã lưu mẫu chữ ký.");
+              })
+            }
+          >
+            Lưu mẫu chữ ký
+          </button>
+          {mark.data && (
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await signApi("clear_mark");
+                  tell("Đã bỏ mẫu. Bản đã ký được giữ nguyên.");
+                })
+              }
+            >
+              Bỏ mẫu
+            </button>
+          )}
+          {notice}
+        </div>
+      )}
+    </details>
+  );
+}
+export function InvoiceMark() {
+  const [show, set] = useState(false);
+  const mark = useSign<string>("mark", {});
+  return mark.data ? (
+    <div>
+      <label
+        data-html2canvas-ignore="true"
+        className="print:hidden text-xs cursor-pointer"
+      >
+        <input
+          type="checkbox"
+          checked={show}
+          onChange={(e) => set(e.target.checked)}
+        />{" "}
+        Chèn chữ ký
+      </label>
+      {show && <img src={mark.data} alt="Chữ ký người lập" className="w-32" />}
+    </div>
+  ) : null;
+}
+function View({ id, remote = false }: { id: string; remote?: boolean }) {
+  const user = useAppStore((s) => s.currentUser);
+  const q = useSign<Doc>("get", { id });
+  const { run, busy, tell, notice } = useTask();
+  const d = q.data;
+  if (q.error) return <p role="alert">{q.error.message}</p>;
+  if (!d) return <p>Đang tải văn bản…</p>;
+  const demo = demoUser(user);
+  const owner = user?.id === d.owner_id && !(demo && remote);
+  const pending = d.state === "pending" && Date.parse(d.expires) > Date.now();
+  const link = location.origin + "/tra-cuu-phong?ky=" + d.id;
+  function decide(op: string, ink = "") {
+    const doc = d!;
+    run(async () => {
+      if (op === "signed" && doc.digest !== await sha(doc.body)) throw Error("Nội dung không khớp mã kiểm tra.");
+      const updated = await signApi<Doc>(op, { id, digest: doc.digest, ink });
+      if (op === "signed") {
+        await q.refetch();
+        try {
+          await archive(updated, demo);
+          tell("Đã ký và lưu PDF.");
+        } catch {
+          tell("Đã ký. Chưa lưu được PDF, bấm Tải PDF đã ký để thử lại.");
+        }
+      }
+    });
+  }
+  return (
+    <article className="space-y-3 text-sm text-slate-800 break-words">
+      <h3 className="font-bold text-emerald-800">
+        {title(d)} · {state(d)}
+      </h3>
+      {demo && <strong>DEMO · Chỉ dùng thử trong phiên này</strong>}
+      <pre className="whitespace-pre-wrap font-sans rounded-xl bg-slate-50 p-4">
+        {d.body}
+      </pre>
+      <p>Chủ trọ đã ký lúc {when(d.created_at)}</p>
+      <img className="h-16 max-w-full" src={d.owner_ink} alt="Chữ ký chủ trọ" />
+      <p>Người thuê · {d.email}</p>
+      {d.decision_at && (
+        <p>
+          {state(d)} · {when(d.decision_at)}
+        </p>
+      )}
+      {d.tenant_ink && (
+        <img
+          className="h-16 max-w-full"
+          src={d.tenant_ink}
+          alt="Chữ ký người thuê"
+        />
+      )}
+      <small className="break-all">SHA-256 nội dung · {d.digest}</small>
+      <Archive d={d} demo={demo} />
+      {pending && <p>Hạn ký {when(d.expires)} (giờ Việt Nam)</p>}
+      {pending && owner && (
+        <div className="space-y-2">
+          <input
+            aria-label="Liên kết ký"
+            className={input}
+            readOnly
+            value={link}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            type="button"
+            className={primary}
+            onClick={() =>
+              run(async () => {
+                await navigator.clipboard.writeText(link);
+                tell("Đã sao chép. Gửi liên kết cho người thuê qua Zalo.");
+              })
+            }
+          >
+            Sao chép link ký
+          </button>
+          {!demo && navigator.share && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() =>
+                run(() => navigator.share({ title: "Trọ Xinh", url: link }))
+              }
+            >
+              Chia sẻ
+            </button>
+          )}
+          {demo && (
+            <Link
+              className="block text-emerald-700 font-bold"
+              to={"/tra-cuu-phong?ky=" + id}
+            >
+              Ký thử với vai trò người thuê
+            </Link>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            className={secondary}
+            onClick={() => {
+              if (confirm("Thu hồi yêu cầu ký này?")) decide("cancelled");
+            }}
+          >
+            Thu hồi yêu cầu
+          </button>
+        </div>
+      )}
+      {pending && !owner && (
+        <>
+          <Consent
+            template={!demo}
+            busy={busy}
+            label="Xác nhận ký với tư cách người thuê"
+            onSign={(ink) => decide("signed", ink)}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            className={secondary}
+            onClick={() => {
+              if (confirm("Từ chối ký phiên bản này?")) decide("declined");
+            }}
+          >
+            Từ chối ký
+          </button>
+        </>
+      )}
+      {notice}
+    </article>
+  );
+}
+export function SignatureInbox({ admin = false }: { admin?: boolean }) {
+  const user = useAppStore((s) => s.currentUser);
+  const id = new URLSearchParams(location.search).get("ky");
+  const [open, setOpen] = useState(false);
+  const q = useSign<Doc[]>(admin ? "audit" : "list", {}, open);
+  if (id && !admin)
+    return (
+      <div className="rounded-xl bg-white border p-4 mb-4">
+        {user ? (
+          <View id={id} key={id} remote />
+        ) : (
+          <Link
+            className={primary}
+            to={
+              "/dang-nhap?returnUrl=" +
+              encodeURIComponent(location.pathname + location.search)
+            }
+          >
+            Đăng nhập bằng email nhận lời mời để ký
+          </Link>
+        )}
+      </div>
+    );
+  if (!user) return null;
+  return (
+    <details
+      className="rounded-xl bg-white p-4 border mb-3 text-sm"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="font-bold text-emerald-800 cursor-pointer">
+        {admin ? "Lịch sử ký điện tử" : "Tài liệu ký điện tử"}
+      </summary>
+      {q.error?.message}
+      {q.data?.length === 0 && <p>Chưa có tài liệu.</p>}
+      {q.data?.map((d) => (
+        <div className="border-t py-2 break-words" key={d.id}>
+          {admin ? (
+            <>
+              {title(d)} · {when(d.created_at)} · {state(d)}{" "}
+              {d.decision_at && when(d.decision_at)}
+              <small className="block break-all">{d.digest}</small>
+            </>
+          ) : (
+            <Link to={"/tra-cuu-phong?ky=" + d.id}>
+              {title(d)} · {state(d)}
+            </Link>
+          )}
+        </div>
+      ))}
+    </details>
+  );
+}
+import { useOwnerData } from "../../../demo/ownerData";
+export function SignStatus({ id }: { id: string }) {
+  const q = useSign<Doc[]>("list", { contract_id: id });
+  const d = q.data?.find((x) => x.kind === "lease");
+  return (
+    <>{d ? state(d) : q.data ? "Chưa ký" : q.error ? "Chưa kết nối" : "…"}</>
+  );
+}
+function OwnerSigning({
+  c,
+  settlement,
+}: {
+  c: K23Contract;
+  settlement?: string;
+}) {
+  const { currentUser: u, rooms } = useOwnerData();
+  const demo = demoUser(u),
+    t = c.tenant,
+    r = rooms.find((x) => x.id === c.room_id);
+  const room = [
+    c.room?.building_name,
+    r?.address,
+    c.room?.room_number || r?.roomNumber || c.room?.title,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const kind = settlement ? "settlement" : "lease";
+  const q = useSign<Doc[]>("list", { contract_id: c.id });
+  const [selected, set] = useState(""),
+    [email, mail] = useState(
+      t?.email?.trim() || (demo ? "khach@example.test" : ""),
+    ),
+    [terms, edit] = useState(c.notes || "");
+  const { run, busy, notice } = useTask();
+  const latest = q.data?.find((x) => x.kind === kind);
+  const id = selected || latest?.id;
+  const body = [
+    (settlement ? "BIÊN BẢN THANH LÝ" : "HỢP ĐỒNG THUÊ PHÒNG") +
+      " " +
+      c.contract_code,
+    "Chủ trọ: " + u?.name,
+    "Người thuê: " + t?.full_name + " · " + email.trim(),
+    "Phòng: " + room,
+    "Thời hạn: " + c.start_date + " đến " + c.end_date,
+    "Giá thuê (đồng/tháng): " + c.rent_amount,
+    "Tiền cọc (đồng): " + c.deposit_amount,
+    settlement ||
+      "Thanh toán mỗi " +
+        c.payment_cycle_months +
+        " tháng, ngày " +
+        c.payment_due_day,
+    terms.trim(),
+  ].join("\n");
+  return (
+    <div className="space-y-3 text-sm break-words">
+      {q.error?.message}
+      {q.data?.map((d) => (
+        <button
+          key={d.id}
+          type="button"
+          className={secondary}
+          onClick={() => set(d.id)}
+        >
+          {title(d)} · {state(d)}
+        </button>
+      ))}
+      {q.data && id && id !== "new" && (
+        <>
+          <View key={id} id={id} />
+          {(!latest ||
+            latest.state !== "pending" ||
+            Date.parse(latest.expires) <= Date.now()) && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => set("new")}
+            >
+              Tạo bản mới
+            </button>
+          )}
+        </>
+      )}
+      {q.data && (!id || id === "new") && (
+        <>
+          <label>
+            Email đăng nhập đã xác minh của người thuê
+            <input
+              type="email"
+              className={input}
+              value={email}
+              readOnly={!demo && !!t?.email?.trim()}
+              onChange={(e) => mail(e.target.value)}
+            />
+          </label>
+          <label>
+            Điều khoản bổ sung
+            <textarea
+              className={input}
+              value={terms}
+              onChange={(e) => edit(e.target.value)}
+            />
+          </label>
+          <pre className="whitespace-pre-wrap bg-slate-50 p-3">{body}</pre>
+          {t?.full_name &&
+          room &&
+          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? (
+            <Consent
+              key={body}
+              label="Ký và tạo liên kết"
+              busy={busy}
+              onSign={(ink) =>
+                run(async () => {
+                  const d = await signApi<Doc>("create", {
+                    contract_id: c.id,
+                    kind,
+                    body,
+                    email: email.trim(),
+                    ink,
+                    code: c.contract_code,
+                  });
+                  set(d.id);
+                })
+              }
+            />
+          ) : (
+            <p>Kiểm tra tên khách, phòng và email trước khi ký.</p>
+          )}
+          {notice}
+        </>
+      )}
+      {!settlement && (
+        <details>
+          <summary>Mẫu CT01 tham khảo</summary>
+          <pre className="whitespace-pre-wrap select-all">
+            {generateCT01Document({
+              fullName: t?.full_name || "",
+              dateOfBirth: t?.birth_date || "",
+              gender: "",
+              idCardNumber: t?.id_card_number || "",
+              idCardDate: t?.id_card_date || "",
+              idCardPlace: t?.id_card_place || "",
+              phone: t?.phone || "",
+              permanentAddress: t?.hometown || "",
+              temporaryAddress: room,
+              landlordName: u?.name || "",
+              landlordPhone: u?.phone || "",
+              leaseStartDate: c.start_date,
+              leaseEndDate: c.end_date,
+            })}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
+export function ESignatureModal({
   isOpen,
   onClose,
   contract,
-  onSignedSuccess,
-}) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [hasDrawn, setHasDrawn] = useState(false);
-  const [signedHash, setSignedHash] = useState<string | null>(null);
-  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
-  const [isShowingCT01, setIsShowingCT01] = useState(false);
-  const [isCopiedCT01, setIsCopiedCT01] = useState(false);
-
-  useEffect(() => {
-    if (isOpen && canvasRef.current) {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-      setHasDrawn(false);
-      setSignedHash(null);
-      setSignatureUrl(null);
-      setIsShowingCT01(false);
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  const defaultContract: K23Contract = contract || {
-    id: 'ct_demo',
-    contract_code: 'HD-2026-P302',
-    owner_id: 'user_owner_1',
-    room_id: 'room_1',
-    tenant_id: 't_302',
-    start_date: '2026-08-01',
-    end_date: '2027-08-01',
-    rent_amount: 4200000,
-    deposit_amount: 4200000,
-    payment_cycle_months: 1,
-    payment_due_day: 5,
-    status: 'active',
-    room: { id: 'room_1', room_number: 'P.302', title: 'Phòng Studio', building_name: 'Tòa Nhà Xanh' },
-    tenant: {
-      id: 't_302',
-      owner_id: 'user_owner_1',
-      full_name: 'Nguyễn Văn An',
-      phone: '0988 123 456',
-      id_card_number: '001201012345',
-      hometown: 'Thái Bình',
-    },
-  };
-
-  const tenant = defaultContract.tenant;
-
-  // Drawing Canvas Handlers
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    setIsDrawing(true);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
-
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    setHasDrawn(true);
-  };
-
-  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
-
-    ctx.lineTo(x, y);
-    ctx.stroke();
-  };
-
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
-
-  const handleClear = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    setHasDrawn(false);
-  };
-
-  const handleConfirmSign = () => {
-    if (!hasDrawn || !canvasRef.current) return;
-    const dataUrl = canvasRef.current.toDataURL('image/png');
-    const nowIso = new Date().toISOString();
-    const hash = generateContractHash(defaultContract.contract_code, tenant?.full_name || 'KhachThue', nowIso);
-
-    setSignedHash(hash);
-    setSignatureUrl(dataUrl);
-
-    if (onSignedSuccess) {
-      onSignedSuccess(hash, dataUrl);
-    }
-  };
-
-  // Tạo nội dung CT01
-  const ct01Text = generateCT01Document({
-    fullName: tenant?.full_name || 'Nguyễn Văn An',
-    dateOfBirth: '15/08/2003',
-    gender: 'Nam',
-    idCardNumber: tenant?.id_card_number || '001201012345',
-    idCardDate: tenant?.id_card_date || '12/05/2021',
-    idCardPlace: tenant?.id_card_place || 'Cục CS QLHC về TTXH',
-    phone: tenant?.phone || '0988 123 456',
-    permanentAddress: tenant?.hometown || 'Xã Đông Á, Huyện Đông Hưng, Tỉnh Thái Bình',
-    temporaryAddress: `Phòng ${defaultContract.room?.room_number || 'P.302'}, ${defaultContract.room?.building_name || 'Tòa Nhà Xanh Trọ Xinh'}, Triều Khúc, Thanh Xuân, Hà Nội`,
-    landlordName: 'Chủ Trọ Đối Tác K23',
-    landlordPhone: '0912 345 678',
-    leaseStartDate: defaultContract.start_date,
-    leaseEndDate: defaultContract.end_date,
-  });
-
-  const handleCopyCT01 = () => {
-    navigator.clipboard.writeText(ct01Text);
-    setIsCopiedCT01(true);
-    setTimeout(() => setIsCopiedCT01(false), 2000);
-  };
-
-  const handlePrintCT01 = () => {
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>To_Khai_Tam_Tru_CT01_${tenant?.full_name || 'Khach'}</title>
-            <style>
-              body { font-family: 'Times New Roman', serif; font-size: 14pt; line-height: 1.5; padding: 40px; }
-              pre { white-space: pre-wrap; font-family: inherit; }
-            </style>
-          </head>
-          <body>
-            <pre>${ct01Text}</pre>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.print();
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="p-6 bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
-              <PenTool className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-2.5 py-0.5 rounded-full border border-emerald-400/30">
-                  K23 PMS • P2-05 (Pro)
-                </span>
-                <span className="text-xs text-emerald-200 font-bold">Chữ Ký Số SHA-256</span>
-              </div>
-              <h2 className="text-lg font-black text-white mt-1">
-                Ký Hợp Đồng Điện Tử Cảm Ứng & Mẫu CT01
-              </h2>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
-          >
-            <X className="w-4 h-4" />
+  settlement,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  contract?: K23Contract | null;
+  settlement?: string;
+}) {
+  if (!isOpen || !contract) return null;
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label="Ký điện tử"
+      className="fixed inset-0 z-[99999] bg-black/50 flex items-center justify-center p-3"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 text-slate-900">
+        <div className="flex justify-between items-center mb-4 sticky top-0 bg-white">
+          <strong>Ký điện tử · {settlement ? "Thanh lý" : "Hợp đồng"}</strong>
+          <button type="button" className={secondary} onClick={onClose}>
+            Đóng
           </button>
         </div>
-
-        {/* Nội dung */}
-        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto text-xs">
-          {/* Thông tin HĐ */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-slate-800 text-sm block">
-                {defaultContract.contract_code} • {defaultContract.room?.room_number}
-              </span>
-              <span className="text-slate-500 text-[11px]">
-                Khách thuê: <strong>{tenant?.full_name}</strong> ({tenant?.phone})
-              </span>
-            </div>
-            <div className="text-right">
-              <span className="text-slate-400 text-[10px] block">Thời hạn thuê</span>
-              <span className="font-bold text-slate-700">
-                {defaultContract.start_date} ➔ {defaultContract.end_date}
-              </span>
-            </div>
-          </div>
-
-          {!signedHash ? (
-            /* Khối Bảng vẽ chữ ký Canvas */
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="font-black text-slate-900 flex items-center gap-2">
-                  <PenTool className="w-4 h-4 text-emerald-600" />
-                  Ký tay trực tiếp vào ô bên dưới (Dùng chuột hoặc vuốt ngón tay):
-                </label>
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  className="text-slate-400 hover:text-slate-700 font-bold flex items-center gap-1 text-[11px]"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Vẽ lại
-                </button>
-              </div>
-
-              <div className="border-2 border-dashed border-slate-300 rounded-2xl overflow-hidden bg-slate-50/50 relative">
-                <canvas
-                  ref={canvasRef}
-                  width={600}
-                  height={180}
-                  onMouseDown={startDrawing}
-                  onMouseMove={draw}
-                  onMouseUp={stopDrawing}
-                  onMouseLeave={stopDrawing}
-                  onTouchStart={startDrawing}
-                  onTouchMove={draw}
-                  onTouchEnd={stopDrawing}
-                  className="w-full h-44 cursor-crosshair touch-none"
-                />
-                {!hasDrawn && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-400 text-xs italic">
-                    Ký tên của bạn tại đây...
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={!hasDrawn}
-                  onClick={handleConfirmSign}
-                  leftIcon={<CheckCircle2 className="w-4 h-4" />}
-                >
-                  Xác Nhận Ký Hợp Đồng Điện Tử
-                </Button>
-              </div>
-            </div>
-          ) : (
-            /* Trạng thái sau khi ký thành công */
-            <div className="space-y-4 animate-in fade-in duration-300">
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-2">
-                <div className="flex items-center gap-2 font-black text-sm">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                  ĐÃ KÝ ĐIỆN TỬ THÀNH CÔNG VÀ KHÓA TOÀN VẸN
-                </div>
-                <div className="space-y-1 text-[11px] font-mono text-emerald-800">
-                  <p>Mã băm bảo mật: <strong>{signedHash}</strong></p>
-                  <p>Thời điểm ký: {new Date().toLocaleString('vi-VN')}</p>
-                </div>
-              </div>
-
-              {signatureUrl && (
-                <div className="p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-between">
-                  <span className="text-slate-500 font-medium">Chữ ký số đã lưu vết:</span>
-                  <img src={signatureUrl} alt="Chữ ký" className="h-12 border rounded-lg bg-slate-50 p-1" />
-                </div>
-              )}
-
-              {/* Nút bật Mẫu CT01 */}
-              <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <span className="font-black text-indigo-950 block">Mẫu Tờ Khai Tạm Trú CT01 (Bộ Công An)</span>
-                  <span className="text-[11px] text-indigo-700">Tự động điền sẵn CCCD, quê quán & địa chỉ trọ để nộp công an</span>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsShowingCT01(!isShowingCT01)}
-                  leftIcon={<FileText className="w-4 h-4" />}
-                >
-                  {isShowingCT01 ? 'Ẩn Tờ Khai' : 'Xem Mẫu CT01 Điền Sẵn'}
-                </Button>
-              </div>
-
-              {/* Văn bản CT01 hiển thị */}
-              {isShowingCT01 && (
-                <div className="space-y-2 border border-slate-200 rounded-2xl p-4 bg-slate-900 text-white font-mono text-[11px]">
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                    <span className="text-amber-400 font-bold">Biểu Mẫu CT01 Điền Sẵn (TT 66/2023/TT-BCA)</span>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={handleCopyCT01}
-                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition"
-                      >
-                        {isCopiedCT01 ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        {isCopiedCT01 ? 'Đã sao chép' : 'Sao chép'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handlePrintCT01}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition font-bold"
-                      >
-                        <Printer className="w-3.5 h-3.5" /> In giấy A4
-                      </button>
-                    </div>
-                  </div>
-                  <pre className="whitespace-pre-wrap leading-relaxed text-slate-300 max-h-56 overflow-y-auto">
-                    {ct01Text}
-                  </pre>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-          <Button variant="outline" size="sm" onClick={onClose}>
-            Đóng
-          </Button>
-        </div>
+        <OwnerSigning c={contract} settlement={settlement} />
       </div>
+    </div>,
+    document.body,
+  );
+}
+export function SettlementSign({
+  contract,
+  text,
+}: {
+  contract: K23Contract;
+  text: string;
+}) {
+  const [open, set] = useState(false);
+  return (
+    <div className="text-xs p-2">
+      <button type="button" className={secondary} onClick={() => set(true)}>
+        Ký biên bản thanh lý
+      </button>{" "}
+      Kiểm tra số liệu trước khi ký. Sau khi hai bên ký, xác nhận trả phòng
+      riêng.
+      <ESignatureModal
+        contract={contract}
+        isOpen={open}
+        onClose={() => set(false)}
+        settlement={text}
+      />
     </div>
   );
-};
-
+}

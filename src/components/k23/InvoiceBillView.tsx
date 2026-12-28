@@ -1,9 +1,11 @@
+import { InvoiceMark } from './contracts/ESignatureModal';
 import React, { forwardRef } from 'react';
 import { Invoice, InvoiceItem } from '../../types/k23';
 import { generateVietQrUrl, POPULAR_BANKS } from '../../lib/vietqr';
 import { convertNumberToVietnameseWords } from '../../utils/numberToVietnameseWords';
 
 interface Props {
+  showOwnerMark?: boolean;
   invoice: Invoice;
   buildingName?: string;
   buildingAddress?: string;
@@ -38,6 +40,7 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
   (
     {
       invoice,
+      showOwnerMark,
       buildingName,
       buildingAddress,
       ownerName,
@@ -382,6 +385,7 @@ export const InvoiceBillView = forwardRef<HTMLDivElement, Props>(
             <p className="text-xs font-black uppercase text-slate-900 tracking-wider mb-2">
               NGƯỜI LẬP
             </p>
+            {showOwnerMark && <InvoiceMark key={invoice.id}/>}
 
             {/* Mã QR Code VietQR động */}
             {canPay ? (

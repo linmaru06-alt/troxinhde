@@ -1,3 +1,4 @@
+import { SignProfile } from '../components/k23/contracts/ESignatureModal';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -84,6 +85,7 @@ export const OwnerProfilePage: React.FC = () => {
             </div>
           </div>
         </div>
+        <SignProfile/>
       </main>
     </div>
   );

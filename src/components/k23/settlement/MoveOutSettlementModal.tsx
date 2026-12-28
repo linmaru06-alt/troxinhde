@@ -1,3 +1,4 @@
+import { SettlementSign } from '../contracts/ESignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
   X,
@@ -57,12 +58,12 @@ export const MoveOutSettlementModal: React.FC<MoveOutSettlementModalProps> = ({
   const [assets, setAssets] = useState<RoomAssetItem[]>(DEFAULT_ASSETS);
 
   // Số liệu chốt điện nước lẻ ngày
-  const [electricKwh, setElectricKwh] = useState<number>(15);
-  const [electricRate, setElectricRate] = useState<number>(3800);
-  const [waterFee, setWaterFee] = useState<number>(50000);
+  const [electricKwh, setElectricKwh] = useState<number>(0);
+  const [electricRate, setElectricRate] = useState<number>(0);
+  const [waterFee, setWaterFee] = useState<number>(0);
 
   // Phí phát sinh
-  const [cleaningFee, setCleaningFee] = useState<number>(150000);
+  const [cleaningFee, setCleaningFee] = useState<number>(0);
   const [accumulatedDebt, setAccumulatedDebt] = useState<number>(0);
   const [otherDeduction, setOtherDeduction] = useState<number>(0);
 
@@ -151,7 +152,7 @@ export const MoveOutSettlementModal: React.FC<MoveOutSettlementModalProps> = ({
             <div>
               <h3 className="text-lg font-bold">Tất Toán Trả Phòng & Khấu Trừ Cọc</h3>
               <p className="text-xs text-slate-300">
-                P1-01 • Phòng {contract.room?.room_number || ''} — Khách: {contract.tenant?.full_name || 'Khách'}
+                Phòng {contract.room?.room_number || ''} — Khách: {contract.tenant?.full_name || 'Khách'}
               </p>
             </div>
           </div>
@@ -412,6 +413,7 @@ export const MoveOutSettlementModal: React.FC<MoveOutSettlementModalProps> = ({
               </div>
             </div>
 
+            <SettlementSign contract={contract} text={['Ngày trả phòng: '+moveOutDate,'Nợ: '+accumulatedDebt,'Điện: '+electricKwh+' kWh × '+electricRate+' = '+electricCost,'Nước: '+waterFee,'Vệ sinh: '+cleaningFee,'Khác: '+otherDeduction,...assets.map(a=>a.name+' '+(a.returnCondition==='good'?'Tốt':a.returnCondition==='missing'?'Mất':'Hỏng')+' '+a.damageFee),'Thiệt hại: '+totalAssetDamage,'Tổng trừ: '+totalDeductions,(netRefundAmount>=0?'Hoàn khách: ':'Khách trả thêm: ')+Math.abs(netRefundAmount)].join('\n')}/>
             {/* Actions */}
             <div className="flex items-center justify-end gap-3 pt-2">
               <Button variant="outline" onClick={onClose}>

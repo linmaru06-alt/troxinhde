@@ -77,6 +77,7 @@ export function A5Preview({
       <div className="overflow-x-auto">
         <div className="min-w-[540px]">
           <InvoiceBillView
+            showOwnerMark={!portal}
             ref={ref}
             invoice={invoice}
             buildingName={building?.name}

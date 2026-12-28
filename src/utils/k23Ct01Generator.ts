@@ -1,21 +1,6 @@
 import { CT01DeclarationData } from '../types/k23Signature';
 
 /**
- * Sinh mã băm bảo mật SHA-256 cho hợp đồng điện tử
- */
-export function generateContractHash(contractCode: string, signerName: string, signedAt: string): string {
-  const payload = `${contractCode}_${signerName}_${signedAt}_TROXINH_K23_SECURE`;
-  let hash = 0;
-  for (let i = 0; i < payload.length; i++) {
-    const char = payload.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  const hex = Math.abs(hash).toString(16).padStart(8, '0');
-  return `SHA256-${hex}f8c9b2a14e7d0356`.toUpperCase();
-}
-
-/**
  * Sinh nội dung văn bản Tờ Khai Thay Đổi Thông Tin Cư Trú (Mẫu CT01 - Bộ Công An)
  */
 export function generateCT01Document(data: CT01DeclarationData): string {

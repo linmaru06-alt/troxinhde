@@ -55,7 +55,7 @@ import { MoveOutSettlementModal } from '../components/k23/settlement/MoveOutSett
 import { IssueManagementModal } from '../components/k23/issues/IssueManagementModal';
 import { TenantDocumentCabinetModal } from '../components/k23/tenants/TenantDocumentCabinetModal';
 import { ZaloReminderModal } from '../components/k23/zalo/ZaloReminderModal';
-import { ESignatureModal } from '../components/k23/contracts/ESignatureModal';
+import { ESignatureModal, SignStatus } from '../components/k23/contracts/ESignatureModal';
 import { getInvoices } from '../demo/ownerApi';
 import { Invoice } from '../types/k23';
 import { extractZaloDataFromInvoice } from '../utils/zaloTemplateBuilder';
@@ -1005,15 +1005,10 @@ export const OwnerContractsPage: React.FC = () => {
                             <span className="text-slate-800 font-bold">Mùng {activeContractData.payment_due_day || 5} hàng tháng</span>
                           </div>
                           <div>
-                            <span className="text-slate-500 block">Trạng thái chữ ký pháp lý:</span>
-                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> {portfolio?'Hợp đồng mẫu':'Đã ký (hồ sơ giấy lưu trữ)'}
-                            </span>
+                            {activeContractData.id.includes("~") ? "Xem hợp đồng người đại diện" : <button type="button" className="text-emerald-700 font-bold" onClick={()=>setSelectedContractForSign(activeContractData)}>Ký điện tử · <SignStatus id={activeContractData.id}/></button>}
                           </div>
                         </div>
-                        <div className="p-3 rounded-xl bg-white border border-slate-200 text-slate-600 text-[11px] leading-relaxed">
-                          <strong>Ghi chú bàn giao:</strong> Khách đóng cọc trước, cam kết ở tối thiểu 6 tháng, đã bàn giao 2 chìa khóa cổng và 1 thẻ thang máy.
-                        </div>
+                        {activeContractData.notes && <div className="p-3 text-xs">{activeContractData.notes}</div>}
                       </div>
 
                       <InvoiceHistory roomId={activeContractData.room_id} lease={activeContractData}/>
@@ -1299,7 +1294,7 @@ export const OwnerContractsPage: React.FC = () => {
                 Lưu ý nghiệp vụ pháp lý hợp đồng:
               </h3>
               <p className="leading-relaxed text-amber-900/90">
-                Hợp đồng trên hệ thống Trọ Xinh PMS dùng để quản lý dữ liệu danh bạ, thời hạn, báo cáo sự cố và đối trừ cọc minh bạch. Việc ký kết pháp lý bắt buộc phải được thực hiện bằng <strong>hợp đồng giấy</strong> giữa Chủ trọ và Người thuê theo đúng quy định hiện hành của pháp luật.
+                Ký điện tử bằng nét vẽ ghi nhận sự đồng ý với từng phiên bản. Đây không phải chữ ký số có chứng thư. Hãy kiểm tra điều khoản và lưu PDF sau khi hai bên ký.
               </p>
             </div>
           </section>
@@ -1343,6 +1338,7 @@ export const OwnerContractsPage: React.FC = () => {
           )}
 
           <MoveOutSettlementModal
+            key={selectedContractForSettlement?.id || "closed"}
             isOpen={!!selectedContractForSettlement}
             onClose={() => setSelectedContractForSettlement(null)}
             contract={selectedContractForSettlement}
