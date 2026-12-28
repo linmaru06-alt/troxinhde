@@ -225,6 +225,24 @@ with sync_playwright() as p:
     print("PASS owner direct entry and reload")
     go(t, "/chu-tro/hop-dong")
     expect(t.get_by_text("Đã xảy ra sự cố", exact=True)).to_have_count(0)
+    # Demo records are intentionally isolated from the simulated REST database.
+    go(t, "/chu-tro/hoa-don")
+    expect(t.locator("tbody tr")).to_have_count(30)
+    t.get_by_text("Xem A5", exact=True).click()
+    sheet = t.locator("[data-a5]")
+    expect(sheet).to_have_attribute("data-a5", re.compile("^DEMO-CG-101-"))
+    expect(sheet.locator("img")).to_have_count(0)
+    with t.expect_download() as pdf:
+        t.get_by_text("Xuất PDF", exact=True).click()
+    assert pdf.value.path().read_bytes().startswith(b"%PDF-")
+    assert state["booking"]["status"] == "pending"
+    # A different isolated user exercises the mocked owner API and cross-role booking.
+    t.evaluate("""id => {
+      const key = "troxinh_storage_v4";
+      const store = JSON.parse(localStorage.getItem(key));
+      store.state.currentUser = {...store.state.currentUser, id, firebaseUid: id, email:"owner@example.test", isDemoAccount:false};
+      localStorage.setItem(key, JSON.stringify(store));
+    }""", "demo_owner_uuid")
     go(t, "/chu-tro/lich-hen")
     t.get_by_text("Danh sách", exact=True).first.click()
     t.get_by_text("Chi tiết & Xử lý →", exact=True).first.click()
@@ -233,6 +251,10 @@ with sync_playwright() as p:
     assert state["booking"]["status"] == "confirmed"
     go(t, "/chu-tro/hoa-don")
     expect(t.locator("body")).to_contain_text("3.500.000")
+    t.get_by_text("Xem A5", exact=True).click()
+    expect(sheet).to_have_attribute("data-a5", "TEST-001")
+    expect(sheet).to_contain_text("3.500.000")
+    t.get_by_text("Xem bảng", exact=True).click()
     import zipfile
 
     with t.expect_download() as download:
