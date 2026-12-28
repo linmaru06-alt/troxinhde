@@ -1,3 +1,4 @@
+import {MeterProofs} from "../components/k23/MeterProofs";
 import { useOwnerData } from '../demo/ownerData';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
 import React, { useState, useEffect, useRef } from 'react';
@@ -428,6 +429,7 @@ export const OwnerInvoiceDetailPage: React.FC = () => {
             {/* Right: Live Preview Bill (5 cols) */}
             <div className="lg:col-span-6 flex flex-col items-center">
               <div className="w-full sticky top-4">
+                <MeterProofs invoice={previewInvoice}/>
                 <InvoiceBillView
                   ref={billViewRef}
                   invoice={previewInvoice}

@@ -196,7 +196,7 @@ export const createK23Contract = route(tenancy.createK23Contract, (_, p) =>
       full_name: p.tenant_name,
       phone: p.tenant_phone,
       email: p.tenant_email,
-      hometown: p.tenant_hometown,
+      hometown: p.tenant_hometown,birth_date:p.tenant_birth_date,
       id_card_number: p.tenant_id_card,
       vehicle_plate: p.tenant_vehicle_plate,
     };

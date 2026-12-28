@@ -1,3 +1,4 @@
+import {Proof,ScanForm} from '../Scan';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -64,7 +65,7 @@ export function Expenses({ owner, building, name, period }: Scope) {
               tag={money(e.amount)}
               detail={date(e.expense_date) + ' · ' + categories[e.category]}
             />
-            {e.invoice_proof_url?.startsWith('https://') && (
+            <Proof src={e.invoice_proof_url}/>{e.invoice_proof_url?.startsWith('https://') && (
               <a
                 href={e.invoice_proof_url}
                 target="_blank"
@@ -96,10 +97,11 @@ export function Expenses({ owner, building, name, period }: Scope) {
               category_name: categories[category],
               amount: +v.amount,
               expense_date: v.expense_date,
-              invoice_proof_url: v.proof || undefined,
+              invoice_proof_url: v.image || v.proof || undefined,
             });
           }}
         >
+          <ScanForm kind="expense"/>
           <label>
             Nội dung chi
             <input required name="title" />

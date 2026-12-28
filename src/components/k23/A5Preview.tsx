@@ -1,3 +1,4 @@
+import {MeterProofs} from "./MeterProofs";
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -72,6 +73,7 @@ export function A5Preview({
           </>
         )}
       </div>
+      {!portal&&<MeterProofs invoice={invoice}/>}
       <div className="overflow-x-auto">
         <div className="min-w-[540px]">
           <InvoiceBillView

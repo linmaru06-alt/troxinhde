@@ -951,12 +951,12 @@ export const OwnerContractsPage: React.FC = () => {
                           <div>
                             <span className="text-slate-500 block">Số CCCD gắn chip:</span>
                             <strong className="text-emerald-700 font-mono text-sm font-bold">
-                              {activeContractData.tenant?.id_card_number || '001201012345'}
+                              {activeContractData.tenant?.id_card_number || '—'}
                             </strong>
                           </div>
                           <div>
                             <span className="text-slate-500 block">Quê quán / Thường trú:</span>
-                            <span className="text-slate-800 font-medium">{activeContractData.tenant?.hometown || 'TP. Hà Nội'}</span>
+                            <span className="text-slate-800 font-medium">{activeContractData.tenant?.hometown || '—'}<br/>Ngày sinh {activeContractData.tenant?.birth_date || '—'}</span>
                           </div>
                           <div>
                             <span className="text-slate-500 block">Biển số xe máy:</span>
@@ -1042,7 +1042,7 @@ export const OwnerContractsPage: React.FC = () => {
                             <FolderOpen className="w-4 h-4 text-emerald-700" /> Ảnh CCCD 2 mặt (Lưu trữ an toàn)
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                            Đã mã hóa
+                            Hồ sơ riêng
                           </span>
                         </div>
 
@@ -1050,25 +1050,17 @@ export const OwnerContractsPage: React.FC = () => {
                           <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-center space-y-1.5">
                             <span className="text-[11px] font-bold text-slate-600 block">Mặt trước (Chip)</span>
                             <div className="h-28 rounded-lg bg-slate-100 overflow-hidden relative border border-slate-200 flex items-center justify-center">
-                              <img
-                                className="object-cover w-full h-full"
-                                alt="Mặt trước CCCD"
-                                src={activeContractData.tenant?.id_card_front_url || "https://images.unsplash.com/photo-1633332755192-727a05c4013d?auto=format&fit=crop&w=400&q=80"}
-                              />
+                              {activeContractData.tenant?.id_card_front_url ? <img className="object-cover w-full h-full" alt="Mặt trước CCCD" src={activeContractData.tenant?.id_card_front_url}/> : <span>Chưa có ảnh</span>}
                             </div>
                             <span className="font-mono text-[10px] text-slate-400 block truncate">
-                              {activeContractData.tenant?.id_card_number || '001201012345'}
+                              {activeContractData.tenant?.id_card_number || '—'}
                             </span>
                           </div>
 
                           <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-center space-y-1.5">
                             <span className="text-[11px] font-bold text-slate-600 block">Mặt sau</span>
                             <div className="h-28 rounded-lg bg-slate-100 overflow-hidden relative border border-slate-200 flex items-center justify-center">
-                              <img
-                                className="object-cover w-full h-full"
-                                alt="Mặt sau CCCD"
-                                src={activeContractData.tenant?.id_card_back_url || "https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=400&q=80"}
-                              />
+                              {activeContractData.tenant?.id_card_back_url ? <img className="object-cover w-full h-full" alt="Mặt sau CCCD" src={activeContractData.tenant?.id_card_back_url}/> : <span>Chưa có ảnh</span>}
                             </div>
                             <span className="text-[10px] text-slate-400 block truncate">Cục CSQLHC TTXH</span>
                           </div>
@@ -1313,7 +1305,7 @@ export const OwnerContractsPage: React.FC = () => {
           </section>
 
           {/* Modals nghiệp vụ */}
-          <CreateContractModal
+          <CreateContractModal key={String(isCreateModalOpen)}
             isOpen={isCreateModalOpen}
             onClose={() => {
               setIsCreateModalOpen(false);

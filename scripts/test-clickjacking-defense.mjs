@@ -46,7 +46,7 @@ try {
 
   // Permissions-Policy
   const perm = headerMap['Permissions-Policy'];
-  assert(perm && perm.includes('camera=()') && perm.includes('microphone=()') && perm.includes('geolocation=(self)'), 'Permissions-Policy: Vô hiệu hóa Camera/Mic, chỉ mở Geolocation cho chính chủ');
+  assert(perm && perm.includes('camera=(self)') && perm.includes('microphone=()') && perm.includes('geolocation=(self)'), 'Permissions-Policy: Chỉ cho chính trang dùng camera và vị trí, tắt micro');
 
   // nosniff
   assert(headerMap['X-Content-Type-Options'] === 'nosniff', 'X-Content-Type-Options: nosniff chống MIME sniffing');

@@ -1,3 +1,5 @@
+import {sample} from '../../../demo/ownerData';
+import {Scan} from '../Scan';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -60,11 +62,12 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
   }, [preselectedRoomId, availableRooms]);
 
   // Thông tin cơ bản của thành viên
+  const [dob,setDob]=useState("");
   const [tenantName, setTenantName] = useState<string>('');
   const [tenantPhone, setTenantPhone] = useState<string>('');
   const [tenantEmail, setTenantEmail] = useState<string>('');
   const [tenantHometown, setTenantHometown] = useState<string>('');
-  const [isRepresentative, setIsRepresentative] = useState<boolean>(true);
+  const [isRepresentative, setIsRepresentative] = useState<boolean>(!preselectedRoomId || availableRooms.find(r=>r.id===preselectedRoomId)?.status!=='Đã cho thuê');
 
   // Thông tin phương tiện & biển số xe (Không bắt buộc)
   const [hasVehicle, setHasVehicle] = useState<boolean>(false);
@@ -95,6 +98,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
 
   // Xử lý upload ảnh CCCD
   const handleUploadCccd = async (file: File, side: 'front' | 'back') => {
+    if(sample()){setErrorMsg('Demo chỉ hỗ trợ quét thông tin. Không tải ảnh CCCD lên máy chủ.');return;}
     try {
       if (side === 'front') setIsUploadingFront(true);
       else setIsUploadingBack(true);
@@ -166,7 +170,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
         deposit_amount: depositPrice,
         payment_cycle_months: 1,
         payment_due_day: 5,
-        tenant_name: tenantName.trim(),
+        tenant_name: tenantName.trim(),tenant_birth_date:dob||undefined,
         tenant_phone: tenantPhone.trim(),
         tenant_email: tenantEmail.trim() || undefined,
         tenant_id_card: tenantIdCard.trim() || undefined,
@@ -288,7 +292,8 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
               </span>
               <span className="text-[11px] font-normal text-slate-400">(*) Bắt buộc</span>
             </h4>
-
+            <Scan kind="card" apply={f=>{if(f.name)setTenantName(f.name);if(f.id)setTenantIdCard(f.id);if(f.address)setTenantHometown(f.address);if(f.dob)setDob(f.dob)}}/>
+            <label className="text-xs font-bold">Ngày sinh <input className="border rounded-lg p-2" type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Họ và tên thành viên *</label>

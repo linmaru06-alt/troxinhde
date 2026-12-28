@@ -1,3 +1,4 @@
+import {ScanForm} from '../Scan';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -122,7 +123,7 @@ export function Contracts({
                   room_id: row.room.id,
                   owner_id: owner,
                   tenant_name: v.tenant_name.trim(),
-                  tenant_phone: v.tenant_phone,
+                  tenant_phone: v.tenant_phone,tenant_id_card:v.tenant_id_card||undefined,tenant_birth_date:v.tenant_birth_date||undefined,tenant_hometown:v.tenant_hometown||undefined,
                   start_date: v.start_date,
                   end_date: v.end_date,
                   rent_amount: +v.rent_amount,
@@ -131,6 +132,7 @@ export function Contracts({
                 if (!result.success) throw new Error(result.error);
               }}
             >
+              <ScanForm kind="card"/>
               <label>
                 Khách thuê
                 <input

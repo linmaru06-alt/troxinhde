@@ -1,3 +1,4 @@
+import "./scripts/ocr-assets.mjs";
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -36,6 +37,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        globIgnores: ['ocr-v6/**'],
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,

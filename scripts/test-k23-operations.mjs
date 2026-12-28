@@ -34,6 +34,9 @@ try {
     assert.equal(result.so_phong_can_lien_ket, 1);
     assert.equal(result.co_ham_hop_dong, true);
   }
+  const ocr = readFileSync('supabase/migrations/059_ocr.sql','utf8');
+  await run(ocr);
+  await run(ocr);
   await run("set role authenticated;set test.subject='firebase-owner'");
   await assert.rejects(
     run(`update rooms set building_id='${other}'`),
@@ -46,11 +49,11 @@ values ('${room}','${owner}','${service}',6,2026,100,${n}) on conflict(room_id,b
   await meter(130);
   await meter(140);
   await assert.rejects(meter(90), /Chỉ số/);
-  const contract = () =>
-    db.query("select contract_056('create',$1::jsonb)", [
+  const contract = (rpc="contract_059",dob="1995-01-01") =>
+    db.query(`select ${rpc}('create',$1::jsonb)`, [
       JSON.stringify({
         room_id: room,
-        tenant_name: 'QA',
+        tenant_name: 'QA',tenant_birth_date:dob,
         tenant_phone: '0900000000',
         start_date: '2026-01-01',
         end_date: '2099-01-01',
@@ -58,7 +61,10 @@ values ('${room}','${owner}','${service}',6,2026,100,${n}) on conflict(room_id,b
         deposit_amount: 0,
       }),
     ]);
+  await assert.rejects(contract("contract_059","2100-01-01"),/Ngày sinh/);
   await contract();
+  assert.equal((await db.query("select birth_date::text as dob from k23_tenants where full_name='QA'")).rows[0].dob,'1995-01-01');
+  await assert.rejects(contract("contract_056"), /đang hoạt động/);
   await assert.rejects(contract(), /đang hoạt động/);
   await assert.rejects(
     run(

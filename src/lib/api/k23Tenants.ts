@@ -25,7 +25,7 @@ export async function getOwnerTenants(ownerId: string): Promise<K23Tenant[]> {
 }
 
 async function changeContract(op: 'create' | 'renew' | 'terminate', payload: object): Promise<K23Contract> {
-  const {data,error} = await supabase.rpc('contract_056', {op,payload});
+  const {data,error} = await supabase.rpc(op==='create'&&'tenant_birth_date' in payload&&payload.tenant_birth_date?'contract_059':'contract_056', {op,payload});
   if (error || !data?.id) throw new Error(error?.message || 'Chưa lưu được hợp đồng.');
   return data;
 }

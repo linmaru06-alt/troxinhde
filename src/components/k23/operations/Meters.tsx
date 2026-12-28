@@ -1,3 +1,4 @@
+import {Scan,Proof} from '../Scan';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -98,7 +99,7 @@ export function Meters({ building, period, rooms, owner }: Scope) {
                   billing_year: year,
                   previous_reading: old,
                   current_reading: now,
-                  photo_url: u.photo,
+                  photo_url: v["photo"+i] || undefined,
                 };
               }),
             )
@@ -112,9 +113,10 @@ export function Meters({ building, period, rooms, owner }: Scope) {
     </>
   );
 }
-function Reading({ old, now, i }: { old?: number; now?: number; i: number }) {
+function Reading({ old, now, i,photo }: {photo?:string; old?: number; now?: number; i: number }) {
   const [a, A] = useState(String(old ?? '')),
     [b, B] = useState(String(now ?? ''));
+  const [img,setImg]=useState(photo);
   const unit = i ? 'm³' : 'kWh';
   return (
     <div>
@@ -144,10 +146,12 @@ function Reading({ old, now, i }: { old?: number; now?: number; i: number }) {
             min={a || 0}
             name={'new' + i}
             value={b}
-            onChange={(e) => B(e.target.value)}
+            onChange={(e) => {B(e.target.value);setImg(undefined)}}
           />
         </label>
       </div>
+      <Scan kind={i?'water':'electricity'} old={Number(a)} apply={(f,p)=>{B(f.reading);setImg(p)}}/>
+      <input type="hidden" name={'photo'+i} value={img||''}/><Proof src={img}/>
       <p>
         {a && b
           ? +b < +a

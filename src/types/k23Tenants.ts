@@ -7,6 +7,7 @@ export interface K23Tenant {
   id_card_number?: string; // Số CCCD
   id_card_date?: string;   // Ngày cấp
   id_card_place?: string;  // Nơi cấp
+  birth_date?:string;
   hometown?: string;       // Quê quán
   vehicle_plate?: string;  // Biển số xe
   id_card_front_url?: string;
@@ -64,6 +65,7 @@ export interface CreateContractParams {
   tenant_id_card?: string;
   tenant_id_card_date?: string;
   tenant_id_card_place?: string;
+  tenant_birth_date?: string;
   tenant_hometown?: string;
   tenant_vehicle_plate?: string;
   tenant_id_front_url?: string;

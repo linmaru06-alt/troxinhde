@@ -1,3 +1,4 @@
+import {Scan,Proof} from './Scan';
 import React, { useState, useEffect, useMemo } from 'react';
 import { RoomReadingRow } from '../../types/k23';
 import { Zap, Droplets, Camera, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Save, Receipt } from 'lucide-react';
@@ -93,7 +94,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
   const handleReadingChange = (
     index: number,
     field: 'electricityNew' | 'waterNew',
-    value: string
+    value: string, photo?:string
   ) => {
     const num = parseFloat(value) || 0;
     setRows((prev) => {
@@ -101,10 +102,10 @@ export const MeterReadingGrid: React.FC<Props> = ({
       const target = { ...copy[index] };
 
       if (field === 'electricityNew') {
-        target.electricityNew = num;
+        target.electricityPhoto=photo;target.electricityNew = num;
         target.electricityUsage = Math.max(0, num - target.electricityOld);
       } else {
-        target.waterNew = num;
+        target.waterPhoto=photo;target.waterNew = num;
         target.waterUsage = Math.max(0, num - target.waterOld);
       }
 
@@ -295,7 +296,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
                             : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-emerald-200'
                         }`}
                         placeholder="Số mới..."
-                      />
+                      /><Scan kind="electricity" old={row.electricityOld} apply={(f,img)=>handleReadingChange(idx,'electricityNew',f.reading,img)}/><Proof src={row.electricityPhoto} label="Ảnh"/>
                       {isElecInvalid && (
                         <span title="Số mới nhỏ hơn số cũ!" className="absolute -right-5">
                           <AlertTriangle className="w-4 h-4 text-rose-500" />
@@ -335,7 +336,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
                             : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-cyan-200'
                         }`}
                         placeholder="Số mới..."
-                      />
+                      /><Scan kind="water" old={row.waterOld} apply={(f,img)=>handleReadingChange(idx,'waterNew',f.reading,img)}/><Proof src={row.waterPhoto} label="Ảnh"/>
                       {isWaterInvalid && (
                         <span title="Số mới nhỏ hơn số cũ!" className="absolute -right-5">
                           <AlertTriangle className="w-4 h-4 text-rose-500" />
@@ -426,7 +427,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
                   }
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono font-bold text-base text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-400 outline-none"
                   placeholder="Gõ số..."
-                />
+                /><Scan kind="electricity" old={currentMobileRoom.electricityOld} apply={(f,img)=>handleReadingChange(activeMobileIndex,'electricityNew',f.reading,img)}/><Proof src={currentMobileRoom.electricityPhoto} label="Ảnh"/>
               </div>
             </div>
 
@@ -473,7 +474,7 @@ export const MeterReadingGrid: React.FC<Props> = ({
                   }
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono font-bold text-base text-slate-900 dark:text-white focus:ring-2 focus:ring-cyan-400 outline-none"
                   placeholder="Gõ số..."
-                />
+                /><Scan kind="water" old={currentMobileRoom.waterOld} apply={(f,img)=>handleReadingChange(activeMobileIndex,'waterNew',f.reading,img)}/><Proof src={currentMobileRoom.waterPhoto} label="Ảnh"/>
               </div>
             </div>
 

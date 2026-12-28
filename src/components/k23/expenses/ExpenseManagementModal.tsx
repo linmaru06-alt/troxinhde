@@ -1,3 +1,5 @@
+import {Scan,Proof} from '../Scan';
+import {useOwnerData} from '../../../demo/ownerData';
 import React, { useState, useMemo } from 'react';
 import {
   X,
@@ -16,7 +18,7 @@ import { Button } from '../../ui/Button';
 import { formatPrice } from '../../ui/Cards';
 import { K23Expense } from '../../../types/k23Operations';
 import { useK23Operations } from '../../../hooks/queries/useK23Operations';
-import { useAppStore } from '../../../store/useAppStore';
+
 
 interface ExpenseManagementModalProps {
   isOpen: boolean;
@@ -29,7 +31,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
   onClose,
   totalRevenueCollected = 35200000, // Giá trị mặc định hoặc truyền vào
 }) => {
-  const { showToast, currentUser, buildings: allBuildings } = useAppStore();
+  const { showToast, currentUser, buildings: allBuildings } = useOwnerData();
   const buildings = allBuildings.filter(b => b.ownerId === currentUser?.id);
 
   const ownerId = currentUser?.id || 'user_owner_1';
@@ -40,6 +42,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
 
   // Form thêm khoản chi
   const todayStr = new Date().toISOString().split('T')[0];
+  const [proof,setProof]=useState<string>();
   const [title, setTitle] = useState<string>('');
   const [amount, setAmount] = useState<number>(0);
   const [category, setCategory] = useState<K23Expense['category']>('utilities');
@@ -80,10 +83,10 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
       category_name: categoryNames[category] || 'Khác',
       title: title.trim(),
       amount,
-      expense_date: expenseDate,
+      expense_date: expenseDate,invoice_proof_url:proof,
     });
 
-    setTitle('');
+    setProof(undefined);setTitle('');
     setAmount(0);
     setIsAddMode(false);
   };
@@ -172,7 +175,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
 
           {/* Form thêm khoản chi mới */}
           {isAddMode && (
-            <form onSubmit={handleAddSubmit} className="p-5 rounded-2xl bg-teal-50/60 border border-teal-200 space-y-4">
+            <form onSubmit={handleAddSubmit} className="p-5 rounded-2xl bg-teal-50/60 border border-teal-200 space-y-4"><Scan kind="expense" apply={(f,p)=>{setProof(p);if(f.amount)setAmount(Number(f.amount));if(f.title)setTitle(f.title);if(f.day)setExpenseDate(f.day)}}/><Proof src={proof}/>
               <h5 className="text-xs font-bold text-teal-900 uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4" /> Ghi nhận khoản chi phí vận hành mới
               </h5>
@@ -247,7 +250,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
-                <Button variant="outline" type="button" onClick={() => setIsAddMode(false)} className="text-xs">
+                <Button variant="outline" type="button" onClick={() => {setProof(undefined);setTitle("");setAmount(0);setIsAddMode(false)}} className="text-xs">
                   Hủy
                 </Button>
                 <Button variant="primary" type="submit" className="bg-teal-700 hover:bg-teal-800 text-xs font-bold">
@@ -269,7 +272,7 @@ export const ExpenseManagementModal: React.FC<ExpenseManagementModalProps> = ({
               {expenses.map((item) => (
                 <div key={item.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-xs">
                   <div>
-                    <div className="font-bold text-slate-900 text-sm">{item.title}</div>
+                    <div className="font-bold text-slate-900 text-sm">{item.title}</div><Proof src={item.invoice_proof_url}/>
                     <div className="flex items-center gap-2 text-slate-400 text-[11px] mt-0.5">
                       <span>{item.expense_date}</span>
                       <span>•</span>
