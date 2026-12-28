@@ -117,7 +117,14 @@ const PageSkeleton = () => (
 
 import { useCloseOnNavigate } from './hooks/useCloseOnNavigate';
 import { auth, onAuthStateChanged, onIdTokenChanged } from './lib/firebase';
-import { logoutAuth, syncFirebaseUserToSupabase, isAuthSigningOut } from './lib/authService';
+import {
+  logoutAuth,
+  syncFirebaseUserToSupabase,
+  isAuthSigningOut,
+  resolveGoogleRedirectResult,
+  getPendingGoogleRedirectRole,
+  clearPendingGoogleRedirectRole,
+} from './lib/authService';
 import { setAnalyticsUser } from './lib/analytics';
 
 // Global Firebase Auth & Cloud Data Loader
@@ -166,6 +173,29 @@ const AppCloudDataLoader: React.FC = () => {
     // 1. Tải dữ liệu từ Supabase Cloud khi mở web
     fetchInitialCloudData();
 
+    // 1b. Hoàn tất phiên nếu người dùng vừa quay lại từ Google signInWithRedirect
+    resolveGoogleRedirectResult().then((res) => {
+      if (res?.success && res.user) {
+        const isSuperAdmin = isAdminIdentifier(res.user.email, res.user.phone);
+        const isApprovedOwner = res.user.role === 'owner';
+        const targetRole = isSuperAdmin ? 'admin' : (isApprovedOwner ? 'owner' : (res.user.role || 'user'));
+
+        loginWithSocialUser({
+          id: res.user.id,
+          firebaseUid: res.user.firebaseUid,
+          isDemoAccount: res.user.isDemoAccount,
+          name: isSuperAdmin ? 'Quản Trị Viên (Quân)' : res.user.name,
+          email: res.user.email,
+          phone: res.user.phone,
+          role: targetRole,
+          avatarUrl: res.user.avatarUrl,
+        });
+        useAppStore.getState().showToast('Đăng nhập thành công! 🎉', `Chào mừng ${res.user.name}`, 'success');
+      } else if (res && !res.success && res.error) {
+        useAppStore.getState().showToast('Đăng nhập Google chưa hoàn tất', res.error, 'error');
+      }
+    });
+
     // 2. Lắng nghe trạng thái đăng nhập Firebase Auth duy nhất
     const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
@@ -175,9 +205,14 @@ const AppCloudDataLoader: React.FC = () => {
         const email = fbUser.email?.toLowerCase();
         const isSuperAdmin = isAdminIdentifier(fbUser.email, fbUser.phoneNumber);
         const isLandlord = email === 'phuonglinh832005@gmail.com';
+        const pendingRedirectRole = getPendingGoogleRedirectRole();
+        const intendedRole = isLandlord ? 'owner' : (pendingRedirectRole === 'owner' ? 'owner' : 'renter');
         try {
           // Hồ sơ luôn lấy theo Firebase UID của phiên thật, ghi đè currentUser cũ còn lưu trong trình duyệt
-          const profile = await syncFirebaseUserToSupabase(fbUser, isLandlord ? 'owner' : 'renter');
+          const profile = await syncFirebaseUserToSupabase(fbUser, intendedRole);
+          if (pendingRedirectRole) {
+            clearPendingGoogleRedirectRole();
+          }
           if (isAuthSigningOut() || auth?.currentUser?.uid !== fbUser.uid) {
             return;
           }

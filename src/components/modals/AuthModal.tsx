@@ -74,20 +74,23 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // 1. Social Login: Google
+  // 1. Social Login: Google (Chuyển hướng cùng trang bằng signInWithRedirect)
   const handleGoogleLogin = async () => {
     setErrorMsg('');
     setIsSocialLoading('google');
     try {
       const res = await loginWithGoogle('renter');
+      if (res.redirecting) {
+        return;
+      }
       if (res.success && res.user) {
         handleAuthSuccess(res.user);
       } else {
         setErrorMsg(res.error || 'Đăng nhập Google không thành công.');
+        setIsSocialLoading(null);
       }
     } catch (err: any) {
       setErrorMsg('Lỗi khi xác thực tài khoản Google.');
-    } finally {
       setIsSocialLoading(null);
     }
   };
