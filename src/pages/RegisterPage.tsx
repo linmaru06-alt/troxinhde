@@ -1,5 +1,5 @@
 import { safeReturnUrl } from '../lib/returnUrl';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -11,22 +11,10 @@ import { checkUserExists } from '../lib/supabaseAuthSync';
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentUser, setCurrentUser, loginWithSocialUser, showToast } = useAppStore();
+  const { setCurrentUser, loginWithSocialUser, showToast } = useAppStore();
 
   const returnUrl = safeReturnUrl(searchParams.get('returnUrl') || searchParams.get('next'));
   const roleParam = (searchParams.get('role') || 'renter') as 'renter' | 'owner';
-
-  // Tự động điều hướng khi đã có phiên đăng nhập (ví dụ: sau khi Google signInWithRedirect quay lại)
-  useEffect(() => {
-    if (!currentUser) return;
-    if (returnUrl && !returnUrl.startsWith('/dang-nhap') && !returnUrl.startsWith('/dang-ky') && returnUrl !== '/') {
-      navigate(returnUrl, { replace: true });
-    } else if (currentUser.role === 'owner' || currentUser.ownerApplicationStatus === 'approved') {
-      navigate('/chu-tro', { replace: true });
-    } else {
-      navigate('/', { replace: true });
-    }
-  }, [currentUser, returnUrl, navigate]);
 
   // Mode: 'email' (Email & Mật khẩu) | 'phone' (Số điện thoại & OTP)
   const [registerMode, setRegisterMode] = useState<'email' | 'phone'>('email');
@@ -158,16 +146,12 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
-  // 3. Xử lý Đăng ký nhanh 1-chạm bằng Google (Chuyển hướng cùng trang)
+  // 3. Xử lý Đăng ký nhanh 1-chạm bằng Google
   const handleGoogleSignUp = async () => {
     setError('');
     setIsGoogleLoading(true);
 
     const res = await loginWithGoogle(roleParam);
-    if (res.redirecting) {
-      return;
-    }
-
     setIsGoogleLoading(false);
 
     if (res.success && res.user) {

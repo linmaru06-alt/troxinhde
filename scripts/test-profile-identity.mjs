@@ -33,9 +33,7 @@ export const facebookProvider = {};
 export const appleProvider = {};
 export class RecaptchaVerifier {}
 export const signInWithPhoneNumber = async () => { throw new Error('stub'); };
-export const signInWithPopup = async () => { throw new Error('stub'); };
-export const signInWithRedirect = async () => { throw new Error('stub'); };
-export const getRedirectResult = async () => null;
+export const signInWithPopup = async () => globalThis.__popup();
 export const signInWithEmailAndPassword = async () => { throw new Error('stub'); };
 export const signInWithCustomToken = async (...a) => globalThis.__fb.signInWithCustomToken(...a);
 export const createUserWithEmailAndPassword = async () => { throw new Error('stub'); };
@@ -166,6 +164,26 @@ await test('Firebase UID không bao giờ được coi là id hồ sơ', () => {
   assert.equal(isProfileUuid(PROFILE_ID), true);
 });
 
+await test('Google: Firebase báo phiên trước popup, chỉ đọc hồ sơ một lần', async () => {
+  const user = globalThis.__fbCurrentUser = fbUser({ providerData: [{ providerId: 'google.com' }] });
+  globalThis.__popup = async () => ({ user });
+  const calls = fakeSupabase(() => ({ data: profileRow(), error: null }));
+  const [login, restored] = await Promise.all([lib.loginWithGoogle(), lib.restoreFirebaseProfile(user, 'renter')]);
+  assert.equal(login.success, true);
+  assert.equal(restored.id, PROFILE_ID);
+  assert.equal(calls.length, 1);
+  assert.equal(globalThis.__signOuts, 0);
+  delete globalThis.__fbCurrentUser;
+});
+
+await test('Lỗi hồ sơ phiên cũ không đăng xuất phiên mới', async () => {
+  globalThis.__fbCurrentUser = fbUser();
+  fakeSupabase(() => ({ data: null, error: { message: 'offline' } }));
+  assert.equal((await completeFirebaseSignIn(fbUser())).success, false);
+  assert.equal(globalThis.__signOuts, 0);
+  delete globalThis.__fbCurrentUser;
+});
+
 await test('Có hồ sơ theo firebase_uid: trả về UUID, không ghép Firebase UID vào điều kiện id (tránh lỗi 22P02)', async () => {
   const calls = fakeSupabase((q) => {
     if (isProfileSelect(q)) {
@@ -232,7 +250,7 @@ await test('SĐT đã thuộc tài khoản khác: báo lỗi rõ, đăng xuất 
     }
     return { data: null, error: null };
   });
-  const res = await completeFirebaseSignIn(fbUser());
+  const res = await completeFirebaseSignIn(globalThis.__fbCurrentUser = fbUser());
   assert.equal(res.success, false);
   assert.match(res.error, /đã gắn với một tài khoản Trọ Xinh khác/);
   assert.equal(res.user, undefined);
@@ -273,7 +291,7 @@ await test('Demo có custom token: đăng nhập Firebase thật rồi gắn h�
   globalThis.__fb = {
     signInWithCustomToken: async (_auth, token) => {
       usedToken = token;
-      return { user: { uid: 'demo_renter_troxinh', email: 'nguoithue@troxinh.vn', phoneNumber: null, displayName: null, photoURL: null } };
+      return { user: globalThis.__fbCurrentUser = { uid: 'demo_renter_troxinh', email: 'nguoithue@troxinh.vn', phoneNumber: null, displayName: null, photoURL: null } };
     },
   };
   fakeSupabase((q) => {

@@ -6,8 +6,6 @@ import {
   RecaptchaVerifier,
   signInWithPhoneNumber,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signInWithEmailAndPassword,
   signInWithCustomToken,
   createUserWithEmailAndPassword,
@@ -63,32 +61,7 @@ export interface VerifyOtpResult {
 export interface AuthActionResult {
   success: boolean;
   user?: AuthUserProfile;
-  redirecting?: boolean;
   error?: string;
-}
-
-const GOOGLE_REDIRECT_ROLE_KEY = 'troxinh_google_redirect_role';
-
-export function getPendingGoogleRedirectRole(): AppUserRole | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.sessionStorage.getItem(GOOGLE_REDIRECT_ROLE_KEY);
-    if (raw === 'owner' || raw === 'renter' || raw === 'admin') {
-      return raw;
-    }
-  } catch {
-    // ignore sessionStorage errors
-  }
-  return null;
-}
-
-export function clearPendingGoogleRedirectRole(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.removeItem(GOOGLE_REDIRECT_ROLE_KEY);
-  } catch {
-    // ignore sessionStorage errors
-  }
 }
 
 /**
@@ -288,11 +261,12 @@ export async function completeFirebaseSignIn(
 ): Promise<AuthActionResult> {
   try {
     const user = await syncFirebaseUserToSupabase(fbUser, intendedRole, customName);
+    if (auth.currentUser !== fbUser) return { success: false, error: 'Phiên đăng nhập đã thay đổi.' };
     return { success: true, user };
   } catch (err: any) {
     console.warn('[AuthService] Không thể đồng bộ hồ sơ sau khi xác thực Firebase:', err);
     try {
-      await firebaseSignOut(auth);
+      if (auth.currentUser === fbUser) await firebaseSignOut(auth);
     } catch {}
     return {
       success: false,
@@ -674,62 +648,53 @@ export async function completePhoneRegistration(
 export const registerWithEmailPassword = completeEmailRegistration;
 
 /**
- * 5. ĐĂNG NHẬP / ĐĂNG KÝ HỢP NHẤT GOOGLE OAUTH (CHUYỂN HƯỚNG CÙNG TRANG - KHÔNG BỊ CHẶN POPUP)
+ * 5. ĐĂNG NHẬP / ĐĂNG KÝ HỢP NHẤT GOOGLE OAUTH
  */
-export async function loginWithGoogle(intendedRole: AppUserRole = 'renter'): Promise<AuthActionResult> {
-  try {
-    if (typeof window !== 'undefined') {
-      try {
-        window.sessionStorage.setItem(GOOGLE_REDIRECT_ROLE_KEY, intendedRole);
-      } catch {
-        // ignore sessionStorage errors
-      }
-    }
+// Firebase có thể báo phiên mới trước khi popup trả kết quả.
+// Chỉ luồng popup đồng bộ hồ sơ Google trong lúc đăng nhập.
+let googleLogin: Promise<AuthActionResult> | undefined;
 
-    await signInWithRedirect(auth, googleProvider);
-    return { success: true, redirecting: true };
+export function loginWithGoogle(intendedRole: AppUserRole = 'renter'): Promise<AuthActionResult> {
+  if (!googleLogin) {
+    googleLogin = runGoogleLogin(intendedRole).finally(() => { googleLogin = undefined; });
+  }
+  return googleLogin;
+}
+
+export async function restoreFirebaseProfile(user: FirebaseUser, role: AppUserRole) {
+  const pending = googleLogin;
+  if (pending && user.providerData?.some(p => p.providerId === 'google.com')) {
+    const result = await pending;
+    if (auth.currentUser !== user) return null;
+    if (result.user?.firebaseUid === user.uid) return result.user;
+  }
+  if (auth.currentUser !== user) return null;
+  return syncFirebaseUserToSupabase(user, role);
+}
+
+async function runGoogleLogin(intendedRole: AppUserRole): Promise<AuthActionResult> {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    const fbUser = result.user;
+
+    return await completeFirebaseSignIn(fbUser, intendedRole, fbUser.displayName || undefined);
   } catch (error: any) {
-    clearPendingGoogleRedirectRole();
     console.error('[Firebase Auth] Đăng nhập Google lỗi:', error);
     let msg = 'Đăng nhập Google không thành công.';
-    if (error.code === 'auth/unauthorized-domain') {
-      msg = 'Tên miền chưa được ủy quyền trên Firebase Console. Vui lòng thêm tên miền hiện tại vào Authorized Domains.';
+    if (error.code === 'auth/popup-closed-by-user') {
+      msg = 'Bạn đã đóng cửa sổ đăng nhập Google.';
+    } else if (error.code === 'auth/unauthorized-domain') {
+      msg = 'Tên miền chưa được ủy quyền trên Firebase Console. Vui lòng thêm localhost vào Authorized Domains.';
     } else if (error.code === 'auth/operation-not-allowed') {
       msg = 'Google Sign-In chưa được bật trên Firebase Console (Vào Authentication > Sign-in method > Google > Enable).';
+    } else if (error.code === 'auth/popup-blocked') {
+      msg = 'Trình duyệt đã chặn cửa sổ bật lên (popup). Vui lòng bấm vào biểu tượng chặn popup trên thanh địa chỉ và chọn "Luôn cho phép".';
     } else if (error.code === 'auth/internal-error') {
       msg = 'Lỗi kết nối Firebase (auth/internal-error): Kết nối mạng đến Google bị gián đoạn hoặc tên miền hiện tại chưa được cấp quyền trong Firebase Console (Authentication > Settings > Authorized domains).';
     } else if (error.message) {
       msg = `Lỗi Google OAuth (${error.code || 'unknown'}): ${error.message}`;
     }
     return { success: false, error: msg };
-  }
-}
-
-/**
- * Xử lý kết quả trả về sau khi Google Redirect quay lại ứng dụng
- */
-export async function resolveGoogleRedirectResult(): Promise<AuthActionResult | null> {
-  try {
-    const result = await getRedirectResult(auth);
-    if (!result || !result.user) {
-      return null;
-    }
-
-    const intendedRole = getPendingGoogleRedirectRole() || 'renter';
-    clearPendingGoogleRedirectRole();
-
-    return await completeFirebaseSignIn(
-      result.user,
-      intendedRole,
-      result.user.displayName || undefined
-    );
-  } catch (error: any) {
-    clearPendingGoogleRedirectRole();
-    console.warn('[Firebase Auth] Lỗi xử lý kết quả Google Redirect:', error);
-    return {
-      success: false,
-      error: error?.message || 'Đăng nhập Google không thành công.',
-    };
   }
 }
 

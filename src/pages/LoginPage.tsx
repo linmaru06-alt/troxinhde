@@ -1,5 +1,5 @@
 import { safeReturnUrl } from '../lib/returnUrl';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import {
@@ -19,28 +19,10 @@ import {
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentUser, loginWithSocialUser } = useAppStore();
+  const { loginWithSocialUser } = useAppStore();
 
   const returnUrl = safeReturnUrl(searchParams.get('returnUrl') || searchParams.get('next'));
   const roleParam = (searchParams.get('role') || 'renter') as 'renter' | 'owner';
-
-  // Tự động điều hướng khi đã có phiên đăng nhập (ví dụ: sau khi Google signInWithRedirect quay lại)
-  useEffect(() => {
-    if (!currentUser) return;
-    if (returnUrl && !returnUrl.startsWith('/dang-nhap') && !returnUrl.startsWith('/dang-ky') && returnUrl !== '/') {
-      navigate(returnUrl, { replace: true });
-    } else if (
-      currentUser.role === 'owner' ||
-      currentUser.ownerApplicationStatus === 'approved' ||
-      currentUser.email?.toLowerCase() === 'phuonglinh832005@gmail.com'
-    ) {
-      navigate('/chu-tro', { replace: true });
-    } else if (currentUser.role === 'admin') {
-      navigate('/admin', { replace: true });
-    } else {
-      navigate('/', { replace: true });
-    }
-  }, [currentUser, returnUrl, navigate]);
 
   // Steps: 'main' | 'password'
   const [step, setStep] = useState<'main' | 'password'>('main');
@@ -67,23 +49,20 @@ export const LoginPage: React.FC = () => {
 
   };
 
-  // 1. Social: Google (Chuyển hướng cùng trang bằng signInWithRedirect)
+  // 1. Social: Google
   const handleGoogleLogin = async () => {
     setError('');
     setIsSocialLoading('google');
     try {
       const res = await loginWithGoogle(roleParam);
-      if (res.redirecting) {
-        return;
-      }
       if (res.success && res.user) {
         handleFinishLogin(res.user);
       } else {
         setError(res.error || 'Đăng nhập Google không thành công.');
-        setIsSocialLoading(null);
       }
     } catch {
       setError('Lỗi khi kết nối Google.');
+    } finally {
       setIsSocialLoading(null);
     }
   };
