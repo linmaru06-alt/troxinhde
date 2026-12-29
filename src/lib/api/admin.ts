@@ -1717,32 +1717,16 @@ export async function hideRoommatePost(postId: string, reason: string, admin?: U
  */
 export async function getViewingRequestsAdmin() {
   if (demoAdmin()) return sandbox().bookings;
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
-  const { data, error } = await supabase
-    .from('viewing_requests')
-    .select(`
-      id,
-      room_id,
-      renter_id,
-      owner_id,
-      requested_date,
-      requested_time,
-      contact_phone,
-      message,
-      status,
-      owner_response_note,
-      created_at,
-      rooms(id, name:title, price),
-      renter:profiles!renter_id(id, full_name, phone),
-      owner:profiles!owner_id(id, full_name, phone)
-    `)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    throw error;
+  const rows = [];
+  for (let offset = 0; ; offset += 100) {
+    const { data, error } = await supabase.rpc('admin_viewings_064', { page_offset: offset });
+    if (error) throw error;
+    if (!Array.isArray(data)) throw Error('Dữ liệu lịch hẹn không hợp lệ');
+    rows.push(...data);
+    if (data.length < 100) return rows;
   }
-  return data || [];
 }
 
 /**
