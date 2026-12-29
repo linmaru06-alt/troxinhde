@@ -388,6 +388,7 @@ export interface AuditLog {
 }
 
 export interface AdminMetrics {
+  unavailable?: Partial<Record<'rooms' | 'profiles' | 'applications' | 'reports', boolean>>;
   totalRooms: number;
   pendingRooms: number;
   approvedRooms: number;

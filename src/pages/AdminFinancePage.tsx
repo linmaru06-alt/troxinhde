@@ -89,7 +89,11 @@ async function loadFinance(): Promise<Summary> {
       rows,
     };
   }
-  const { data, error } = await supabase.rpc("admin_finance_062");
+  let result = await supabase.rpc("admin_finance_062");
+  if (result.error?.code === "42501") {
+    result = await supabase.rpc("admin_finance_063");
+  }
+  const { data, error } = result;
   if (error) throw Error(error.message);
   if (!Array.isArray(data?.rows))
     throw Error("Phản hồi tài chính không hợp lệ");
@@ -169,7 +173,7 @@ export const AdminFinancePage: React.FC = () => {
         </div>
         {q.isError ? (
           <p role="alert">
-            Không tải được đối soát. Kiểm tra quyền Admin và SQL 062.{" "}
+            Không tải được đối soát. Kiểm tra quyền Admin và SQL 062, 063.{" "}
             {q.error.message}
           </p>
         ) : (

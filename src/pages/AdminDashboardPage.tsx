@@ -47,19 +47,7 @@ export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser, showToast } = useAppStore();
 
-  const [metrics, setMetrics] = useState<AdminMetrics>({
-    totalRooms: 0,
-    pendingRooms: 0,
-    approvedRooms: 0,
-    rejectedRooms: 0,
-    totalUsers: 0,
-    totalOwners: 0,
-    pendingOwnerApps: 0,
-    totalReports: 0,
-    pendingReports: 0,
-    totalBookings: 0,
-    pendingBookings: 0,
-  });
+  const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
 
   const [timeFilter, setTimeFilter] = useState<'today' | '7days' | '30days' | 'all'>('all');
   const [workQueueFilter, setWorkQueueFilter] = useState<'all' | 'rooms' | 'owners' | 'reports'>('all');
@@ -95,21 +83,25 @@ export const AdminDashboardPage: React.FC = () => {
     onConfirm: async () => {},
   });
 
+  const requestId = React.useRef(0);
   const loadDashboardData = async (filter?: 'today' | '7days' | '30days' | 'all') => {
+    const request = ++requestId.current;
     const activeFilter = filter ?? timeFilter;
     setIsLoading(true);
     try {
-      const [m, rooms, owners, reports, audits] = await Promise.all([
+      const [m, r, o, rep, log] = await Promise.allSettled([
         getAdminMetrics(activeFilter, currentUser?.isDemoAccount),
-        getPendingRooms(),
-        getPendingOwnerApplications(),
-        getReportsAdmin(),
-        getAuditLogs(),
+        getPendingRooms(), getPendingOwnerApplications(), getReportsAdmin(), getAuditLogs(),
       ]);
-      setMetrics({
-        ...m,
-        pendingOwnerApps: Math.max(m.pendingOwnerApps, owners.length),
-      });
+      if (request !== requestId.current) return;
+      const rooms = r.status === 'fulfilled' ? r.value : [];
+      const owners = o.status === 'fulfilled' ? o.value : [];
+      const reports = rep.status === 'fulfilled' ? rep.value : [];
+      const audits = log.status === 'fulfilled' ? log.value : [];
+      setMetrics(m.status === 'fulfilled' ? m.value : null);
+      if ([m,r,o,rep,log].some(x => x.status === 'rejected') ||
+          (m.status === 'fulfilled' && Object.values(m.value.unavailable || {}).some(Boolean)))
+        showToast('Một số dữ liệu quản trị chưa tải được', 'error');
       setPendingRoomsList(rooms);
       setPendingOwnerAppsList(owners);
       setReportsList(reports);
@@ -129,7 +121,7 @@ export const AdminDashboardPage: React.FC = () => {
       console.error('[Admin Dashboard] Lỗi nạp dữ liệu:', err);
       showToast('Không thể tải một số dữ liệu quản trị', 'error');
     } finally {
-      setIsLoading(false);
+      if (request === requestId.current) setIsLoading(false);
     }
   };
 
@@ -443,8 +435,8 @@ export const AdminDashboardPage: React.FC = () => {
               <span>Phòng chờ kiểm duyệt</span>
               <Clock className="w-4 h-4 text-amber-500" />
             </div>
-            <div className="text-3xl font-black text-amber-600">{metrics.pendingRooms}</div>
-            <p className="text-[11px] text-gray-500 font-medium">Tổng {metrics.totalRooms} phòng trong hệ thống</p>
+            <div className="text-3xl font-black text-amber-600">{!metrics || metrics.unavailable?.rooms ? '—' : metrics.pendingRooms}</div>
+            <p className="text-[11px] text-gray-500 font-medium">Tổng {!metrics || metrics.unavailable?.rooms ? '—' : metrics.totalRooms} phòng trong hệ thống</p>
           </div>
 
           <div
@@ -456,8 +448,8 @@ export const AdminDashboardPage: React.FC = () => {
               <span>Hồ sơ Chủ trọ chờ duyệt</span>
               <Building2 className="w-4 h-4 text-[#006d37]" />
             </div>
-            <div className="text-3xl font-black text-[#006d37]">{metrics.pendingOwnerApps}</div>
-            <p className="text-[11px] text-gray-500 font-medium">Hiện có {metrics.totalOwners} chủ trọ đối tác</p>
+            <div className="text-3xl font-black text-[#006d37]">{!metrics || metrics.unavailable?.applications ? '—' : metrics.pendingOwnerApps}</div>
+            <p className="text-[11px] text-gray-500 font-medium">Hiện có {!metrics || metrics.unavailable?.profiles ? '—' : metrics.totalOwners} chủ trọ đối tác</p>
           </div>
 
           <div
@@ -469,8 +461,8 @@ export const AdminDashboardPage: React.FC = () => {
               <span>Lịch hẹn xem phòng</span>
               <Calendar className="w-4 h-4 text-blue-500" />
             </div>
-            <div className="text-3xl font-black text-blue-600">{metrics.bookingsUnavailable ? '—' : metrics.pendingBookings}</div>
-            <p className="text-[11px] text-gray-500 font-medium">{metrics.bookingsUnavailable ? 'Không có quyền hoặc không tải được lịch' : 'Tổng ' + metrics.totalBookings + ' lịch hẹn trong kỳ'}</p>
+            <div className="text-3xl font-black text-blue-600">{!metrics || metrics.bookingsUnavailable ? '—' : metrics.pendingBookings}</div>
+            <p className="text-[11px] text-gray-500 font-medium">{!metrics || metrics.bookingsUnavailable ? 'Không có quyền hoặc không tải được lịch' : 'Tổng ' + metrics.totalBookings + ' lịch hẹn trong kỳ'}</p>
           </div>
 
           <div
@@ -485,8 +477,8 @@ export const AdminDashboardPage: React.FC = () => {
               <span>Báo cáo vi phạm</span>
               <ShieldAlert className="w-4 h-4 text-rose-500" />
             </div>
-            <div className="text-3xl font-black text-rose-600">{metrics.pendingReports}</div>
-            <p className="text-[11px] text-gray-500 font-medium">Tổng {metrics.totalReports} báo cáo nhận được</p>
+            <div className="text-3xl font-black text-rose-600">{!metrics || metrics.unavailable?.reports ? '—' : metrics.pendingReports}</div>
+            <p className="text-[11px] text-gray-500 font-medium">Tổng {!metrics || metrics.unavailable?.reports ? '—' : metrics.totalReports} báo cáo nhận được</p>
           </div>
         </div>
 

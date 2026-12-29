@@ -43,19 +43,7 @@ export const AdminAnalyticsPage: React.FC = () => {
   });
   const [tempLookerInput, setTempLookerInput] = useState<string>('');
 
-  const [metrics, setMetrics] = useState<AdminMetrics>({
-    totalRooms: 0,
-    pendingRooms: 0,
-    approvedRooms: 0,
-    rejectedRooms: 0,
-    totalUsers: 0,
-    totalOwners: 0,
-    pendingOwnerApps: 0,
-    totalReports: 0,
-    pendingReports: 0,
-    totalBookings: 0,
-    pendingBookings: 0,
-  });
+  const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
 
   const [rooms, setRooms] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -66,13 +54,14 @@ export const AdminAnalyticsPage: React.FC = () => {
     try {
       const [m, r, a] = await Promise.all([
         getAdminMetrics('all', currentUser?.isDemoAccount),
-        getAllRoomsAdmin(),
-        getAuditLogs(),
+        getAllRoomsAdmin().catch(() => []),
+        getAuditLogs().catch(() => []),
       ]);
       setMetrics(m);
       setRooms(r);
       setAuditLogs(a);
     } catch (err) {
+      setMetrics(null);
       showToast('Không tải được thống kê', 'Kiểm tra quyền truy cập và thử lại.', 'error');
       console.warn('[Admin Analytics] Lỗi nạp thống kê:', err);
     } finally {
@@ -144,40 +133,40 @@ export const AdminAnalyticsPage: React.FC = () => {
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
             <span className="text-xs text-gray-500 font-semibold">Tổng số phòng trọ</span>
             <div className="text-2xl sm:text-3xl font-black text-gray-900">
-              {metrics.totalRooms} <span className="text-sm font-semibold text-gray-400">phòng</span>
+              {!metrics || metrics.unavailable?.rooms ? '—' : metrics.totalRooms} <span className="text-sm font-semibold text-gray-400">phòng</span>
             </div>
             <p className="text-[11px] text-[#006d37] font-semibold">
-              {metrics.approvedRooms} phòng đã công khai
+              {!metrics || metrics.unavailable?.rooms ? '—' : metrics.approvedRooms} phòng đã công khai
             </p>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
             <span className="text-xs text-gray-500 font-semibold">Cộng đồng người dùng</span>
             <div className="text-2xl sm:text-3xl font-black text-[#006d37]">
-              {metrics.totalUsers} <span className="text-sm font-semibold text-gray-400">tài khoản</span>
+              {!metrics || metrics.unavailable?.profiles ? '—' : metrics.totalUsers} <span className="text-sm font-semibold text-gray-400">tài khoản</span>
             </div>
             <p className="text-[11px] text-gray-500 font-medium">
-              Gồm {metrics.totalOwners} chủ trọ đối tác
+              Gồm {!metrics || metrics.unavailable?.profiles ? '—' : metrics.totalOwners} chủ trọ đối tác
             </p>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
             <span className="text-xs text-gray-500 font-semibold">Lịch hẹn xem phòng</span>
             <div className="text-2xl sm:text-3xl font-black text-blue-600">
-              {metrics.bookingsUnavailable ? '—' : metrics.totalBookings} <span className="text-sm font-semibold text-gray-400">lượt</span>
+              {!metrics || metrics.bookingsUnavailable ? '—' : metrics.totalBookings} <span className="text-sm font-semibold text-gray-400">lượt</span>
             </div>
             <p className="text-[11px] text-blue-700 font-medium">
-              {metrics.bookingsUnavailable ? 'Không có quyền hoặc không tải được lịch' : metrics.pendingBookings + ' lịch đang chờ hẹn'}
+              {!metrics || metrics.bookingsUnavailable ? 'Không có quyền hoặc không tải được lịch' : metrics.pendingBookings + ' lịch đang chờ hẹn'}
             </p>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
             <span className="text-xs text-gray-500 font-semibold">Phản ánh & Báo cáo</span>
             <div className="text-2xl sm:text-3xl font-black text-rose-600">
-              {metrics.totalReports} <span className="text-sm font-semibold text-gray-400">báo cáo</span>
+              {!metrics || metrics.unavailable?.reports ? '—' : metrics.totalReports} <span className="text-sm font-semibold text-gray-400">báo cáo</span>
             </div>
             <p className="text-[11px] text-rose-700 font-medium">
-              {metrics.pendingReports} báo cáo đang chờ xử lý
+              {!metrics || metrics.unavailable?.reports ? '—' : metrics.pendingReports} báo cáo đang chờ xử lý
             </p>
           </div>
         </div>

@@ -34,4 +34,36 @@ await db.exec(
 );
 await assert.rejects(run, { code: "42501" });
 console.log("PASS 062 rerun, access, totals, demo exclusion");
+await db.exec(`reset role;
+create schema auth;
+create function auth.jwt() returns jsonb language sql as
+  'select nullif(current_setting(''request.jwt.claims'',true),'''')::jsonb';
+alter table profiles add column role text, add column app_role text;
+update profiles set is_banned=false,app_role=case when id=3 then 'admin' else 'owner' end;
+create table viewing_requests(status text,requested_date date,requested_time text,created_at timestamptz);
+insert into viewing_requests values('pending',current_date,'15:30',now());
+create table owner_applications(status text);
+insert into owner_applications values('pending');`);
+const bridge = readFileSync("supabase/migrations/063_firebase_admin.sql", "utf8");
+await db.exec(bridge);
+await db.exec(bridge);
+const claims = {iss:'https://securetoken.google.com/troxinh-eb',aud:'troxinh-eb',
+  sub:'administrator', firebase:{sign_in_provider:'google.com'}};
+const setClaims = c => db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify(c)]);
+const finance = () => db.query("select admin_finance_063() as result");
+const counts = () => db.query("select admin_counts_063() as result");
+await db.exec("set role anon");
+for (const c of [{},{...claims,sub:'owner'},{...claims,aud:'other'},{...claims,iss:'other'},
+  {...claims,firebase:{sign_in_provider:'anonymous'}}]) {
+  await setClaims(c);
+  for (const query of [finance, counts]) await assert.rejects(query,{code:'42501'});
+}
+await setClaims(claims);
+assert.deepEqual((await finance()).rows[0].result,x);
+const totals=(await counts()).rows[0].result;
+assert.deepEqual([totals.applications,totals.owners,totals.pending.length,totals.bookings],[1,2,1,1]);
+await assert.rejects(run,{code:'42501'});
+await db.exec("reset role; update profiles set is_banned=true where id=3;set role anon");
+await assert.rejects(finance,{code:'42501'});
+console.log("PASS 063 Firebase identity, denied roles, totals, rerun");
 await db.close();

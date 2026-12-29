@@ -120,8 +120,8 @@ export async function getAdminMetrics(
   if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   try {
-    let roomsQuery = supabase.from('rooms').select('id,name,moderation_status,status,created_at,expires_at,availability_status');
-    let profilesQuery = supabase.from('profiles').select('id,app_role,role,created_at');
+    let roomsQuery = supabase.from('rooms').select('id,title,moderation_status,status,created_at,expires_at,availability_status');
+    let profilesQuery = supabase.from('profiles').select('id,app_role,role');
     let ownerAppsQuery = supabase.from('owner_applications').select('id, status, created_at');
     let reportsQuery = supabase.from('reports').select('id, status, created_at');
     let bookingsQuery = supabase.from('viewing_requests').select('id,status,created_at,requested_date,requested_time,owner_response_note');
@@ -141,7 +141,13 @@ export async function getAdminMetrics(
       bookingsQuery,
     ]);
 
-    for (const res of [roomsRes,profilesRes,ownerAppsRes,reportsRes]) if(res?.error) throw res.error;
+    // Older databases may not have 063 yet. Keep each successful RLS query usable.
+    const counts = (ownerAppsRes.error || bookingsRes.error || profilesRes.error)
+      ? (await supabase.rpc('admin_counts_063', {since_at: fromDate})).data : null;
+    const unavailable = {
+      rooms: !!roomsRes.error, profiles: !counts && !!profilesRes.error,
+      applications: !counts && !!ownerAppsRes.error, reports: !!reportsRes.error,
+    };
     const rooms = roomsRes.data || [];
     const profiles = profilesRes.data || [];
     const ownerApps = ownerAppsRes?.data || [];
@@ -151,21 +157,23 @@ export async function getAdminMetrics(
     const pendingOwnerCount = ownerApps.filter(a=>a.status==='pending').length;
     const totalOwnerCount = profiles.filter(p=>(p.app_role||p.role)==='owner').length;
     return {
+      unavailable,
       totalRooms: rooms.length,
       pendingRooms: rooms.filter((r) => r.moderation_status === 'pending' || r.status === 'Chờ duyệt').length,
       approvedRooms: rooms.filter(isPublicRoom).length,
       rejectedRooms: rooms.filter((r) => r.moderation_status === 'rejected' || r.status === 'Bị từ chối').length,
 
-      totalUsers: profiles.length,
-      totalOwners: totalOwnerCount,
-      pendingOwnerApps: pendingOwnerCount,
+      totalUsers: counts?.users ?? profiles.length,
+      totalOwners: counts?.owners ?? totalOwnerCount,
+      pendingOwnerApps: counts?.applications ?? pendingOwnerCount,
 
       totalReports: reports.length,
       pendingReports: reports.filter((r) => r.status === 'pending').length,
 
-      bookingsUnavailable: !bookingsRes || !!bookingsRes.error,
-      totalBookings: bookings.length,
-      pendingBookings: bookings.filter(b => (b.status === 'pending' || b.status === 'Chờ chủ trọ xác nhận') && !expiredVisit(b.status,b.requested_date,b.requested_time,b.owner_response_note,Date.now())).length,
+      bookingsUnavailable: !counts && !!bookingsRes.error,
+      totalBookings: counts?.bookings ?? bookings.length,
+      pendingBookings: counts ? counts.pending.filter((v: {day:string; slot:string}) =>
+        !expiredVisit('pending',v.day,v.slot,undefined,Date.now())).length : bookings.filter(b => (b.status === 'pending' || b.status === 'Chờ chủ trọ xác nhận') && !expiredVisit(b.status,b.requested_date,b.requested_time,b.owner_response_note,Date.now())).length,
     };
   } catch (err) {
     console.error('[Admin API] Lỗi tính toán admin metrics:', err);

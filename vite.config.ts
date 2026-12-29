@@ -38,6 +38,7 @@ export default defineConfig({
       },
       workbox: {
         globIgnores: ['ocr-v6/**'],
+        navigateFallbackDenylist: [/^\/admin(?:[/?]|$)/],
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
