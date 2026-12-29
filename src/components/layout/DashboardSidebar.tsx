@@ -1,3 +1,4 @@
+import { futureVisit, useVisitClock } from '../../lib/viewingSlots';
 import { useOwnerData } from '../../demo/ownerData';
 import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
@@ -53,7 +54,8 @@ export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin' }> = ({ role }
     (n) => !n?.read && (n?.type === 'chat_message' || n?.type === 'message')
   ).length;
   const pendingOwnerApps = (ownerApplications || []).filter((a) => a?.status === 'pending').length;
-  const pendingBookings = (portfolio?.bookings || bookings || []).filter((b) => b?.status === 'Chờ chủ trọ xác nhận').length;
+  const visitTime = useVisitClock();
+  const pendingBookings = (portfolio?.bookings || bookings || []).filter((b) => b?.status === 'Chờ chủ trọ xác nhận' && futureVisit(b.date,b.timeSlot,visitTime)).length;
 
   const ownerSections: NavSection[] = [
     {

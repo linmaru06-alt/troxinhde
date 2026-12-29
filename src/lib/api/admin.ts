@@ -1713,6 +1713,7 @@ export async function getViewingRequestsAdmin() {
       contact_phone,
       message,
       status,
+      owner_response_note,
       created_at,
       rooms(id, name:title, price),
       renter:profiles!renter_id(id, full_name, phone),

@@ -13,17 +13,18 @@ export interface ViewingRequestItem {
   ownerId: string;
   date: string;
   timeSlot: string;
-  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ';
+  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ' | 'Hết hạn';
   rawStatus: string;
   note: string;
   ownerResponseNote?: string;
   createdAt: string;
 }
 
-function mapDbStatusToVietnamese(status?: string): 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ' {
+function mapDbStatusToVietnamese(status?: string): ViewingRequestItem['status'] {
   const clean = (status || '').toLowerCase().trim();
   if (clean === 'rescheduled') return 'Đổi giờ';
-  if (clean.startsWith('cancelled_') || clean === 'expired') return 'Đã hủy';
+  if (clean === 'expired') return 'Hết hạn';
+  if (clean.startsWith('cancelled_')) return 'Đã hủy';
   if (clean === 'confirmed' || clean === 'approved' || clean === 'đã xác nhận') {
     return 'Đã xác nhận';
   }
@@ -239,7 +240,7 @@ export interface OwnerBookingFlatDTO {
   ownerId: string;
   date: string;
   timeSlot: string;
-  status: 'Chờ chủ trọ xác nhận' | 'Đã xác nhận' | 'Đã hủy' | 'Đã hoàn thành' | 'Đổi giờ';
+  status: ViewingRequestItem['status'];
   rawStatus: string;
   displayStatus: string;
   statusBadgeColor: string;

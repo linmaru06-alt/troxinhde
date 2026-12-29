@@ -219,7 +219,7 @@ export function generate(u: User) {
         renterPhone: "DEMO-" + id,
         ownerId: owner,
         date: dayVN(Date.now() + 86400000),
-        timeSlot: "15:00",
+        timeSlot: "15:30 - 16:30 (Chiều)",
         status: "Chờ chủ trọ xác nhận",
         rawStatus: "pending",
         note: r.appointment,

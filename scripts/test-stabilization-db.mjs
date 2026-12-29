@@ -93,7 +93,7 @@ try {
   const act = i=>db.exec(`reset role; set role authenticated; set test.uid='${users[i]}'`);
   const slot='14:00 - 15:00 (Chiều)';
   const next='15:30 - 16:30 (Chiều)';
-  const book=async (i,time)=>(await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+1,$4,'0912345678',null) as result",[ids[2],ids[i],ids[1],time])).rows[0].result;
+  const book=async (i,time)=>(await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+2,$4,'0912345678',null) as result",[ids[2],ids[i],ids[1],time])).rows[0].result;
   await act(0);
   await assert.rejects(book(3,slot),/insufficient_privilege|permission denied/);
   if (extended) {
@@ -123,7 +123,25 @@ try {
     assert.equal((await book(0,slot)).success,false);
     await db.exec("reset role; update rooms set expires_at=now()+interval '1 day'");
     await act(0);
-    assert.equal((await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+1,$4,'123',null) as result",[ids[2],ids[0],ids[1],slot])).rows[0].result.success,false);
+    assert.equal((await db.query("select book_viewing_slot_atomic($1,$2,$3,current_date+2,$4,'123',null) as result",[ids[2],ids[0],ids[1],slot])).rows[0].result.success,false);
+  }
+  if (extended) {
+    const patch=readFileSync("docs/sql/061.sql","utf8");
+    await db.exec("reset role");
+    await db.exec(patch); await db.exec(patch);
+    assert.equal((await db.query("select public.viewing_future_061((clock_timestamp() at time zone $$Asia/Ho_Chi_Minh$$)::date, to_char(clock_timestamp() at time zone $$Asia/Ho_Chi_Minh$$,$$HH24:MI$$)) as ok")).rows[0].ok,false);
+    await db.exec("begin");
+    await act(0);
+    const stale=[];
+    for(let hour of ["08:30 - 09:30 (Sáng)","09:30 - 10:30 (Sáng)","10:30 - 11:30 (Trưa)",slot,next]) stale.push(await book(0,hour));
+    assert.ok(stale.every(x=>x.success));
+    assert.equal((await book(0,"19:00 - 20:00 (Tối)")).error_code,"MAX_PENDING_LIMIT_REACHED");
+    await db.exec("reset role;update viewing_requests set requested_date=current_date-2");
+    await act(1);
+    assert.equal((await db.query("select transition_booking_status($1,$2,$3,$4,null,null) as result",[stale[0].booking_id,"confirmed",ids[1],"owner"])).rows[0].result.error_code,"SLOT_EXPIRED");
+    await act(0);
+    assert.ok((await book(0,slot)).success);
+    await db.exec("rollback"); await act(0);
   }
   const first=await book(0,slot);
   assert.equal(first.success,true);
@@ -131,7 +149,7 @@ try {
   await act(3);
   assert.equal((await book(3,slot)).error_code,'SLOT_ALREADY_BOOKED');
   assert.equal((await db.query('select * from viewing_requests')).rows.length,0);
-  assert.equal((await db.query('select * from occupied_viewing_slots($1,current_date+1)',[ids[2]])).rows[0].requested_time,slot);
+  assert.equal((await db.query('select * from occupied_viewing_slots($1,current_date+2)',[ids[2]])).rows[0].requested_time,slot);
   const move=async (booking,status,i,note=null)=>(await db.query('select transition_booking_status($1,$2,$3,$4,null,$5) as result',[booking,status,ids[i],i===3?'renter':users[i],note])).rows[0].result;
   await assert.rejects(move(id,'confirmed',1),/insufficient_privilege|permission denied/);
   await assert.rejects(db.query("update viewing_requests set status='completed'"),/permission denied/);

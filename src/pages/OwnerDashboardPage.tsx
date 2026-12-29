@@ -1,5 +1,5 @@
 import { useOwnerData } from '../demo/ownerData';
-import { timeSlots } from '../lib/viewingSlots';
+import { timeSlots, futureVisit, useVisitClock, ownerVisit } from '../lib/viewingSlots';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -61,7 +61,9 @@ export const OwnerDashboardPage: React.FC = () => {
     updateRoomStatus,
     showToast,
   } = useOwnerData();
-  const [cloudBookings, setCloudBookings] = useState<ViewingRequestItem[]>([]);
+  const now = useVisitClock();
+  const [records061, setCloudBookings] = useState<ViewingRequestItem[]>([]);
+  const cloudBookings = records061.filter(b => ownerVisit(b, now).status !== 'Hết hạn');
   const [selectedStatusTab, setSelectedStatusTab] = useState<'all' | 'Còn trống' | 'Đã cho thuê' | 'Chờ duyệt' | 'Hết hạn'>('all');
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [rescheduleTime, setRescheduleTime] = useState<string>('');
@@ -616,12 +618,12 @@ export const OwnerDashboardPage: React.FC = () => {
                         <option value="">Chọn giờ cùng ngày</option>
                         {timeSlots.map(({label, period}) => {
                           const slot = `${label} (${period})`;
-                          return <option key={slot} disabled={slot === b.timeSlot}>{slot}</option>;
+                          return <option key={slot} disabled={slot === b.timeSlot || !futureVisit(b.date, slot, now)}>{slot}</option>;
                         })}
                       </select>
                       <button 
                         onClick={() => {
-                          if (!rescheduleTime) return;
+                          if (!futureVisit(b.date, rescheduleTime)) return;
                           handleUpdateBookingStatus(b.id, 'Đổi giờ', rescheduleTime);
                           setRescheduleId(null);
                         }}

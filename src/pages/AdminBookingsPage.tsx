@@ -1,3 +1,4 @@
+import { expiredVisit, useVisitClock } from '../lib/viewingSlots';
 import { useAppStore } from '../store/useAppStore';
 import React, { useState, useEffect } from 'react';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
@@ -20,7 +21,9 @@ import {
 export const AdminBookingsPage: React.FC = () => {
   const [failed, setFailed] = useState(false);
   const demo = useAppStore(state => state.currentUser?.isDemoAccount);
-  const [bookings, setBookings] = useState<any[]>([]);
+  const [records, setBookings] = useState<any[]>([]);
+  const now = useVisitClock();
+  const bookings = records.map(b => expiredVisit(b.status,b.requested_date,b.requested_time,b.owner_response_note,now) ? {...b,status:'expired'} : b);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
@@ -100,6 +103,7 @@ export const AdminBookingsPage: React.FC = () => {
             <span className="text-xs font-semibold text-gray-500 whitespace-nowrap">Trạng thái:</span>
             {[
               { id: 'all', label: 'Tất cả' },
+              { id: 'expired', label: 'Hết hạn' },
               { id: 'pending', label: 'Chờ xác nhận' },
               { id: 'confirmed', label: 'Đã xác nhận' },
               { id: 'cancelled', label: 'Đã hủy' },
@@ -178,7 +182,7 @@ export const AdminBookingsPage: React.FC = () => {
                               : 'bg-amber-100 text-amber-800'
                           }`}
                         >
-                          {item.status === 'confirmed' || item.status === 'Đã xác nhận'
+                          {item.status === 'expired' ? 'Hết hạn' : item.status === 'confirmed' || item.status === 'Đã xác nhận'
                             ? 'Đã xác nhận'
                             : item.status === 'cancelled' || item.status === 'Đã hủy'
                             ? 'Đã hủy'

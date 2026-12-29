@@ -1,6 +1,6 @@
 import { isPublicRoom } from '../lib/roomSearch';
 import { resolveUserIdToUuid } from '../lib/api/messages';
-import { timeSlots } from '../lib/viewingSlots';
+import { timeSlots, futureVisit, useVisitClock, expiredVisit, vietnamDay } from '../lib/viewingSlots';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -32,8 +32,9 @@ export const BookingPage: React.FC = () => {
 
   const room = roomId ? rooms.find((r) => r.id === roomId) : null;
 
+  const now = useVisitClock();
   const [date, setDate] = useState<string>(
-    new Date(Date.now() + 86400000).toISOString().split('T')[0]
+    vietnamDay(Date.now() + 86400000)
   );
   const [selectedSlot, setSelectedSlot] = useState<string>('09:30 - 10:30 (Sáng)');
   const [name, setName] = useState<string>(currentUser?.name || '');
@@ -281,7 +282,8 @@ export const BookingPage: React.FC = () => {
         ) : (
           <div className="space-y-4">
             {cloudBookings.map((b) => {
-              const statusLabel =
+              const expired = b.status === 'expired' || expiredVisit(b.status, b.requested_date, b.requested_time, b.owner_response_note, now);
+              const statusLabel = expired ? 'Hết hạn' :
                 b.status === 'confirmed'
                   ? 'Đã xác nhận'
                   : b.status?.startsWith('cancelled') || b.status === 'declined'
@@ -340,7 +342,7 @@ export const BookingPage: React.FC = () => {
                         <span className="inline-flex items-center gap-1 text-[#006d37] font-bold bg-emerald-50 px-2 py-0.5 rounded-md">
                           <Phone className="w-3 h-3" /> Chủ trọ: {ownerPhone}
                         </span>
-                      ) : b.status === 'rescheduled' ? (
+                      ) : expired ? null : b.status === 'rescheduled' ? (
                         <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-xl space-y-2">
                           <p className="text-blue-900 font-medium">Chủ trọ đề xuất giờ xem mới:</p>
                           <p className="text-blue-800 font-bold bg-white px-2 py-1 inline-block rounded border border-blue-100">
@@ -377,7 +379,7 @@ export const BookingPage: React.FC = () => {
                         </Button>
                       </Link>
                     )}
-                    {b.status === 'pending' && (
+                    {['pending', 'confirmed'].includes(b.status) && futureVisit(b.requested_date, b.requested_time, now) && (
                       <button
                         onClick={() => handleCancelBooking(b.id)}
                         className="px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 font-bold rounded-xl transition cursor-pointer"
@@ -421,6 +423,10 @@ export const BookingPage: React.FC = () => {
       return;
     }
 
+    if (!futureVisit(date, selectedSlot)) {
+      showToast('Vui lòng chọn giờ hẹn trong tương lai', '', 'warning');
+      return;
+    }
     if (isLoading || isLoadingSlots || occupiedSlots.some(slot => slot.includes(selectedSlot.split(' (')[0]))) {
       showToast('Vui lòng chọn khung giờ còn trống', '', 'warning');
       return;
@@ -592,7 +598,7 @@ export const BookingPage: React.FC = () => {
                   type="date"
                   required
                   value={date}
-                  min={new Date().toISOString().split('T')[0]}
+                  min={vietnamDay(now)}
                   onChange={(e) => setDate(e.target.value)}
                   className="w-full rounded-2xl border border-gray-300 p-3 text-xs font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#00a854] bg-gray-50"
                 />
@@ -613,7 +619,8 @@ export const BookingPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {timeSlots.map((slot) => {
                     const fullLabel = `${slot.label} (${slot.period})`;
-                    const isOccupied = occupiedSlots.some(
+                    const past = !futureVisit(date, fullLabel, now);
+                    const isOccupied = past || occupiedSlots.some(
                       (s) => s.includes(slot.label) || (slot.label && s.startsWith(slot.label))
                     );
                     const isSelected = selectedSlot === fullLabel;
@@ -636,7 +643,7 @@ export const BookingPage: React.FC = () => {
                           <span className={isOccupied ? 'line-through text-gray-400' : ''}>{slot.label}</span>
                           {isOccupied && (
                             <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-100">
-                              Đã kín
+                              {past ? 'Đã qua giờ' : 'Đã kín'}
                             </span>
                           )}
                         </div>
@@ -703,7 +710,7 @@ export const BookingPage: React.FC = () => {
               {/* Submit button */}
               <button
                 type="submit"
-                disabled={isLoading || isLoadingSlots}
+                disabled={isLoading || isLoadingSlots || !futureVisit(date, selectedSlot, now)}
                 className="w-full py-3.5 bg-[#00a854] hover:bg-[#008f47] text-white font-black rounded-2xl text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 {isLoading ? 'Đang gửi yêu cầu...' : 'XÁC NHẬN ĐẶT LỊCH XEM PHÒNG'}

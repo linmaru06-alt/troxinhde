@@ -1,5 +1,5 @@
 import { useOwnerData } from '../demo/ownerData';
-import { timeSlots } from '../lib/viewingSlots';
+import { timeSlots, futureVisit, useVisitClock, ownerVisit } from '../lib/viewingSlots';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -54,7 +54,8 @@ const TIME_HOURS = [
 export const OwnerBookingsPage: React.FC = () => {
   const { portfolio,currentUser, rooms, bookings: storeBookings = [], showToast } = useOwnerData();
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState<ViewingRequestItem[]>([]);
+  const now = useVisitClock();
+  const [records, setBookings] = useState<ViewingRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -63,7 +64,9 @@ export const OwnerBookingsPage: React.FC = () => {
   // Calendar View State: month | week | list
   const [viewMode, setViewMode] = useState<'month' | 'week' | 'list'>('month');
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
-  const [selectedBooking, setSelectedBooking] = useState<ViewingRequestItem | null>(null);
+  const bookings = useMemo(() => records.map(b => ownerVisit(b, now)), [records, now]);
+  const [selection, setSelectedBooking] = useState<ViewingRequestItem | null>(null);
+  const selectedBooking = selection && (bookings.find(b => b.id === selection.id) || ownerVisit(selection, now));
   const [auditLogs, setAuditLogs] = useState<BookingAuditEvent[]>([]);
   const [isLoadingAudit, setIsLoadingAudit] = useState<boolean>(false);
 
@@ -171,7 +174,7 @@ export const OwnerBookingsPage: React.FC = () => {
   }, [currentUser?.id, loadBookings]);
 
   // Statistics (Trụ Cột 3: CQRS Atomic Metrics < 3ms)
-  const pendingCount = metrics && metrics.total > 0 ? metrics.pending : bookings.filter((b) => b.status === 'Chờ chủ trọ xác nhận').length;
+  const pendingCount = bookings.filter((b) => b.status === 'Chờ chủ trọ xác nhận').length;
   const confirmedCount = metrics && metrics.total > 0 ? metrics.confirmed : bookings.filter((b) => b.status === 'Đã xác nhận').length;
   const cancelledCount = metrics && metrics.total > 0 ? metrics.cancelled : bookings.filter((b) => b.status === 'Đã hủy').length;
   const completedCount = metrics && metrics.total > 0 ? metrics.completed : bookings.filter((b) => b.status === 'Đã hoàn thành').length;
@@ -195,6 +198,9 @@ export const OwnerBookingsPage: React.FC = () => {
   // Status Colors & Badges
   const getStatusConfig = (status: string) => {
     switch (status) {
+      case 'Đổi giờ':
+      case 'Hết hạn':
+        return { pillClass: 'bg-slate-100 text-slate-700 border-l-4 border-slate-400', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', label: status, colorName: 'slate' };
       case 'Đã xác nhận':
         return {
           pillClass: 'bg-emerald-100/90 text-emerald-950 border-l-[4px] border-emerald-500 hover:bg-emerald-200/90',
@@ -548,6 +554,7 @@ export const OwnerBookingsPage: React.FC = () => {
                 <option value="Chờ chủ trọ xác nhận">Chờ xác nhận ({pendingCount})</option>
                 <option value="Đã xác nhận">Đã xác nhận ({confirmedCount})</option>
                 <option value="Đã hoàn thành">Đã xem phòng ({completedCount})</option>
+                <option value="Hết hạn">Hết hạn</option>
                 <option value="Đã hủy">Đã hủy ({cancelledCount})</option>
               </select>
 
@@ -939,7 +946,7 @@ export const OwnerBookingsPage: React.FC = () => {
                 )}
 
                 {/* Reschedule Input Block */}
-                {isRescheduling && (
+                {isRescheduling && selectedBooking.status === 'Chờ chủ trọ xác nhận' && (
                   <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 space-y-2 animate-fadeIn">
                     <span className="text-[11px] font-black text-blue-900">Đề xuất khung giờ hẹn mới cho khách:</span>
                     <div className="flex gap-2">
@@ -952,13 +959,13 @@ export const OwnerBookingsPage: React.FC = () => {
                         <option value="">Chọn giờ cùng ngày</option>
                         {timeSlots.map(({label, period}) => {
                           const slot = `${label} (${period})`;
-                          return <option key={slot} disabled={slot === selectedBooking.timeSlot}>{slot}</option>;
+                          return <option key={slot} disabled={slot === selectedBooking.timeSlot || !futureVisit(selectedBooking.date, slot, now)}>{slot}</option>;
                         })}
                       </select>
                       <button
                         type="button"
                         onClick={() => {
-                          if (rescheduleInput.trim()) {
+                          if (futureVisit(selectedBooking.date, rescheduleInput)) {
                             handleUpdateStatus(selectedBooking.id, 'Đổi giờ', rescheduleInput);
                           }
                         }}
@@ -1036,6 +1043,7 @@ export const OwnerBookingsPage: React.FC = () => {
                     </button>
 
                     <button
+                      disabled={!futureVisit(selectedBooking.date, selectedBooking.timeSlot, now)}
                       type="button"
                       onClick={() => handleUpdateStatus(selectedBooking.id, 'Đã hủy')}
                       className="px-3 py-2 bg-gray-100 hover:bg-rose-50 hover:text-rose-600 text-gray-600 rounded-xl text-xs font-bold transition cursor-pointer"

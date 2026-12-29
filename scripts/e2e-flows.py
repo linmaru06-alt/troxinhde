@@ -97,7 +97,7 @@ def intercept(route):
         return send([state["booking"]])
     if table == "transition_booking_status":
         body = req.post_data_json
-        if body["p_booking_id"] != "booking-1" or body["p_actor_id"] != owner_id:
+        if body["p_booking_id"] != "booking-1" or body["p_actor_id"] != (owner_id if body["p_actor_role"] == "owner" else state["booking"]["renter_id"]):
             return send({"success": False})
         state["booking"]["status"] = body["p_next_status"]
         return send({"success": True})
@@ -189,6 +189,17 @@ with sync_playwright() as p:
     expect(t.locator('input[type="tel"]:visible')).to_have_count(0)
     del rooms[0]["expires_at"]
     go(t, "/dat-lich/" + room_id)
+    # 10:00 in Vietnam regardless of the browser timezone.
+    import datetime
+    day = t.locator('input[type=date]:visible').first.input_value()
+    today = (datetime.date.fromisoformat(day) - datetime.timedelta(days=1)).isoformat()
+    t.clock.set_fixed_time(today + "T03:00:00Z")
+    t.reload()
+    date_input = t.locator('input[type=date]:visible').first
+    date_input.fill(today)
+    expect(t.get_by_role("button", name=re.compile("08:30"))).to_be_disabled()
+    date_input.fill(day)
+    expect(t.get_by_role("button", name=re.compile("08:30"))).to_be_enabled()
     t.get_by_role("button", name=re.compile("14:00")).click()
     t.evaluate("""() => { window.successSeen=false; new MutationObserver(()=>{
       if(document.body.innerText.includes('Đặt Lịch Xem Phòng Thành Công')) window.successSeen=true;
@@ -210,7 +221,7 @@ with sync_playwright() as p:
     expect(t.get_by_text("Đặt Lịch Xem Phòng Thành Công!", exact=True)).to_be_visible()
     assert len(orders) == 2
     go(t, "/thong-bao")
-    t.close()
+    renter_page = t
     print("PASS renter")
     t = page(None)
     go(t, "/chu-tro")
@@ -249,6 +260,25 @@ with sync_playwright() as p:
     t.get_by_text("Xác nhận đón khách", exact=True).first.click()
     t.wait_for_timeout(800)
     assert state["booking"]["status"] == "confirmed"
+    go(renter_page, "/lich-hen")
+    expect(renter_page.get_by_text("Đã xác nhận", exact=True).first).to_be_visible()
+    renter_page.get_by_text("Hủy hẹn", exact=True).first.click()
+    expect(renter_page.get_by_text("Đã hủy", exact=True).first).to_be_visible()
+    assert state["booking"]["status"] == "cancelled_by_renter"
+    renter_page.reload()
+    expect(renter_page.get_by_text("Đã hủy", exact=True).first).to_be_visible()
+    state["booking"].update(status="pending", requested_date="2020-01-01")
+    renter_page.reload()
+    expect(renter_page.get_by_text("Hết hạn", exact=True).first).to_be_visible()
+    expect(renter_page.get_by_text("Hủy hẹn", exact=True)).to_have_count(0)
+    renter_page.close()
+    t.reload()
+    t.get_by_text("Danh sách", exact=True).first.click()
+    t.get_by_text("Chi tiết & Xử lý →", exact=True).first.click()
+    expect(t.get_by_text("Xác nhận đón khách", exact=True)).to_have_count(0)
+    expect(t.get_by_text("Hết hạn", exact=True).filter(visible=True).first).to_be_visible()
+    state["booking"].update(status="cancelled_by_renter", requested_date=day)
+    print("PASS Vietnam time, confirmed cancellation, F5 and expired on both screens")
     go(t, "/chu-tro/hoa-don")
     expect(t.locator("body")).to_contain_text("3.500.000")
     t.get_by_text("Xem A5", exact=True).click()
@@ -269,7 +299,7 @@ with sync_playwright() as p:
     print("PASS owner")
     t = page("Người thuê")
     go(t, "/lich-hen")
-    expect(t.get_by_text("Đã xác nhận", exact=True).first).to_be_visible()
+    expect(t.get_by_text("Đã hủy", exact=True).first).to_be_visible()
     t.close()
     print("PASS cross-role booking and spreadsheet export")
     t = page("Admin")
