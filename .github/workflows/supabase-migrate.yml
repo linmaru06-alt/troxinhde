@@ -1,9 +1,7 @@
 name: Deploy Supabase Backend
 
 on:
-  push:
-    branches: [main]
-    paths: ['supabase/**']
+  # Manual only. Production SQL is applied in Supabase SQL Editor.
   workflow_dispatch:
     inputs:
       deploy:
@@ -71,7 +69,7 @@ jobs:
           fi
 
       - name: Apply migrations and deploy Edge Functions
-        if: github.event_name == 'push' || inputs.deploy == true
+        if: inputs.deploy == true
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
