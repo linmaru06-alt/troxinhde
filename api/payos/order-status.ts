@@ -94,14 +94,18 @@ export default async function handler(req: any, res: any) {
     let currentStatus = tx.status;
     let paidAt = tx.paid_at;
     let syncedFromPayOS = false;
+    let syncError: string | undefined;
 
-    // Đối soát chủ động trực tiếp với PayOS nếu DB vẫn đang pending
-    if (currentStatus === 'pending' && tx.id) {
+    // Đối soát chủ động trực tiếp với PayOS nếu DB vẫn đang pending/expired
+    if ((currentStatus === 'pending' || currentStatus === 'expired') && tx.id) {
       const syncRes = await syncPayOSOrderStatusIfNeeded({ supabase, tx });
       currentStatus = syncRes.status;
       syncedFromPayOS = syncRes.syncedFromPayOS;
       if (syncRes.paidAt) {
         paidAt = syncRes.paidAt;
+      }
+      if (syncRes.error) {
+        syncError = syncRes.error;
       }
     }
 
@@ -115,6 +119,7 @@ export default async function handler(req: any, res: any) {
       status: currentStatus,
       isPaid,
       syncedFromPayOS,
+      syncError,
       paidAt,
       createdAt: tx.created_at,
       planId: tx.plan_id,

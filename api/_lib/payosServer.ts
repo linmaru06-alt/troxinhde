@@ -1,8 +1,8 @@
 import { PayOS } from '@payos/node';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
+import { resolveSupabaseUrl } from './walletServer.js';
 
-const DEFAULT_SUPABASE_URL = 'https://nanhmbnpihlaojbwfebb.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_aIbyNWURIM1qwQG6g_bTUg_lukLkC4f';
 
 export const PAYOS_DEFAULT_RECEIVER = {
@@ -134,10 +134,7 @@ export async function buildPayOSQrDataUrl(payosRes: {
  * Ưu tiên SUPABASE_SERVICE_ROLE_KEY nếu có, fallback về SUPABASE_ANON_KEY.
  */
 export function getPayOSServerSupabase(): SupabaseClient {
-  const supabaseUrl =
-    sanitizeEnvValue(process.env.SUPABASE_URL) ||
-    sanitizeEnvValue(process.env.VITE_SUPABASE_URL) ||
-    DEFAULT_SUPABASE_URL;
+  const supabaseUrl = resolveSupabaseUrl();
 
   const serviceKey = sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const anonKey =
@@ -379,7 +376,7 @@ export async function syncPayOSOrderStatusIfNeeded(params: {
 }> {
   const { supabase, tx } = params;
 
-  if (tx.status !== 'pending') {
+  if (tx.status !== 'pending' && tx.status !== 'expired') {
     return { status: tx.status, syncedFromPayOS: false };
   }
 
@@ -443,20 +440,20 @@ export async function syncPayOSOrderStatusIfNeeded(params: {
 
     if (payosStatus === 'CANCELLED' || payosStatus === 'EXPIRED') {
       const mapped = payosStatus === 'CANCELLED' ? 'cancelled' : 'expired';
-      if (hasSupabaseServiceRoleKey()) {
+      if (tx.status === 'pending' && hasSupabaseServiceRoleKey()) {
         await getPayOSServerSupabase()
           .from('transactions')
           .update({ status: mapped })
           .eq('id', tx.id)
           .eq('status', 'pending');
       }
-      return { status: mapped, syncedFromPayOS: true };
+      return { status: mapped, syncedFromPayOS: tx.status !== mapped };
     }
 
     return { status: tx.status, syncedFromPayOS: false };
   } catch (err: any) {
-    // Nếu PayOS tạm nghẽn mạng hoặc đơn không tồn tại trên PayOS -> không làm crash polling
-    console.warn(`[PayOS Active Sync] Không thể truy vấn PayOS cho đơn #${rawNum}:`, err?.message);
-    return { status: tx.status, syncedFromPayOS: false };
+    const errMsg = err?.message || 'Lỗi kết nối khi đối soát PayOS.';
+    console.warn(`[PayOS Active Sync] Không thể truy vấn PayOS cho đơn #${rawNum}:`, errMsg);
+    return { status: tx.status, syncedFromPayOS: false, error: errMsg };
   }
 }

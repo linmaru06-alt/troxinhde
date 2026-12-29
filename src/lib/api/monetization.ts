@@ -45,6 +45,7 @@ export interface ServiceOrderStatusResponse {
   paidAt?: string | null;
   activatedAt?: string | null;
   expiresAt?: string | null;
+  syncError?: string;
   metadata?: Record<string, any>;
   order?: ServicePaymentOrder | null;
 }

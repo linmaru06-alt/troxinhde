@@ -77,9 +77,10 @@ export default async function handler(req: any, res: any) {
 
     let currentStatus = tx.status;
     let paidAt = tx.paid_at;
+    let syncError: string | undefined;
 
-    // Đối soát chủ động với PayOS API nếu đơn vẫn đang pending (đề phòng Webhook chậm/rớt mạng)
-    if (currentStatus === 'pending' && tx.payment_method === 'payos') {
+    // Đối soát chủ động với PayOS API nếu đơn vẫn đang pending/expired (đề phòng Webhook chậm/rớt mạng)
+    if ((currentStatus === 'pending' || currentStatus === 'expired') && tx.payment_method === 'payos') {
       const syncRes = await syncPayOSOrderStatusIfNeeded({
         supabase,
         tx: {
@@ -90,6 +91,9 @@ export default async function handler(req: any, res: any) {
       currentStatus = syncRes.status;
       if (syncRes.paidAt) {
         paidAt = syncRes.paidAt;
+      }
+      if (syncRes.error) {
+        syncError = syncRes.error;
       }
     }
 
@@ -197,6 +201,7 @@ export default async function handler(req: any, res: any) {
       paymentMethod: normalizedMethod,
       paidAt,
       expiresAt: resolvedExpiresAt,
+      syncError,
       metadata: meta,
       order: {
         id: tx.id,

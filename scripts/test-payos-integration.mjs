@@ -273,6 +273,58 @@ async function runTests() {
     'Cả 3 API kiểm tra trạng thái đều đối soát chủ động trực tiếp với PayOS API khi đơn còn pending.'
   );
 
+  // -------------------------------------------------------------------------
+  // TEST 7: Kiểm thử hồi quy lỗi "Invalid supabaseUrl" trên Vercel & đồng bộ syncError
+  // -------------------------------------------------------------------------
+  console.log('\nTest 7: Kiểm thử hồi quy xác thực SUPABASE_URL & khôi phục đơn expired');
+
+  const { resolveSupabaseUrl } = await import('../api/_lib/walletServer.ts');
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevViteUrl = process.env.VITE_SUPABASE_URL;
+
+  try {
+    process.env.SUPABASE_URL = 'nanhmbnpihlaojbwfebb.supabase.co';
+    process.env.VITE_SUPABASE_URL = '';
+    const resolvedBare = resolveSupabaseUrl();
+    assert(
+      resolvedBare === 'https://nanhmbnpihlaojbwfebb.supabase.co',
+      'resolveSupabaseUrl tự thêm https:// khi biến môi trường thiếu giao thức.'
+    );
+
+    process.env.SUPABASE_URL = 'SUPABASE_URL_BROKEN_VALUE';
+    process.env.VITE_SUPABASE_URL = 'not-a-valid-url';
+    const resolvedFallback = resolveSupabaseUrl();
+    assert(
+      resolvedFallback === 'https://nanhmbnpihlaojbwfebb.supabase.co',
+      'resolveSupabaseUrl bỏ qua URL sai định dạng và fallback về URL Supabase chuẩn.'
+    );
+
+    process.env.SUPABASE_URL = '  "https://nanhmbnpihlaojbwfebb.supabase.co/"  ';
+    const resolvedClean = resolveSupabaseUrl();
+    assert(
+      resolvedClean === 'https://nanhmbnpihlaojbwfebb.supabase.co',
+      'resolveSupabaseUrl làm sạch khoảng trắng, dấu nháy và dấu / thừa.'
+    );
+  } finally {
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevViteUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+    else process.env.VITE_SUPABASE_URL = prevViteUrl;
+  }
+
+  assert(
+    payosServerSrc.includes("import { resolveSupabaseUrl } from './walletServer.js'") &&
+      payosServerSrc.includes('const supabaseUrl = resolveSupabaseUrl();'),
+    'payosServer.ts dùng resolveSupabaseUrl() chuẩn thay vì đọc thô process.env.SUPABASE_URL.'
+  );
+  assert(
+    payosServerSrc.includes("tx.status !== 'pending' && tx.status !== 'expired'") &&
+      topupStatusSrc.includes('syncError') &&
+      serviceStatusSrc.includes('syncError') &&
+      orderStatusSrc.includes('syncError'),
+    'Cả 3 API trạng thái hỗ trợ khôi phục đơn expired đã trả tiền và trả về syncError rõ ràng.'
+  );
+
   console.log('\n======================================================================');
   console.log(`  KẾT QUẢ: ${passCount} PASSED, ${failCount} FAILED`);
   console.log('======================================================================\n');

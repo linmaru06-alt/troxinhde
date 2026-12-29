@@ -84,6 +84,8 @@ export function useWalletTopup() {
   const navigateToStep = useCallback(
     (nextStep: TopupWizardStep, options?: { replace?: boolean; orderCode?: string | null }) => {
       const nextParams = new URLSearchParams(searchParams);
+      // Dọn các query param phụ do PayOS redirect đính kèm khi chuyển bước
+      ['code', 'id', 'cancel', 'status', 'orderCode'].forEach((k) => nextParams.delete(k));
       const paramValue = stepToParam(nextStep);
       if (!paramValue) {
         nextParams.delete('buoc');
@@ -174,17 +176,24 @@ export function useWalletTopup() {
         }
         if (res.status === 'paid' || res.status === 'success') {
           if (res.wallet) {
+            queryClient.setQueryData(['wallet', userId], res.wallet);
             syncWalletFromServer(res.wallet as any);
           }
+          setOrderError(null);
           refreshWalletData();
           if (step !== 'success') {
             navigateToStep('success', { replace: true, orderCode: res.orderCode });
           }
         } else if (res.status === 'expired' || res.status === 'cancelled') {
           navigateToStep('expired', { replace: true });
-        } else if (step === 'success') {
-          // Đơn vẫn đang pending — quay về Bước 3 để tiếp tục đối soát thật với PayOS
-          navigateToStep(3, { replace: true, orderCode: res.orderCode });
+        } else {
+          if (res.syncError) {
+            setOrderError(res.syncError);
+          }
+          if (step === 'success') {
+            // Đơn vẫn đang pending — quay về Bước 3 để tiếp tục đối soát thật với PayOS
+            navigateToStep(3, { replace: true, orderCode: res.orderCode });
+          }
         }
       })
       .catch((err) => {
@@ -198,7 +207,7 @@ export function useWalletTopup() {
     return () => {
       cancelled = true;
     };
-  }, [step, orderParam, activeOrder, userId, navigateToStep]);
+  }, [step, orderParam, activeOrder, userId, queryClient, syncWalletFromServer, refreshWalletData, navigateToStep]);
 
   // Mutation: Tạo đơn nạp Xu phía Server (Vercel API -> Supabase pending)
   const createOrderMutation = useMutation({
@@ -266,15 +275,21 @@ export function useWalletTopup() {
         if (res.status === 'paid' || res.status === 'success') {
           stopped = true;
           if (res.wallet) {
+            queryClient.setQueryData(['wallet', userId], res.wallet);
             syncWalletFromServer(res.wallet as any);
           }
+          setOrderError(null);
           await handleOrderPaid(activeOrder.orderCode, activeOrder.totalXu);
         } else if (res.status === 'expired' || res.status === 'cancelled') {
           stopped = true;
           navigateToStep('expired', { replace: true });
+        } else if (res.syncError) {
+          setOrderError(res.syncError);
         }
-      } catch {
-        // Bỏ qua lỗi mạng tạm thời trong chu kỳ polling tự động
+      } catch (err: any) {
+        if (!stopped && err?.message) {
+          console.warn('[useWalletTopup] Poll warning:', err.message);
+        }
       }
     };
 
@@ -313,7 +328,7 @@ export function useWalletTopup() {
         supabase.removeChannel(channel);
       }
     };
-  }, [step, activeOrder, userId, handleOrderPaid, navigateToStep]);
+  }, [step, activeOrder, userId, queryClient, syncWalletFromServer, handleOrderPaid, navigateToStep]);
 
   // Nút "Kiểm tra lại trạng thái" (Read-only từ server)
   const recheckStatus = useCallback(async () => {
@@ -324,12 +339,16 @@ export function useWalletTopup() {
       const res = await getWalletTopupStatus(activeOrder.orderCode);
       if (res.status === 'paid' || res.status === 'success') {
         if (res.wallet) {
+          queryClient.setQueryData(['wallet', userId], res.wallet);
           syncWalletFromServer(res.wallet as any);
         }
         await handleOrderPaid(activeOrder.orderCode, activeOrder.totalXu);
       } else if (res.status === 'expired' || res.status === 'cancelled') {
         navigateToStep('expired', { replace: true });
         showToast('Đơn nạp đã hết hạn hoặc bị hủy', 'Vui lòng tạo mã QR mới để tiếp tục.', 'warning');
+      } else if (res.syncError) {
+        setOrderError(res.syncError);
+        showToast('Lỗi đối soát PayOS', res.syncError, 'error');
       } else {
         showToast(
           'Đang chờ PayOS xác nhận đủ tiền',
@@ -344,7 +363,7 @@ export function useWalletTopup() {
     } finally {
       setIsCheckingStatus(false);
     }
-  }, [activeOrder, handleOrderPaid, navigateToStep, showToast]);
+  }, [activeOrder, userId, queryClient, syncWalletFromServer, handleOrderPaid, navigateToStep, showToast]);
 
   // Nút xác nhận dành riêng cho Demo Sandbox
   const confirmDemoTopup = useCallback(async () => {

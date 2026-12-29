@@ -78,6 +78,7 @@ export interface WalletTopupStatusResponse {
   paymentMethod: WalletTopupMethod;
   paidAt?: string | null;
   expiresAt?: string | null;
+  syncError?: string;
   metadata?: {
     real_xu?: number;
     bonus_xu?: number;

@@ -36,6 +36,7 @@ export interface PayOSOrderStatusResult {
   status: 'pending' | 'paid' | 'success' | 'failed' | 'cancelled' | 'expired';
   isPaid: boolean;
   syncedFromPayOS?: boolean;
+  syncError?: string;
   paidAt?: string | null;
   createdAt?: string;
   planId?: string | null;
