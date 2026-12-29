@@ -28,7 +28,7 @@ export const AdminAuditLogsPage: React.FC = () => {
   const fetchLogs = async () => {
     setIsLoading(true);
     try {
-      const data = currentUser?.isDemoAccount ? [] : await getAuditLogs();
+      const data = await getAuditLogs();
       setLogs(data);
     } catch (err) {
       console.warn('[Audit Logs Page] Lỗi tải logs:', err);
@@ -60,7 +60,7 @@ export const AdminAuditLogsPage: React.FC = () => {
       <DashboardSidebar role="admin" />
 
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 overflow-y-auto">
-        {currentUser?.isDemoAccount && <p role="status">Tài khoản demo không được xem dữ liệu riêng tư trong mục này.</p>}
+        {currentUser?.isDemoAccount && <p role="status">Dữ liệu mô phỏng trong phiên demo.</p>}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight flex items-center gap-2">

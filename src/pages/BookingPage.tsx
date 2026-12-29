@@ -1,3 +1,4 @@
+import { sharedVisit } from '../demo/sharedVisit';
 import { isPublicRoom } from '../lib/roomSearch';
 import { resolveUserIdToUuid } from '../lib/api/messages';
 import { timeSlots, futureVisit, useVisitClock, expiredVisit, vietnamDay } from '../lib/viewingSlots';
@@ -90,7 +91,8 @@ export const BookingPage: React.FC = () => {
           if (error) {
             throw error;
           } else {
-            setCloudBookings(data || []);
+            const visit=sharedVisit(currentUser);
+            setCloudBookings(visit ? [visit.row,...(data||[])] : data || []);
           }
         }
       } catch (err) {
@@ -150,7 +152,10 @@ export const BookingPage: React.FC = () => {
   // TRỤ CỘT 4: Xử lý hủy lịch hẹn bằng Máy Trạng Thái FSM & Audit Log
   const handleCancelBooking = async (bookingId: string) => {
     try {
-      const res = await transitionBookingStatus({
+      const visit=sharedVisit(currentUser);
+      const res = bookingId.startsWith('demo-visit-')
+        ? (visit?.row.id===bookingId ? visit.respond(false) : {success:false,error:'Lịch mẫu đã hết hạn'})
+        : await transitionBookingStatus({
         bookingId,
         nextStatus: 'cancelled_by_renter',
         actorId: currentUser?.id,
@@ -173,7 +178,10 @@ export const BookingPage: React.FC = () => {
   const handleRespondToReschedule = async (bookingId: string, accept: boolean, proposedTime?: string) => {
     try {
       const nextStatus = accept ? 'confirmed' : 'cancelled_by_renter';
-      const res = await transitionBookingStatus({
+      const visit=sharedVisit(currentUser);
+      const res = bookingId.startsWith('demo-visit-')
+        ? (visit?.row.id===bookingId ? visit.respond(accept) : {success:false,error:'Lịch mẫu đã hết hạn'})
+        : await transitionBookingStatus({
         bookingId,
         nextStatus,
         actorId: currentUser?.id,

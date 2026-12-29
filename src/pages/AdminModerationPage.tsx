@@ -107,7 +107,7 @@ export const AdminModerationPage: React.FC = () => {
       const [r, b, o, rep, m] = await Promise.all([
         getAllRoomsAdmin(),
         getAllBuildingsAdmin(),
-        currentUser?.isDemoAccount ? [] : getPendingOwnerApplications(),
+        getPendingOwnerApplications(),
         getReportsAdmin(),
         getAllMarketplaceItemsAdmin(),
       ]);
@@ -154,7 +154,7 @@ export const AdminModerationPage: React.FC = () => {
     }
   };
 
-  const canApprove = inspectingRoom?.moderation_status === 'pending' && !currentUser?.isDemoAccount;
+  const canApprove = inspectingRoom?.moderation_status === 'pending';
   const isChecklistComplete = checkedItems.length === MODERATION_CHECKLIST.length;
 
   // 1. Phê duyệt phòng
@@ -267,7 +267,7 @@ export const AdminModerationPage: React.FC = () => {
       onConfirm: async (reason: string) => {
         try {
           await rejectOwnerAppApi(app.id, app.user_id, reason, currentUser);
-          useAppStore.getState().rejectOwnerApplication(app.id, reason);
+          if (!currentUser?.isDemoAccount) useAppStore.getState().rejectOwnerApplication(app.id, reason);
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
           showToast('Đã từ chối đơn đăng ký!', 'Đã gửi thông báo từ chối tới chủ trọ.', 'info');
           fetchData();
@@ -290,7 +290,7 @@ export const AdminModerationPage: React.FC = () => {
       onConfirm: async (reason: string) => {
         try {
           await requestOwnerAppInfoApi(app.id, app.user_id, reason, currentUser);
-          useAppStore.getState().requestInfoOwnerApplication(app.id, reason);
+          if (!currentUser?.isDemoAccount) useAppStore.getState().requestInfoOwnerApplication(app.id, reason);
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
           showToast('Đã gửi yêu cầu bổ sung!', 'Đã gửi thông báo yêu cầu cập nhật hồ sơ tới người dùng.', 'info');
           fetchData();
@@ -338,7 +338,7 @@ export const AdminModerationPage: React.FC = () => {
   const allMergedMarketplaceItems = useMemo(() => {
     const map = new Map<string, any>();
     adminMarketplaceItems.forEach((item: any) => map.set(item.id, item));
-    marketplaceItems.forEach((item: any) => {
+    if (!currentUser?.isDemoAccount) marketplaceItems.forEach((item: any) => {
       const existing = map.get(item.id);
       map.set(item.id, { ...existing, ...item });
     });
@@ -1358,7 +1358,7 @@ export const AdminModerationPage: React.FC = () => {
                   onClick={() => handleApproveRoom(inspectingRoom.id)}
                 >
                   <Check className="w-4 h-4 mr-1" />
-                  {!canApprove ? (currentUser?.isDemoAccount ? 'Demo chỉ xem' : 'Không chờ duyệt') : isChecklistComplete ? 'Phê duyệt & Xuất bản' : 'Cần hoàn thành Checklist'}
+                  {!canApprove ? 'Không chờ duyệt' : isChecklistComplete ? 'Phê duyệt & Xuất bản' : 'Cần hoàn thành Checklist'}
                 </Button>
               </div>
             </div>

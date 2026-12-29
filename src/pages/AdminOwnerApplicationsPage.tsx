@@ -1,3 +1,4 @@
+import {sandbox} from '../demo/admin';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -60,7 +61,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      setApplications(currentUser?.isDemoAccount ? [] : await getAllOwnerApplicationsAdmin());
+      setApplications(currentUser?.isDemoAccount ? sandbox().apps as unknown as OwnerApplication[] : await getAllOwnerApplicationsAdmin());
     } catch (err) {
       console.warn('[AdminOwnerApplicationsPage] Lỗi tải dữ liệu cloud:', err);
       setApplications([]);
@@ -72,9 +73,8 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
   useEffect(() => {
     loadData();
 
-    if (!isSupabaseConfigured) return;
+    if (currentUser?.isDemoAccount || !isSupabaseConfigured) return;
 
-    if (currentUser?.isDemoAccount) return;
     const channel = supabase
       .channel('admin_owner_applications_realtime')
       .on(
@@ -114,14 +114,10 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
       const userId = app?.userId || id;
 
       // 1. Cập nhật trên Supabase Cloud
-      try {
-        await approveOwnerApplicationCloud(id, userId, currentUser);
-      } catch (cloudErr) {
-        console.warn('[Admin] Lỗi cập nhật cloud, tiếp tục cập nhật store:', cloudErr);
-      }
+      await approveOwnerApplicationCloud(id, userId, currentUser);
 
       // 2. Cập nhật Store cục bộ
-      approveOwnerApplication(id);
+      if (!currentUser?.isDemoAccount) approveOwnerApplication(id);
 
       // 3. Cập nhật state trang hiện tại
       setApplications((prev) =>
@@ -149,14 +145,10 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
     setIsProcessing(true);
     try {
       // 1. Cập nhật trên Supabase Cloud
-      try {
-        await rejectOwnerApplicationCloud(selectedApp.id, selectedApp.userId, finalReason, currentUser);
-      } catch (cloudErr) {
-        console.warn('[Admin] Lỗi cập nhật cloud, tiếp tục cập nhật store:', cloudErr);
-      }
+      await rejectOwnerApplicationCloud(selectedApp.id, selectedApp.userId, finalReason, currentUser);
 
       // 2. Cập nhật Store cục bộ
-      rejectOwnerApplication(selectedApp.id, finalReason);
+      if (!currentUser?.isDemoAccount) rejectOwnerApplication(selectedApp.id, finalReason);
 
       // 3. Cập nhật state trang hiện tại
       setApplications((prev) =>
@@ -187,14 +179,10 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
     setIsProcessing(true);
     try {
       // 1. Cập nhật trên Supabase Cloud
-      try {
-        await requestOwnerApplicationInfoCloud(selectedApp.id, selectedApp.userId, finalReason, currentUser);
-      } catch (cloudErr) {
-        console.warn('[Admin] Lỗi cập nhật cloud, tiếp tục cập nhật store:', cloudErr);
-      }
+      await requestOwnerApplicationInfoCloud(selectedApp.id, selectedApp.userId, finalReason, currentUser);
 
       // 2. Cập nhật Store cục bộ
-      requestInfoOwnerApplication(selectedApp.id, finalReason);
+      if (!currentUser?.isDemoAccount) requestInfoOwnerApplication(selectedApp.id, finalReason);
 
       // 3. Cập nhật state trang hiện tại
       setApplications((prev) =>
@@ -222,7 +210,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
       <DashboardSidebar role="admin" />
 
       <main className="flex-1 p-4 sm:p-8 max-w-6xl space-y-6 overflow-y-auto">
-        {currentUser?.isDemoAccount && <p role="status">Tài khoản demo không được xem dữ liệu riêng tư trong mục này.</p>}
+        {currentUser?.isDemoAccount && <p role="status">Dữ liệu mô phỏng trong phiên demo.</p>}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">

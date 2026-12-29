@@ -90,7 +90,7 @@ export const AdminReportsPage: React.FC = () => {
   useEffect(() => {
     fetchReports();
 
-    if (!isSupabaseConfigured) return;
+    if (currentUser?.isDemoAccount || !isSupabaseConfigured) return;
 
     const channel = supabase
       .channel('admin_reports_realtime_channel')

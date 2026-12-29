@@ -29,7 +29,7 @@ export const AdminBookingsPage: React.FC = () => {
   const [search, setSearch] = useState<string>('');
 
   const fetchBookings = async () => {
-    if (demo) { setIsLoading(false); return; }
+
     setFailed(false);
     setIsLoading(true);
     try {
@@ -138,8 +138,8 @@ export const AdminBookingsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {demo || failed || isLoading ? (
-                  <tr><td colSpan={8} className="p-6 text-center" role="status">{demo ? 'Admin demo không có quyền xem lịch cá nhân. Hãy đăng nhập bằng tài khoản quản trị thật.' : failed ? 'Không tải được lịch hẹn. Kiểm tra quyền truy cập và thử làm mới.' : 'Đang tải lịch…'}</td></tr>
+                {failed || isLoading ? (
+                  <tr><td colSpan={8} className="p-6 text-center" role="status">{failed ? 'Không tải được lịch hẹn. Kiểm tra quyền truy cập và thử làm mới.' : 'Đang tải lịch…'}</td></tr>
                 ) : filteredBookings.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-gray-400">

@@ -56,6 +56,17 @@ def test(t):
     t.goto(base+"/chu-tro/van-hanh")
     t.wait_for_url("**/dang-nhap?*")
     t.get_by_role("button", name="Chủ trọ", exact=True).click()
+    t.wait_for_url("**/chu-tro/van-hanh")
+    t.locator("main.ops").wait_for()
+    t.wait_for_timeout(1200)
+    # Only the intercepted PostgreSQL fixture is exercised here. The one-tap demo uses a separate in-memory portfolio.
+    t.evaluate("""() => {
+      const key = "troxinh_storage_v4";
+      const store = JSON.parse(localStorage.getItem(key));
+      store.state.currentUser = {...store.state.currentUser, id:"demo_owner_uuid", firebaseUid:"demo_owner_uuid", email:"owner@example.test", isDemoAccount:false};
+      localStorage.setItem(key, JSON.stringify(store));
+    }""")
+    t.reload()
     main = t.locator("main.ops")
 
     def fit():

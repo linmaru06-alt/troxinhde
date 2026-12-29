@@ -214,8 +214,8 @@ export function generate(u: User) {
         roomId: id,
         roomTitle: room.title,
         roomNumber: id,
-        renterId: "demo-guest-" + id,
-        renterName: ["Mai Anh", "Thu Hà", "Ngọc Linh"][r.building],
+        renterId: bookings.length ? "demo-guest-" + id : "00000000-0000-0000-0000-000000000003",
+        renterName: bookings.length===0 ? "Nguyễn Văn An" : ["Mai Anh", "Thu Hà", "Ngọc Linh"][r.building],
         renterPhone: "DEMO-" + id,
         ownerId: owner,
         date: dayVN(Date.now() + 86400000),
@@ -305,9 +305,11 @@ export function generate(u: User) {
   };
 }
 export type Data = ReturnType<typeof generate>;
-const key = "tx-owner-native-v1";
+export const ownerSampleKey = "tx-owner-native-v1";
+const key = ownerSampleKey;
 let current: Data | undefined;
 const listeners = new Set<() => void>();
+export function resetSampleCache() { current = undefined; }
 function subscribe(fn: () => void) {
   listeners.add(fn);
   return () => {
@@ -379,7 +381,7 @@ export function useOwnerData() {
       write((x) => {
         const id = "demo-" + crypto.randomUUID();
         x.rooms.push({
-          ...input,
+          ...input, status: "Chờ duyệt",
           id,
           views: 0,
           savedCount: 0,

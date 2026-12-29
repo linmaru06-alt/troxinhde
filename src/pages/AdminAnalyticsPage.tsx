@@ -67,12 +67,13 @@ export const AdminAnalyticsPage: React.FC = () => {
       const [m, r, a] = await Promise.all([
         getAdminMetrics('all', currentUser?.isDemoAccount),
         getAllRoomsAdmin(),
-        currentUser?.isDemoAccount ? [] : getAuditLogs(),
+        getAuditLogs(),
       ]);
       setMetrics(m);
       setRooms(r);
       setAuditLogs(a);
     } catch (err) {
+      showToast('Không tải được thống kê', 'Kiểm tra quyền truy cập và thử lại.', 'error');
       console.warn('[Admin Analytics] Lỗi nạp thống kê:', err);
     } finally {
       setIsLoading(false);

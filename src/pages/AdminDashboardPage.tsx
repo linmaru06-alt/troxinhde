@@ -102,9 +102,9 @@ export const AdminDashboardPage: React.FC = () => {
       const [m, rooms, owners, reports, audits] = await Promise.all([
         getAdminMetrics(activeFilter, currentUser?.isDemoAccount),
         getPendingRooms(),
-        currentUser?.isDemoAccount ? [] : getPendingOwnerApplications(),
+        getPendingOwnerApplications(),
         getReportsAdmin(),
-        currentUser?.isDemoAccount ? [] : getAuditLogs(),
+        getAuditLogs(),
       ]);
       setMetrics({
         ...m,
@@ -113,6 +113,7 @@ export const AdminDashboardPage: React.FC = () => {
       setPendingRoomsList(rooms);
       setPendingOwnerAppsList(owners);
       setReportsList(reports);
+      setSelectedTask(null);
       setTotalAuditCount(audits.length);
       setRecentAuditLogs(audits.slice(0, 15));
 
@@ -204,10 +205,8 @@ export const AdminDashboardPage: React.FC = () => {
         await approveRoomApi(selectedTask.data.id, currentUser);
         showToast(`Đã duyệt phòng thành công!`, 'success');
       } else if (selectedTask.type === 'owner') {
-        try {
-          await approveOwnerAppApi(selectedTask.data.id, selectedTask.data.user_id, currentUser);
-        } catch (e) {}
-        useAppStore.getState().approveOwnerApplication(selectedTask.data.id);
+        await approveOwnerAppApi(selectedTask.data.id, selectedTask.data.user_id, currentUser);
+        if (!currentUser?.isDemoAccount) useAppStore.getState().approveOwnerApplication(selectedTask.data.id);
         showToast(`Đã nâng cấp đối tác Chủ trọ thành công!`, 'success');
       } else if (selectedTask.type === 'report') {
         await resolveReportApi(selectedTask.data.id, 'dismiss', 'Admin bỏ qua báo cáo hợp lệ', currentUser);
@@ -244,10 +243,8 @@ export const AdminDashboardPage: React.FC = () => {
         description: 'Hồ sơ chủ trọ này sẽ bị từ chối. Người dùng sẽ nhận được thông báo để bổ sung giấy tờ CCCD/Pháp lý hợp lệ.',
         entityName: selectedTask.data.building_name,
         onConfirm: async (reason: string) => {
-          try {
-            await rejectOwnerAppApi(selectedTask.data.id, selectedTask.data.user_id, reason, currentUser);
-          } catch (e) {}
-          useAppStore.getState().rejectOwnerApplication(selectedTask.data.id, reason);
+          await rejectOwnerAppApi(selectedTask.data.id, selectedTask.data.user_id, reason, currentUser);
+          if (!currentUser?.isDemoAccount) useAppStore.getState().rejectOwnerApplication(selectedTask.data.id, reason);
           setConfirmModalState((prev) => ({ ...prev, isOpen: false }));
           showToast('Đã từ chối đơn đăng ký chủ trọ', 'info');
           loadDashboardData();
@@ -281,10 +278,8 @@ export const AdminDashboardPage: React.FC = () => {
       confirmText: 'Gửi yêu cầu bổ sung',
       entityName: selectedTask.data.building_name,
       onConfirm: async (reason: string) => {
-        try {
-          await requestOwnerAppInfoApi(selectedTask.data.id, selectedTask.data.user_id, reason, currentUser);
-        } catch (e) {}
-        useAppStore.getState().requestInfoOwnerApplication(selectedTask.data.id, reason);
+        await requestOwnerAppInfoApi(selectedTask.data.id, selectedTask.data.user_id, reason, currentUser);
+        if (!currentUser?.isDemoAccount) useAppStore.getState().requestInfoOwnerApplication(selectedTask.data.id, reason);
         setConfirmModalState((prev) => ({ ...prev, isOpen: false }));
         showToast('Đã gửi yêu cầu bổ sung thông tin cho người dùng', 'info');
         loadDashboardData();

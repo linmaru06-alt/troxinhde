@@ -7,6 +7,7 @@ const suites = [
   'test-stabilization-db.mjs',
   'test-stabilization-db.mjs --056',
   'test-admin-reports.mjs',
+  'test-finance62.mjs',
   'test-auto-approve-listings.mjs',
   'test-chat-inbox-system.mjs',
   'test-clickjacking-defense.mjs',

@@ -1,3 +1,6 @@
+import {expiredVisit} from '../viewingSlots';
+import {demoAdmin,sandbox} from '../../demo/admin';
+import {isPublicRoom} from '../roomSearch';
 import { supabase, isSupabaseConfigured } from '../supabase';
 import { AuditLog, AdminMetrics, User } from '../../types';
 import {
@@ -24,6 +27,7 @@ export async function logAdminAudit(params: {
   reason?: string;
   admin?: User | null;
 }) {
+  if (demoAdmin()) { sandbox().log(params.action,params.entity_type,params.entity_id||'',params.reason); return; }
   const { action, entity_type, entity_id, data_before, data_after, reason, admin } = params;
 
   const logEntry: Omit<AuditLog, 'id'> & { id?: string } = {
@@ -70,6 +74,7 @@ export async function logAdminAudit(params: {
  * Lấy danh sách Audit Logs (từ Supabase thật hoặc cache local)
  */
 export async function getAuditLogs(): Promise<AuditLog[]> {
+  if (demoAdmin()) return sandbox().logs;
   if (isSupabaseConfigured) {
     try {
       const { data, error } = await supabase
@@ -96,23 +101,6 @@ export async function getAdminMetrics(
   timeFilter: 'today' | '7days' | '30days' | 'all' = 'all',
   demo = false
 ): Promise<AdminMetrics> {
-  const fallback: AdminMetrics = {
-    bookingsUnavailable: true,
-    totalRooms: 0,
-    pendingRooms: 0,
-    approvedRooms: 0,
-    rejectedRooms: 0,
-    totalUsers: 0,
-    totalOwners: 0,
-    pendingOwnerApps: 0,
-    totalReports: 0,
-    pendingReports: 0,
-    totalBookings: 0,
-    pendingBookings: 0,
-  };
-
-  if (!isSupabaseConfigured) return fallback;
-
   // Tính mốc thời gian cho bộ lọc
   const getFromDate = (): string | null => {
     const now = new Date();
@@ -128,14 +116,15 @@ export async function getAdminMetrics(
     return null;
   };
   const fromDate = getFromDate();
+  if (demo || demoAdmin()) return sandbox().metrics(fromDate);
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   try {
-    // Rooms: luôn lấy tổng hệ thống (không filter thời gian cho tổng phòng)
-    let roomsQuery = supabase.from('rooms').select('id, moderation_status, status, created_at');
-    let profilesQuery = supabase.from('profiles').select('id, role, created_at');
+    let roomsQuery = supabase.from('rooms').select('id,name,moderation_status,status,created_at,expires_at,availability_status');
+    let profilesQuery = supabase.from('profiles').select('id,app_role,role,created_at');
     let ownerAppsQuery = supabase.from('owner_applications').select('id, status, created_at');
     let reportsQuery = supabase.from('reports').select('id, status, created_at');
-    let bookingsQuery = supabase.from('viewing_requests').select('id, status, created_at');
+    let bookingsQuery = supabase.from('viewing_requests').select('id,status,created_at,requested_date,requested_time,owner_response_note');
 
     // Khi có bộ lọc thời gian, chỉ áp dụng cho rooms/reports/bookings mới tạo trong kỳ
     if (fromDate) {
@@ -147,37 +136,24 @@ export async function getAdminMetrics(
     const [roomsRes, profilesRes, ownerAppsRes, reportsRes, bookingsRes] = await Promise.all([
       roomsQuery,
       profilesQuery,
-      demo ? null : ownerAppsQuery,
+      ownerAppsQuery,
       reportsQuery,
-      demo ? null : bookingsQuery,
+      bookingsQuery,
     ]);
 
+    for (const res of [roomsRes,profilesRes,ownerAppsRes,reportsRes]) if(res?.error) throw res.error;
     const rooms = roomsRes.data || [];
     const profiles = profilesRes.data || [];
     const ownerApps = ownerAppsRes?.data || [];
     const reports = reportsRes.data || [];
     const bookings = bookingsRes?.data || [];
 
-    // Tính pendingOwnerApps từ Cloud và Local Store
-    let pendingOwnerCount = ownerApps.filter((a) => a.status === 'pending').length;
-    let totalOwnerCount = profiles.filter((p) => p.role === 'owner').length;
-    try {
-      const raw = localStorage.getItem('troxinh-storage');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const storeApps = parsed?.state?.ownerApplications || [];
-        const localPendingCount = storeApps.filter((a: any) => a.status === 'pending').length;
-        pendingOwnerCount = Math.max(pendingOwnerCount, localPendingCount);
-        if (parsed?.state?.currentUser?.role === 'owner' && totalOwnerCount === 0) {
-          totalOwnerCount = 1;
-        }
-      }
-    } catch (e) {}
-
+    const pendingOwnerCount = ownerApps.filter(a=>a.status==='pending').length;
+    const totalOwnerCount = profiles.filter(p=>(p.app_role||p.role)==='owner').length;
     return {
       totalRooms: rooms.length,
       pendingRooms: rooms.filter((r) => r.moderation_status === 'pending' || r.status === 'Chờ duyệt').length,
-      approvedRooms: rooms.filter((r) => r.moderation_status === 'approved' || r.status === 'Còn trống').length,
+      approvedRooms: rooms.filter(isPublicRoom).length,
       rejectedRooms: rooms.filter((r) => r.moderation_status === 'rejected' || r.status === 'Bị từ chối').length,
 
       totalUsers: profiles.length,
@@ -189,11 +165,11 @@ export async function getAdminMetrics(
 
       bookingsUnavailable: !bookingsRes || !!bookingsRes.error,
       totalBookings: bookings.length,
-      pendingBookings: bookings.filter((b) => b.status === 'pending' || b.status === 'Chờ chủ trọ xác nhận').length,
+      pendingBookings: bookings.filter(b => (b.status === 'pending' || b.status === 'Chờ chủ trọ xác nhận') && !expiredVisit(b.status,b.requested_date,b.requested_time,b.owner_response_note,Date.now())).length,
     };
   } catch (err) {
     console.error('[Admin API] Lỗi tính toán admin metrics:', err);
-    return fallback;
+    throw err;
   }
 }
 
@@ -201,6 +177,7 @@ export async function getAdminMetrics(
  * Lấy danh sách phòng chờ duyệt
  */
 export async function getPendingRooms() {
+  if (demoAdmin()) return sandbox().rooms.filter(r=>r.moderation_status==='pending');
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
@@ -237,6 +214,7 @@ export async function getPendingRooms() {
  * Lấy toàn bộ phòng cho màn hình kiểm duyệt (có bộ lọc)
  */
 export async function getAllRoomsAdmin() {
+  if (demoAdmin()) return sandbox().rooms;
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
@@ -250,6 +228,8 @@ export async function getAllRoomsAdmin() {
       room_type,
       status,
       moderation_status,
+      expires_at,
+      availability_status,
       rejection_reason,
       amenities,
       description,
@@ -270,6 +250,7 @@ export async function getAllRoomsAdmin() {
  * Lấy danh sách tòa nhà cho Admin
  */
 export async function getAllBuildingsAdmin() {
+  if (demoAdmin()) return sandbox().blocks.map(b=>({...b,moderation_status:'approved'}));
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
@@ -291,7 +272,8 @@ export async function getAllBuildingsAdmin() {
  * Phê duyệt tòa nhà
  */
 export async function approveBuilding(buildingId: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) throw Error('Thao tác này cần tài khoản quản trị thật');
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { data: oldBuilding } = await supabase.from('buildings').select('*').eq('id', buildingId).single();
 
@@ -338,7 +320,8 @@ export async function approveBuilding(buildingId: string, admin?: User | null) {
  * Từ chối/yêu cầu bổ sung tòa nhà
  */
 export async function rejectBuilding(buildingId: string, reason: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) throw Error('Thao tác này cần tài khoản quản trị thật');
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { data: oldBuilding } = await supabase.from('buildings').select('*').eq('id', buildingId).single();
 
@@ -386,7 +369,8 @@ export async function rejectBuilding(buildingId: string, reason: string, admin?:
  * Phê duyệt phòng trọ
  */
 export async function approveRoom(roomId: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().room(roomId,'approved');
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   // Lấy dữ liệu cũ để ghi audit log
   const { data: oldRoom } = await supabase.from('rooms').select('*').eq('id', roomId).single();
@@ -440,7 +424,8 @@ export async function approveRoom(roomId: string, admin?: User | null) {
  * Từ chối tin đăng phòng
  */
 export async function rejectRoom(roomId: string, reason: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().room(roomId,'rejected',reason);
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { data: oldRoom } = await supabase.from('rooms').select('*').eq('id', roomId).single();
 
@@ -452,7 +437,7 @@ export async function rejectRoom(roomId: string, reason: string, admin?: User | 
       rejection_reason: reason,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', roomId);
+    .eq('id', roomId).eq('moderation_status','pending').select('id').single();
 
   if (error) throw error;
 
@@ -490,7 +475,8 @@ export async function rejectRoom(roomId: string, reason: string, admin?: User | 
  * Hạ tin phòng (chuyển sang trạng thái ẩn)
  */
 export async function hideRoom(roomId: string, reason: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().room(roomId,'hidden',reason);
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { data: oldRoom } = await supabase.from('rooms').select('*').eq('id', roomId).single();
 
@@ -501,7 +487,7 @@ export async function hideRoom(roomId: string, reason: string, admin?: User | nu
       rejection_reason: reason,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', roomId);
+    .eq('id', roomId).select('id').single();
 
   if (error) throw error;
 
@@ -522,6 +508,7 @@ export async function hideRoom(roomId: string, reason: string, admin?: User | nu
  * Lấy danh sách người dùng đầy đủ cho Admin
  */
 export async function getUsers(): Promise<User[]> {
+  if (demoAdmin()) return sandbox().users;
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
@@ -542,7 +529,7 @@ export async function getUsers(): Promise<User[]> {
       name: p.full_name || p.name || 'Người dùng Trọ Xinh',
       phone: p.phone || '',
       email: priv?.email || p.email || '',
-      role: (p.role || 'user') as any,
+      role: ((p.app_role || p.role)==='renter'?'user':p.app_role || p.role || 'user') as any,
       avatarUrl: p.avatar_url || '/images/user-avatar.jpg',
       verified: Boolean(p.verified),
       isBanned: Boolean(p.is_banned),
@@ -572,6 +559,7 @@ function assertAdminPermission(admin?: User | null) {
  * Khóa tài khoản người dùng vi phạm
  */
 export async function banUser(userId: string, reason: string, durationDays = 30, admin?: User | null) {
+  if (demoAdmin()) return sandbox().user(userId,true,reason);
   assertAdminPermission(admin);
 
   if (!reason || !reason.trim()) {
@@ -583,7 +571,7 @@ export async function banUser(userId: string, reason: string, durationDays = 30,
     throw new Error('Quản trị viên không thể tự khóa tài khoản của chính mình');
   }
 
-  if (!isSupabaseConfigured) return true;
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   // 2. Kiểm tra tài khoản đích có phải Admin không
   const { data: oldUser } = await supabase
@@ -627,7 +615,7 @@ export async function banUser(userId: string, reason: string, durationDays = 30,
       banned_until: bannedUntil,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', userId);
+    .eq('id', userId).select('id').single();
 
   if (error) {
     if (error.code === '42501' || error.message?.includes('42501') || error.message?.includes('permission denied')) {
@@ -667,6 +655,7 @@ export async function unbanUser(
   reasonOrAdmin: string | User | null = 'Mở khóa tài khoản',
   adminUser?: User | null,
 ) {
+  if (demoAdmin()) return sandbox().user(userId,false,'Mở khóa');
   let reason = 'Mở khóa tài khoản';
   let admin: User | null | undefined = adminUser;
 
@@ -682,7 +671,7 @@ export async function unbanUser(
     throw new Error('Ghi chú lý do mở khóa tài khoản là bắt buộc');
   }
 
-  if (!isSupabaseConfigured) return true;
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   try {
     const { data: rpcRes, error: rpcErr } = await supabase.rpc('admin_unban_user', {
@@ -711,7 +700,7 @@ export async function unbanUser(
       banned_until: null,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', userId);
+    .eq('id', userId).select('id').single();
 
   if (error) {
     if (error.code === '42501' || error.message?.includes('42501') || error.message?.includes('permission denied')) {
@@ -737,7 +726,8 @@ export async function unbanUser(
  * Đổi vai trò người dùng (chỉ cho phép nếu Admin là super_admin)
  */
 export async function changeUserRole(userId: string, newRole: 'user' | 'owner' | 'admin', admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) throw Error('Thao tác này cần tài khoản quản trị thật');
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { data: oldUser } = await supabase.from('profiles').select('role').eq('id', userId).single();
 
@@ -747,7 +737,7 @@ export async function changeUserRole(userId: string, newRole: 'user' | 'owner' |
       role: newRole,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', userId);
+    .eq('id', userId).select('id').single();
 
   if (error) throw error;
 
@@ -768,6 +758,7 @@ export async function changeUserRole(userId: string, newRole: 'user' | 'owner' |
  * Lấy danh sách đơn đăng ký chủ trọ chờ duyệt (kết hợp Supabase Cloud và Store)
  */
 export async function getPendingOwnerApplications() {
+  if (demoAdmin()) return sandbox().apps.filter(a=>a.status==='pending');
   const map = new Map<string, any>();
 
   // 1. Lấy trực tiếp từ Supabase Cloud (Single Source of Truth)
@@ -814,7 +805,8 @@ export async function getPendingOwnerApplications() {
  * Duyệt hồ sơ nâng cấp chủ trọ
  */
 export async function approveOwnerApplication(applicationId: string, userId: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().application(applicationId,'approved');
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { error } = await supabase.rpc('approve_owner_056', { p_application: applicationId, p_user: userId });
   if (error) throw error;
@@ -863,16 +855,18 @@ export async function rejectOwnerApplication(
   reason: string,
   admin?: User | null
 ) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().application(applicationId,'rejected',reason);
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
-  await supabase
+  const decision = await supabase
     .from('owner_applications')
     .update({
       status: 'rejected',
       rejection_reason: reason,
       reviewed_at: new Date().toISOString(),
     })
-    .eq('id', applicationId);
+    .eq('id', applicationId).in('status',['pending','needs_info']).select('id').single();
+  if(decision.error) throw decision.error;
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
   let profileUpdateQuery = supabase.from('profiles').update({
@@ -889,7 +883,7 @@ export async function rejectOwnerApplication(
   const { error } = await profileUpdateQuery;
 
   if (error) {
-    console.warn('[Admin API] Cảnh báo cập nhật trạng thái rejected trên profiles:', error);
+    throw error;
   }
 
   await logAdminAudit({
@@ -936,16 +930,18 @@ export async function requestOwnerApplicationInfo(
   reason: string,
   admin?: User | null
 ) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().application(applicationId,'needs_info',reason);
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
-  await supabase
+  const decision = await supabase
     .from('owner_applications')
     .update({
       status: 'needs_info',
       rejection_reason: reason,
       reviewed_at: new Date().toISOString(),
     })
-    .eq('id', applicationId);
+    .eq('id', applicationId).in('status',['pending','needs_info']).select('id').single();
+  if(decision.error) throw decision.error;
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
   let profileUpdateQuery = supabase.from('profiles').update({
@@ -961,7 +957,7 @@ export async function requestOwnerApplicationInfo(
   }
   const { error } = await profileUpdateQuery;
   if (error) {
-    console.warn('[Admin API] Cảnh báo cập nhật trạng thái needs_info trên profiles:', error);
+    throw error;
   }
 
   await logAdminAudit({
@@ -999,6 +995,7 @@ export async function requestOwnerApplicationInfo(
  * Lấy danh sách báo cáo vi phạm (Reports)
  */
 export async function getReportsAdmin() {
+  if (demoAdmin()) return sandbox().reports.filter(r=>r.status==='pending');
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
@@ -1022,9 +1019,14 @@ export async function resolveReport(
   adminNotes: string,
   admin?: User | null
 ) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) return sandbox().report(reportId,action,adminNotes);
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
-  const { data: report } = await supabase.from('reports').select('*').eq('id', reportId).single();
+  const { data: report, error: readError } = await supabase.from('reports').select('*').eq('id', reportId).single();
+  if (readError) throw readError;
+  if (action==='hide_listing' && report.target_type==='tin_dang') {
+    return hideReportedListing({targetType:'tin_dang',targetId:report.target_id,adminNotes,admin});
+  }
 
   const newStatus = action === 'dismiss' ? 'dismissed' : 'resolved';
 
@@ -1035,7 +1037,7 @@ export async function resolveReport(
       admin_notes: adminNotes,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', reportId);
+    .eq('id', reportId).eq('status','pending').select('id').single();
 
   if (error) throw error;
 
@@ -1068,6 +1070,7 @@ export async function getGroupedReportsAdmin(filters?: {
   status?: string;
   targetType?: string;
 }): Promise<GroupedReportItem[]> {
+  if (demoAdmin()) return groupReportsByTarget(sandbox().reports as ReportRecord[]);
   let reports: ReportRecord[] = [];
 
   if (isSupabaseConfigured) {
@@ -1246,6 +1249,7 @@ export async function hideReportedListing(params: {
   adminNotes: string;
   admin?: User | null;
 }): Promise<boolean> {
+  if (demoAdmin()) return sandbox().report(params.targetId,'hide_listing',params.adminNotes);
   const { targetType, targetId, adminNotes, admin } = params;
   assertAdminPermission(admin);
 
@@ -1367,6 +1371,7 @@ export async function restoreReportedListing(params: {
   adminNotes: string;
   admin?: User | null;
 }): Promise<boolean> {
+  if (demoAdmin()) return sandbox().report(params.targetId,'restore',params.adminNotes);
   const { targetType, targetId, adminNotes, admin } = params;
   assertAdminPermission(admin);
 
@@ -1489,6 +1494,7 @@ export async function banReportedUser(params: {
   durationDays?: number;
   admin?: User | null;
 }): Promise<boolean> {
+  if (demoAdmin()) return sandbox().user(params.userId,true,params.adminNotes);
   const { userId, targetId, adminNotes, durationDays = 30, admin } = params;
   assertAdminPermission(admin);
 
@@ -1556,6 +1562,7 @@ export async function unbanReportedUser(params: {
   adminNotes: string;
   admin?: User | null;
 }): Promise<boolean> {
+  if (demoAdmin()) return sandbox().user(params.userId,false,params.adminNotes);
   const { userId, adminNotes, admin } = params;
   assertAdminPermission(admin);
 
@@ -1586,6 +1593,7 @@ export async function dismissReportsGroup(params: {
   adminNotes: string;
   admin?: User | null;
 }): Promise<boolean> {
+  if (demoAdmin()) return sandbox().report(params.targetId,'dismiss',params.adminNotes);
   const { targetType, targetId, adminNotes, admin } = params;
   assertAdminPermission(admin);
 
@@ -1666,7 +1674,8 @@ export async function dismissReportsGroup(params: {
  * Hạ bài đăng tìm bạn ở ghép (chuyển sang trạng thái closed/ẩn)
  */
 export async function hideRoommatePost(postId: string, reason: string, admin?: User | null) {
-  if (!isSupabaseConfigured) return true;
+  if (demoAdmin()) throw Error('Thao tác này cần tài khoản quản trị thật');
+  if (!isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
 
   const { data: oldPost } = await supabase.from('roommate_posts').select('*').eq('id', postId).maybeSingle();
 
@@ -1699,6 +1708,7 @@ export async function hideRoommatePost(postId: string, reason: string, admin?: U
  * Lấy danh sách lịch hẹn xem phòng cho Admin theo dõi
  */
 export async function getViewingRequestsAdmin() {
+  if (demoAdmin()) return sandbox().bookings;
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
@@ -1731,6 +1741,7 @@ export async function getViewingRequestsAdmin() {
  * Lấy danh sách toàn bộ tin đồ cũ cho Admin kiểm duyệt
  */
 export async function getAllMarketplaceItemsAdmin() {
+  if (demoAdmin()) return [];
   if (!isSupabaseConfigured) return [];
 
   try {
@@ -1757,6 +1768,7 @@ export async function getAllMarketplaceItemsAdmin() {
  * Phê duyệt tin đăng đồ cũ
  */
 export async function approveMarketplaceItem(itemId: string, admin?: User | null) {
+  if (demoAdmin()) throw Error('Thao tác này cần tài khoản quản trị thật');
   if (!isSupabaseConfigured) {
     throw new Error('Chưa cấu hình kết nối máy chủ dữ liệu (Supabase).');
   }
@@ -1820,6 +1832,7 @@ export async function approveMarketplaceItem(itemId: string, admin?: User | null
  * Từ chối tin đăng đồ cũ kèm lý do
  */
 export async function rejectMarketplaceItem(itemId: string, reason: string, admin?: User | null) {
+  if (demoAdmin()) throw Error('Thao tác này cần tài khoản quản trị thật');
   if (!isSupabaseConfigured) {
     throw new Error('Chưa cấu hình kết nối máy chủ dữ liệu (Supabase).');
   }

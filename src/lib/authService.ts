@@ -766,6 +766,8 @@ export async function completePhoneOtpAuth(
  * Tuyệt đối không để lộ mật khẩu trong bundle client. Gọi Edge Function hoặc cấp custom token an toàn.
  */
 export async function loginWithDemoAccount(demoType: 'admin' | 'owner' | 'renter'): Promise<AuthActionResult> {
+  const { blockedDemo } = await import('../demo/admin');
+  if (blockedDemo(demoType)) return {success:false,error:'Tài khoản mẫu đang bị khóa trong phiên này. Vào Admin demo để mở khóa.'};
   const DEMO_PROFILES: Record<string, AuthUserProfile> = {
     admin: {
       id: '00000000-0000-0000-0000-000000000001',

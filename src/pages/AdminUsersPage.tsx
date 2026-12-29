@@ -113,7 +113,7 @@ export const AdminUsersPage: React.FC = () => {
       onConfirm: async (reason: string) => {
         try {
           await banUserApi(user.id, reason, 30, currentUser);
-          useAppStore.setState((state) => ({
+          if (!currentUser?.isDemoAccount) useAppStore.setState((state) => ({
             roommates: state.roommates.filter((r) => r.userId !== user.id),
           }));
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
@@ -203,7 +203,7 @@ export const AdminUsersPage: React.FC = () => {
         </div>
 
         {/* Hàng chờ duyệt thẻ sinh viên */}
-        <StudentVerificationQueue />
+        {!currentUser?.isDemoAccount && <StudentVerificationQueue />}
 
         {/* Thanh tìm kiếm & bộ lọc vai trò */}
         <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
@@ -330,7 +330,7 @@ export const AdminUsersPage: React.FC = () => {
 
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {u.isBanned ? (
+                            {u.role === 'admin' || u.id === currentUser?.id ? null : u.isBanned ? (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -353,7 +353,7 @@ export const AdminUsersPage: React.FC = () => {
                             )}
 
                             {/* Menu đổi vai trò nhanh */}
-                            {u.role === 'user' && (
+                            {!currentUser?.isDemoAccount && u.role === 'user' && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -364,7 +364,7 @@ export const AdminUsersPage: React.FC = () => {
                                 + Chủ trọ
                               </Button>
                             )}
-                            {u.role === 'owner' && (
+                            {!currentUser?.isDemoAccount && u.role === 'owner' && (
                               <Button
                                 variant="outline"
                                 size="sm"
