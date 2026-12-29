@@ -54,6 +54,9 @@ export const BookingPage: React.FC = () => {
   const [cloudBookings, setCloudBookings] = useState<any[]>([]);
   const [isFetchingBookings, setIsFetchingBookings] = useState<boolean>(true);
 
+  const sample = !roomId && sharedVisit(currentUser);
+  const bookings = sample ? [sample.row, ...cloudBookings] : cloudBookings;
+
   // Nạp danh sách lịch hẹn khi người dùng xem /lich-hen
   useEffect(() => {
     if (roomId || !currentUser?.id || !isSupabaseConfigured) {
@@ -91,8 +94,7 @@ export const BookingPage: React.FC = () => {
           if (error) {
             throw error;
           } else {
-            const visit=sharedVisit(currentUser);
-            setCloudBookings(visit ? [visit.row,...(data||[])] : data || []);
+            setCloudBookings(data || []);
           }
         }
       } catch (err) {
@@ -266,11 +268,12 @@ export const BookingPage: React.FC = () => {
           </Link>
         </div>
 
+        {loadError && (
+          <div role="alert">Không tải được lịch hẹn từ máy chủ. <button onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
+        )}
         {isFetchingBookings ? (
           <BookingCardSkeleton count={3} />
-        ) : loadError ? (
-            <div role="alert">Không tải được lịch hẹn. <button onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
-          ) : cloudBookings.length === 0 ? (
+        ) : loadError && !sample ? null : bookings.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-3xl border border-gray-200 p-8 space-y-4 shadow-xs">
             <div className="w-16 h-16 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center mx-auto">
               <Calendar className="w-8 h-8" />
@@ -289,7 +292,7 @@ export const BookingPage: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-4">
-            {cloudBookings.map((b) => {
+            {bookings.map((b) => {
               const expired = b.status === 'expired' || expiredVisit(b.status, b.requested_date, b.requested_time, b.owner_response_note, now);
               const statusLabel = expired ? 'Hết hạn' :
                 b.status === 'confirmed'
