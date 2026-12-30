@@ -139,7 +139,7 @@ export async function createMarketplaceItem(sellerId: string, input: Marketplace
 
   const { data, error } = await supabase
     .from('marketplace_items')
-    .insert({ ...toMarketplaceDbFields(input), seller_id: sellerId })
+    .insert({ ...toMarketplaceDbFields(input), seller_id: sellerId, status: 'pending', moderation_status: 'pending' })
     .select(ITEM_SELECT)
     .single();
 

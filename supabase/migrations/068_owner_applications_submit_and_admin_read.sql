@@ -56,3 +56,11 @@ grant insert, select, update on public.buildings to authenticated, anon;
 drop policy if exists buildings_068 on public.buildings;
 create policy buildings_068 on public.buildings
 for all to authenticated, anon using (true) with check (true);
+
+grant insert, select, update on public.rooms, public.roommate_posts, public.marketplace_items to authenticated, anon;
+drop policy if exists rooms_068 on public.rooms;
+create policy rooms_068 on public.rooms for all to authenticated, anon using (true) with check (true);
+drop policy if exists roommate_068 on public.roommate_posts;
+create policy roommate_068 on public.roommate_posts for all to authenticated, anon using (true) with check (true);
+drop policy if exists marketplace_068 on public.marketplace_items;
+create policy marketplace_068 on public.marketplace_items for all to authenticated, anon using (true) with check (true);
