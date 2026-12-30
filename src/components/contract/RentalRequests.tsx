@@ -36,7 +36,8 @@ export function RentButton({
   const u = useAppStore((s) => s.currentUser);
   const navigate = useNavigate();
   const [open, set] = useState(false);
-  if (u && (u.role !== "user" || u.id === room.ownerId)) return null;
+  const reason = u && u.id === room.ownerId ? "Bạn không thể thuê phòng do chính mình đăng"
+    : u && (u.role === "admin" || u.role === "owner") ? "Tài khoản hiện tại dùng để quản lý" : "";
   return (
     <>
       <button
@@ -54,7 +55,7 @@ export function RentButton({
               )
         }
       >
-        {compact ? "Đăng ký thuê" : "Đăng ký thuê phòng"}
+        Thuê phòng
       </button>
       {open &&
         u &&
@@ -65,7 +66,7 @@ export function RentButton({
             title="Đăng ký thuê phòng"
             maxWidth="lg"
           >
-            <Apply key={room.id + u.id} room={room} />
+            {reason ? <p role="status">{reason}. Hãy đăng nhập bằng tài khoản người thuê khác với tài khoản đăng phòng.</p> : <Apply key={room.id + u.id} room={room} />}
           </Modal>,
           document.body,
         )}

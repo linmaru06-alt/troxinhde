@@ -399,7 +399,7 @@ with sync_playwright() as p:
         t.get_by_text('Tôi đã đọc và đồng ý ký điện tử',exact=False).last.click()
         t.get_by_role('button',name=label,exact=True).click()
     go(t,'/phong/'+room_id)
-    t.get_by_role('button',name='Đăng ký thuê phòng',exact=True).click()
+    t.get_by_role('button',name='Thuê phòng',exact=True).click()
     t.get_by_label('Họ tên người thuê').fill('Khách thử nghiệm')
     t.get_by_label('Số điện thoại',exact=True).last.fill('0912345678')
     t.get_by_label('Ngày nhận phòng').fill('2090-02-01')
