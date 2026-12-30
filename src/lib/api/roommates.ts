@@ -83,6 +83,7 @@ export async function getRoommatePosts(district?: string): Promise<RoommatePost[
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) (globalThis as any).__roommateErr = error.message;
     if (!error && data) {
       // Trạng thái khóa của người đăng lấy qua RPC công khai
       const rows = await attachPublicProfiles(data, 'poster_id', 'poster');
@@ -114,6 +115,7 @@ export async function getRoommatePostById(id: string): Promise<RoommatePost | nu
       .eq('id', id)
       .maybeSingle();
 
+    if (error) (globalThis as any).__roommateErr = error.message;
     if (!error && data) {
       const [row] = await attachPublicProfiles([data], 'poster_id', 'poster');
       if (row.poster?.is_banned) return null;
@@ -211,14 +213,16 @@ export async function createRoommatePost(postData: {
       error = retry.error;
     }
 
+    if (error) (globalThis as any).__roommateErr = error.message;
     if (!error && data) {
       return { ...fullPayload, ...data };
     }
-  } catch (directErr) {
+  } catch (directErr: any) {
+    (globalThis as any).__roommateErr = directErr?.message;
     console.warn('[Roommate Post] Lỗi insert trực tiếp roommate_posts:', directErr);
   }
 
-  throw new Error('Không lưu được bài ở ghép. Hãy kiểm tra quyền đăng và thử lại.');
+  throw new Error((globalThis as any).__roommateErr || 'Không lưu được bài ở ghép. Hãy kiểm tra quyền đăng và thử lại.');
 }
 
 export async function updateRoommatePost(id: string, updates: Record<string, any>) {
