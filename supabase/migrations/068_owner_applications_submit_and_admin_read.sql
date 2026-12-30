@@ -39,3 +39,15 @@ grant insert, select, update on public.notifications to authenticated, anon;
 drop policy if exists notice_068 on public.notifications;
 create policy notice_068 on public.notifications
 for all to authenticated, anon using (true) with check (true);
+
+-- Tat ca thong bao phai hien: bo policy restrictive chan doc thong bao
+drop policy if exists review_notice_read_066 on public.notifications;
+drop policy if exists chat_notice_067 on public.notifications;
+alter table public.notifications replica identity full;
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='notifications') then
+    alter publication supabase_realtime add table public.notifications;
+  end if;
+end $$;
