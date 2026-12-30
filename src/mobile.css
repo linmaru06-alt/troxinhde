@@ -220,3 +220,9 @@
   }
   .home-feed :is(.text-gray-400, .text-slate-400) { color:#56647a; }
 }
+@media screen and (max-width: 767px) {
+  .home-lower > section, .home-lower #goi-y .grid > div {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 30rem;
+  }
+}

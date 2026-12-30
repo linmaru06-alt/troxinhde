@@ -5,15 +5,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import App from './App';
-import 'leaflet/dist/leaflet.css';
-import './index.css';
-import './mobile.css';
-import './mobileViewport';
 import { registerSW } from 'virtual:pwa-register';
 
 // Có bản deploy mới: service worker mới kích hoạt rồi tự tải lại trang một lần,
 // người dùng không bị kẹt ở giao diện cũ trong bộ nhớ đệm
-registerSW({ immediate: true });
+registerSW({ immediate: false });
 
 // Xóa cache tile bản đồ cũ do SW từng giữ (tránh lỗi bản đồ xám khi quay lại trang)
 if (typeof window !== 'undefined' && 'caches' in window) {

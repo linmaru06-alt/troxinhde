@@ -35,7 +35,10 @@ export const formatCurrency = (amount?: number | null): string => {
 // 1. RoomCard
 export const RoomCard: React.FC<{ room: Room }> = ({ room }) => {
   const expired = calculateListingStatus(room).isExpired;
-  const { savedRoomIds, toggleSaveRoom, currentUser, removeRoom } = useAppStore();
+  const savedRoomIds = useAppStore(s => s.savedRoomIds);
+  const toggleSaveRoom = useAppStore(s => s.toggleSaveRoom);
+  const currentUser = useAppStore(s => s.currentUser);
+  const removeRoom = useAppStore(s => s.removeRoom);
   const [failedCover, setFailedCover] = React.useState<string>();
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   if (isTargetDeletedRoom(room)) {
@@ -263,7 +266,8 @@ export const HorizontalRoomCard: React.FC<{ room: Room }> = ({ room }) => {
 };
 
 export const BuildingCard: React.FC<{ building: Building }> = ({ building }) => {
-  const { currentUser, removeBuilding } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
+  const removeBuilding = useAppStore(s => s.removeBuilding);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const isOwner = !!currentUser?.id && currentUser.id === building.ownerId;
 
@@ -350,7 +354,10 @@ export const BuildingCard: React.FC<{ building: Building }> = ({ building }) => 
 
 // 3. RoommateCard
 export const RoommateCard: React.FC<{ post: RoommatePost }> = ({ post }) => {
-  const { savedRoommateIds, toggleSaveRoommate, currentUser, removeRoommatePost } = useAppStore();
+  const savedRoommateIds = useAppStore(s => s.savedRoommateIds);
+  const toggleSaveRoommate = useAppStore(s => s.toggleSaveRoommate);
+  const currentUser = useAppStore(s => s.currentUser);
+  const removeRoommatePost = useAppStore(s => s.removeRoommatePost);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   
   const isSaved = savedRoommateIds.includes(post.id);
@@ -471,7 +478,8 @@ const CATEGORY_ICONS: Record<string, string> = {
 };
 
 export const MarketplaceCard: React.FC<{ item: MarketplaceItem }> = ({ item }) => {
-  const { currentUser, removeMarketplaceItem } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
+  const removeMarketplaceItem = useAppStore(s => s.removeMarketplaceItem);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   if (isTargetDeletedMarketplaceItem(item)) {
     return null;

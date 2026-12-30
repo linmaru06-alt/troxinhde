@@ -4,7 +4,8 @@ import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion';
 
 export const ToastContainer: React.FC = () => {
-  const { toasts, removeToast } = useAppStore();
+  const toasts = useAppStore(s => s.toasts);
+  const removeToast = useAppStore(s => s.removeToast);
 
   const getIcon = (type: string) => {
     switch (type) {

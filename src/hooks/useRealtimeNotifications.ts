@@ -42,13 +42,11 @@ function playNotificationSound() {
 }
 
 export function useRealtimeNotifications(subscribe = false) {
-  const {
-    notifications: storeNotifications,
-    currentUser,
-    markNotificationRead,
-    markAllNotificationsRead,
-    showToast,
-  } = useAppStore();
+  const storeNotifications = useAppStore(s => s.notifications);
+  const currentUser = useAppStore(s => s.currentUser);
+  const markNotificationRead = useAppStore(s => s.markNotificationRead);
+  const markAllNotificationsRead = useAppStore(s => s.markAllNotificationsRead);
+  const showToast = useAppStore(s => s.showToast);
 
   const cleanStoreNotifications = useMemo(() => {
     return deduplicateChatNotifications(storeNotifications || []);

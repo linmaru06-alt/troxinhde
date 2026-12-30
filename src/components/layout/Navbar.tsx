@@ -44,7 +44,9 @@ const HANOI_DISTRICTS = [
 export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, logout, savedRoomIds = [] } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
+  const logout = useAppStore(s => s.logout);
+  const savedRoomIds = useAppStore(s => s.savedRoomIds);
   const { openAuthModal } = useUIStore();
   const { unreadCount: unreadNotifs, notifications } = useRealtimeNotifications();
 
@@ -194,7 +196,7 @@ export const Navbar: React.FC = () => {
                 className="flex items-center gap-2 px-3.5 py-1.5 bg-white rounded-full shadow-xs hover:shadow-md transition group"
               >
                 <OptimizedImage
-                  src="/images/logo.png"
+                  src="/images/nav-logo.webp"
                   alt="Trọ Xinh Logo"
                   priority={true}
                   loading="eager"
@@ -391,7 +393,7 @@ export const Navbar: React.FC = () => {
                 className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 bg-white hover:bg-gray-50 rounded-full transition group shrink-0"
               >
                 <OptimizedImage
-                  src="/images/logo.png"
+                  src="/images/nav-logo.webp"
                   alt="Trọ Xinh Logo"
                   priority={true}
                   loading="eager"
@@ -637,7 +639,7 @@ export const Navbar: React.FC = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2">
-                    <OptimizedImage src="/images/logo.png" alt="Logo" width={28} height={28} className="w-7 h-7 rounded-lg" />
+                    <OptimizedImage src="/images/nav-logo.webp" alt="Logo" width={28} height={28} className="w-7 h-7 rounded-lg" />
                     <span className="font-black text-gray-950">Trọ Xinh Hà Nội</span>
                   </div>
                   <button

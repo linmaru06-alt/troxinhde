@@ -12,13 +12,14 @@ import { Building2, ArrowRight, ShieldAlert, Home } from 'lucide-react';
 import { BackToTopButton } from './components/common/BackToTopButton';
 import { OfflineBanner } from './components/common/OfflineBanner';
 import { FramebustingGuard } from './components/common/FramebustingGuard';
-import { AuthModal } from './components/modals/AuthModal';
+import { useUIStore } from './store/useUIStore';
+const AuthModal = React.lazy(() => import('./components/modals/AuthModal').then(m=>({ default:m.AuthModal })));
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { PublicOnlyRoute } from './components/auth/PublicOnlyRoute';
 import { isPermittedAdmin, isAdminIdentifier } from './lib/security/sessionIntegrity';
 
 // Lazy Loaded Pages
-const LandingPage = React.lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
+import { LandingPage } from './pages/LandingPage';
 const SearchPage = React.lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })));
 const MapViewPage = React.lazy(() => import('./pages/MapViewPage').then((m) => ({ default: m.MapViewPage })));
 const RoomDetailPage = React.lazy(() => import('./pages/RoomDetailPage').then((m) => ({ default: m.RoomDetailPage })));
@@ -121,7 +122,10 @@ import { setAnalyticsUser } from './lib/analytics';
 
 // Global Firebase Auth & Cloud Data Loader
 const AppCloudDataLoader: React.FC = () => {
-  const { loginWithSocialUser, logout, currentUser, fetchInitialCloudData } = useAppStore();
+  const loginWithSocialUser = useAppStore(s => s.loginWithSocialUser);
+  const logout = useAppStore(s => s.logout);
+  const currentUser = useAppStore(s => s.currentUser);
+  const fetchInitialCloudData = useAppStore(s => s.fetchInitialCloudData);
 
   // Đồng bộ định danh và vai trò người dùng (Admin, Chủ trọ, Người thuê) lên GA4
   React.useEffect(() => {
@@ -235,7 +239,7 @@ const RouteNavigationHandler = () => {
 // Route Guard for Owner SaaS Routes (with edge-case pending redirect)
 const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
-  const { currentUser } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
 
   if (!currentUser) {
     return <Navigate to={`/dang-nhap?returnUrl=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />;
@@ -276,7 +280,7 @@ const OwnerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 // Route Guard for Admin Routes
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
   const location = useLocation();
 
   if (!currentUser) {
@@ -325,7 +329,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 // Smart Home Route: Tự động điều hướng Chủ trọ vào trang Tổng quan & Phòng
 const HomeRoute: React.FC = () => {
-  const { currentUser } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
   if (currentUser && currentUser.role === 'owner') {
     return <Navigate to="/chu-tro" replace />;
   }
@@ -333,6 +337,7 @@ const HomeRoute: React.FC = () => {
 };
 
 const AppContent: React.FC = () => {
+  const showAuth = useUIStore(s=>s.isAuthModalOpen);
   useRealtimeNotifications(true);
   const location = useLocation();
   const isChatRoute =
@@ -997,7 +1002,7 @@ const AppContent: React.FC = () => {
       <OfflineBanner />
       <PushPermissionToast />
       <ToastContainer />
-      <AuthModal />
+      {showAuth && <React.Suspense fallback={null}><AuthModal /></React.Suspense>}
     </div>
   );
 };

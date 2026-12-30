@@ -2,7 +2,7 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/webp" href="/icon-48.webp" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
     <meta name="theme-color" content="#00a854" />
@@ -15,13 +15,24 @@
     <meta name="description" content="Nền tảng phòng trọ đã kiểm duyệt 100% cho sinh viên và người đi làm tại Việt Nam." />
     
     <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8Z6N1ZQ5GW"></script>
+
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
       gtag('config', 'G-8Z6N1ZQ5GW');
+      // Queue events immediately, load the library after critical resources.
+      window.addEventListener('load', () => {
+        const start = () => {
+          const script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8Z6N1ZQ5GW';
+          document.head.append(script);
+        };
+        if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 2000 });
+        else start();
+      }, { once: true });
     </script>
 
 
@@ -44,14 +55,45 @@
     <link rel="dns-prefetch" href="https://res.cloudinary.com" />
 
     <!-- Preload Hero Banner Image cho LCP siêu tốc -->
-    <link rel="preload" as="image" media="(min-width: 1024px)" href="/hero-bg.png" fetchpriority="high" type="image/png" />
+    <script>
+      if (location.pathname === '/') {
+        const hero = document.createElement('link');
+        hero.rel = 'preload';
+        hero.as = 'image';
+        hero.fetchPriority = 'high';
+        hero.href = '/hero-bg.webp';
+        document.head.append(hero);
+      }
+    </script>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&subset=vietnamese&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-[#f9f9f9] text-[#1a1c1c] font-sans antialiased min-h-screen selection:bg-brand-100 selection:text-brand-900">
+    <template id="home-start">
+      <div id="first-search" class="home-feed bg-[#f8f9fa] min-h-screen space-y-6 sm:space-y-8">
+        <div>
+          <div class="bg-[#00a854] border-b border-emerald-600/30">
+            <div class="flex items-center justify-between px-3 h-14 sm:h-16">
+              <a href="/" class="bg-white rounded-full text-gray-950 font-black flex items-center gap-2 px-3.5 py-1.5">
+                <img src="/images/nav-logo.webp" width="28" height="28" alt="">Trọ Xinh
+              </a>
+              <a href="/dang-nhap" class="text-xs font-bold bg-white text-gray-950 rounded-full px-3 py-2">Tài khoản</a>
+            </div>
+          </div>
+          <!--home-search-->
+        </div>
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 space-y-4">
+          <h2 class="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Phòng Trọ Đã Kiểm Tra Mới Nhất</h2>
+          <p role="status" class="p-5 bg-slate-100 rounded-2xl">Đang tải phòng…</p>
+        </section>
+      </div>
+    </template>
     <div id="root"></div>
+    <script>
+      if (location.pathname === '/' && matchMedia('(max-width: 767px)').matches) {
+        const start = document.getElementById('home-start');
+        document.getElementById('root').append(start.content);
+      }
+    </script>
     <!-- W3C Speculation Rules: Nạp trước các chuyên mục chính trên trình duyệt Chromium -->
     <script type="speculationrules">
     {
@@ -64,6 +106,6 @@
       ]
     }
     </script>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

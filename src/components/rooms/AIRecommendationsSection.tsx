@@ -19,7 +19,7 @@ export const AIRecommendationsSection: React.FC<AIRecommendationsSectionProps> =
   title,
   description,
 }) => {
-  const { rooms: storeRooms = [] } = useAppStore();
+  const storeRooms = useAppStore(s => s.rooms);
   const location = useLocation();
   const sectionRef = useRef<HTMLElement>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
@@ -90,6 +90,7 @@ export const AIRecommendationsSection: React.FC<AIRecommendationsSectionProps> =
     });
   }, [allRooms, propRooms]);
 
+  const mobileHome = !isSearchPage && typeof window !== 'undefined' && window.matchMedia('(max-width:767px)').matches;
   if (recommendedRooms.length === 0) return null;
 
   const totalCount = recommendedRooms.length;
@@ -192,15 +193,15 @@ export const AIRecommendationsSection: React.FC<AIRecommendationsSectionProps> =
 
       {/* Grid of Recommended Rooms with AI Badges */}
       <motion.div
-        layout
+        layout={!mobileHome}
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
       >
         <AnimatePresence>
           {displayedRooms.map(({ room, reason, score }) => (
             <motion.div
               key={room.id}
-              layout
-              initial={{ opacity: 0, y: 15 }}
+              layout={!mobileHome}
+              initial={mobileHome ? false : { opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.25 }}

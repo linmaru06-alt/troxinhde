@@ -29,7 +29,9 @@ interface NavLinkItem {
 }
 
 export const MobileBottomNav: React.FC = () => {
-  const { currentUser, notifications = [], savedRoomIds = [] } = useAppStore();
+  const currentUser = useAppStore(s => s.currentUser);
+  const notifications = useAppStore(s => s.notifications);
+  const savedRoomIds = useAppStore(s => s.savedRoomIds);
   const location = useLocation();
   const [showContent, setShowContent] = React.useState(false);
   const drawer = React.useRef<HTMLDialogElement>(null);

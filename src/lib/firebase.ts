@@ -1,6 +1,10 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import {
-  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  browserPopupRedirectResolver,
   Auth,
   RecaptchaVerifier,
   signInWithPhoneNumber,
@@ -8,7 +12,7 @@ import {
   GoogleAuthProvider,
   FacebookAuthProvider,
   OAuthProvider,
-  signInWithPopup,
+  signInWithPopup as openPopup,
   signInWithEmailAndPassword,
   signInWithCustomToken,
   createUserWithEmailAndPassword,
@@ -35,6 +39,9 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-8Z6N1ZQ5GW"
 };
 
+const signInWithPopup: typeof openPopup = (client, provider, resolver) =>
+  openPopup(client, provider, resolver ?? browserPopupRedirectResolver);
+
 let app: FirebaseApp;
 let auth: Auth;
 const googleProvider = new GoogleAuthProvider();
@@ -47,7 +54,10 @@ const appleProvider = new OAuthProvider('apple.com');
 
 try {
   app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-  auth = getAuth(app);
+  // Keep the browser persistence order. Only popup sign-in needs the provider iframe.
+  auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+  });
   auth.useDeviceLanguage();
 } catch (error) {
   console.warn('[Firebase] Auth initialization error:', error);

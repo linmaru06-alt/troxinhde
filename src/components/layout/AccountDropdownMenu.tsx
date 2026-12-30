@@ -81,7 +81,8 @@ export const AccountDropdownMenu: React.FC<AccountDropdownMenuProps> = ({
   logout,
 }) => {
   const navigate = useNavigate();
-  const { ownerApplications, wallet } = useAppStore();
+  const ownerApplications = useAppStore(s => s.ownerApplications);
+  const wallet = useAppStore(s => s.wallet);
 
   const userApp = ownerApplications.find(
     (a) => a.userId === currentUser?.id || (currentUser?.id && a.id === `app_${currentUser.id}`)

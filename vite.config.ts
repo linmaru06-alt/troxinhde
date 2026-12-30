@@ -1,4 +1,7 @@
 import "./ocr-assets.mjs";
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { HomeSearch } from './src/components/HomeSearch';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -9,6 +12,12 @@ import { visualizer } from 'rollup-plugin-visualizer';
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'home-search-html',
+      transformIndexHtml(html) {
+        return html.replace('<!--home-search-->', renderToStaticMarkup(createElement(HomeSearch, {})));
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       // Đăng ký trong src/main.tsx bằng virtual:pwa-register để tự tải lại khi có bản mới

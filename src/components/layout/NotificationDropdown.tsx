@@ -94,12 +94,10 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   align = 'right',
 }) => {
   const navigate = useNavigate();
-  const {
-    notifications = [],
-    markNotificationRead,
-    markAllNotificationsRead,
-    currentUser,
-  } = useAppStore();
+  const notifications = useAppStore(s => s.notifications);
+  const markNotificationRead = useAppStore(s => s.markNotificationRead);
+  const markAllNotificationsRead = useAppStore(s => s.markAllNotificationsRead);
+  const currentUser = useAppStore(s => s.currentUser);
 
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
 
