@@ -215,6 +215,20 @@ export async function createRoommatePost(postData: {
 
     if (error) (globalThis as any).__roommateErr = error.message;
     if (!error && data) {
+      try {
+        const { data: admins } = await supabase.from('profiles').select('id').or('role.eq.admin,app_role.eq.admin');
+        if (admins?.length) {
+          await supabase.from('notifications').insert(admins.map((a: any) => ({
+            user_id: a.id,
+            type: 'roommate_submitted',
+            title: 'Có tin tìm bạn cùng phòng mới chờ duyệt',
+            body: 'Một tin ở ghép vừa được gửi, vào Kiểm duyệt nội dung để duyệt.',
+            cta_url: '/admin/kiem-duyet',
+            cta_label: 'Xem tin chờ duyệt',
+            is_read: false,
+          })));
+        }
+      } catch {}
       return { ...fullPayload, ...data };
     }
   } catch (directErr: any) {
