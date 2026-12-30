@@ -154,6 +154,11 @@ const PriceInput: React.FC<{ value: number; onChange: (value: number) => void; p
 };
 
 export const MarketplaceListPage: React.FC = () => {
+  const accountId = useAppStore(state => state.currentUser?.id);
+  return <AccountMarketplace key={accountId} />;
+};
+
+const AccountMarketplace: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {

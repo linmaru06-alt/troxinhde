@@ -65,7 +65,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
   const { id, buildingId } = useParams();
   const { currentUser, rooms } = useOwnerData();
   const ready = !id || rooms.some(room => room.id === id);
-  if (!ready) return <p>Chưa tìm thấy thông tin phòng. <a href="/chu-tro/phong">Quay lại danh sách</a></p>;
+  if (!ready) return <p>Chưa tìm thấy thông tin phòng. <Link to="/chu-tro/toa-nha">Quay lại danh sách tòa nhà</Link></p>;
   return <RoomForm key={JSON.stringify([currentUser?.id, id, buildingId])} />;
 };
 

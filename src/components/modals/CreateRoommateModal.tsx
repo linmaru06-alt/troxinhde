@@ -59,7 +59,12 @@ const DISTRICTS = [
   'Quận Long Biên',
 ];
 
-export const CreateRoommateModal: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) => {
+export const CreateRoommateModal: React.FC<CreateRoommateModalProps> = props => {
+  const accountId = useAppStore(state => state.currentUser?.id);
+  return <RoommateForm key={accountId} {...props} />;
+};
+
+const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) => {
   const { currentUser, rooms, buildings, addRoommatePost, showToast } = useAppStore();
 
   // 1. Tất cả các trường thông tin đều để trống theo yêu cầu của người dùng
