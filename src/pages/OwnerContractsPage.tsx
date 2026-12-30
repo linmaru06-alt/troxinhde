@@ -1,3 +1,4 @@
+import { RentalRequests } from '../components/contract/RentalRequests';
 import { InvoiceHistory, useRoomBills } from '../components/k23/A5Preview';
 import { useOwnerData } from '../demo/ownerData';
 import React, { useState, useMemo } from 'react';
@@ -371,6 +372,7 @@ export const OwnerContractsPage: React.FC = () => {
 
         {/* Nội dung chính */}
         <main className="flex-1 p-4 sm:p-8 max-w-7xl space-y-6 overflow-y-auto animate-in fade-in duration-200">
+          {!urlRoomId && !urlContractId && <RentalRequests owner />}
           {loadError && <p role="alert" className="text-rose-700">Không tải được hợp đồng hoặc khách thuê. Kiểm tra cấu hình Supabase và thử lại.</p>}
           {/* 🌟 1. HEADER CHÍNH CỦA TRANG */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">

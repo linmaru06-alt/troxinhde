@@ -1,3 +1,4 @@
+import {leaseTerms} from './leaseTerms';
 import React from 'react';
 
 export interface RentalContractTemplateProps {
@@ -98,7 +99,7 @@ export const RentalContractTemplate: React.FC<RentalContractTemplateProps> = ({
 
         {/* Điều 1 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 1: Thông tin phòng cho thuê</p>
+          <p className="font-bold">{leaseTerms[0]}</p>
           <div className="pl-4 space-y-2">
             <p className="whitespace-pre-wrap">
               Bên A đồng ý cho Bên B thuê phòng số: .......... thuộc nhà tại: ................................................................................
@@ -118,20 +119,20 @@ export const RentalContractTemplate: React.FC<RentalContractTemplateProps> = ({
 
         {/* Điều 2 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 2: Thời hạn thuê phòng</p>
+          <p className="font-bold">{leaseTerms[1]}</p>
           <ul className="pl-6 list-disc space-y-2">
             <li>
               Thời hạn thuê là ...... tháng, tính từ ngày ....../....../......... đến hết ngày ....../....../.........
             </li>
             <li>
-              Khi hết hạn hợp đồng, nếu Bên B có nhu cầu tiếp tục thuê thì phải thông báo trước cho Bên A tối thiểu 30 ngày để gia hạn.
+              {leaseTerms[2]}
             </li>
           </ul>
         </div>
 
         {/* Điều 3 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 3: Giá thuê và phương thức thanh toán</p>
+          <p className="font-bold">{leaseTerms[3]}</p>
           <ul className="pl-6 list-disc space-y-2">
             <li className="whitespace-pre-wrap">
               Giá thuê phòng: ............................................ VNĐ/tháng (Bằng chữ: ............................................................................).
@@ -150,59 +151,59 @@ export const RentalContractTemplate: React.FC<RentalContractTemplateProps> = ({
 
         {/* Điều 4 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 4: Tiền đặt cọc và hoàn cọc</p>
+          <p className="font-bold">{leaseTerms[4]}</p>
           <ul className="pl-6 list-disc space-y-2">
             <li className="whitespace-pre-wrap">
               Bên B đặt cọc cho Bên A số tiền: ............................................ VNĐ (Bằng chữ: ...........................................................).
             </li>
             <li>
-              Bên A có trách nhiệm hoàn trả 100% tiền đặt cọc cho Bên B khi kết thúc hợp đồng đúng hạn, đã thanh toán đủ các chi phí dịch vụ và bàn giao nguyên vẹn phòng cùng trang thiết bị.
+              {leaseTerms[5]}
             </li>
           </ul>
         </div>
 
         {/* Điều 5 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 5: Quyền và nghĩa vụ của Bên A (Chủ trọ)</p>
+          <p className="font-bold">{leaseTerms[6]}</p>
           <ul className="pl-6 list-disc space-y-2">
-            <li>Bàn giao phòng và trang thiết bị cho Bên B đúng hiện trạng đã cam kết.</li>
-            <li>Đảm bảo quyền sử dụng phòng hợp pháp, an ninh trật tự và hệ thống PCCC của tòa nhà hoạt động tốt.</li>
-            <li>Sửa chữa kịp thời các hư hỏng kết cấu công trình không do lỗi của Bên B gây ra.</li>
+            <li>{leaseTerms[7]}</li>
+            <li>{leaseTerms[8]}</li>
+            <li>{leaseTerms[9]}</li>
           </ul>
         </div>
 
         {/* Điều 6 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 6: Quyền và nghĩa vụ của Bên B (Người thuê)</p>
+          <p className="font-bold">{leaseTerms[10]}</p>
           <ul className="pl-6 list-disc space-y-2">
-            <li>Sử dụng phòng đúng mục đích để ở, chấp hành quy định an ninh trật tự và đăng ký tạm trú đúng pháp luật.</li>
-            <li>Thanh toán tiền thuê phòng và các chi phí dịch vụ đầy đủ, đúng hạn.</li>
-            <li>Tuyệt đối chấp hành các quy định về an toàn phòng cháy chữa cháy (PCCC), không chứa hóa chất độc hại, chất cấm.</li>
-            <li>Không tự ý đục phá, sửa chữa kết cấu phòng hoặc cho người khác thuê lại khi chưa có sự đồng ý bằng văn bản của Bên A.</li>
+            <li>{leaseTerms[11]}</li>
+            <li>{leaseTerms[12]}</li>
+            <li>{leaseTerms[13]}</li>
+            <li>{leaseTerms[14]}</li>
           </ul>
         </div>
 
         {/* Điều 7 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 7: Điều khoản chấm dứt hợp đồng</p>
+          <p className="font-bold">{leaseTerms[15]}</p>
           <p className="pl-4">
-            Hợp đồng chấm dứt khi hết thời hạn thỏa thuận; hoặc một trong hai bên có quyền đơn phương chấm dứt hợp đồng nếu bên kia vi phạm nghiêm trọng các điều khoản, nhưng phải thông báo bằng văn bản trước tối thiểu 30 ngày.
+            {leaseTerms[16]}
           </p>
         </div>
 
         {/* Điều 8 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 8: Giải quyết tranh chấp</p>
+          <p className="font-bold">{leaseTerms[17]}</p>
           <p className="pl-4">
-            Hai bên cam kết thực hiện đúng các điều khoản trong hợp đồng. Mọi tranh chấp phát sinh sẽ được ưu tiên giải quyết qua thương lượng, hòa giải. Trường hợp không thể tự giải quyết, vụ việc sẽ được đưa ra Tòa án nhân dân có thẩm quyền.
+            {leaseTerms[18]}
           </p>
         </div>
 
         {/* Điều 9 */}
         <div className="space-y-2 leading-loose">
-          <p className="font-bold">Điều 9: Điều khoản thi hành</p>
+          <p className="font-bold">{leaseTerms[19]}</p>
           <p className="pl-4">
-            Hợp đồng này có hiệu lực kể từ ngày ký. Hợp đồng được lập thành 02 (hai) bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản để thực hiện.
+            {leaseTerms[20]}
           </p>
         </div>
       </div>

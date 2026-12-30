@@ -36,6 +36,7 @@ function useTask() {
     try {
       await fn();
       await client.invalidateQueries({ queryKey: ["sign060"] });
+      await client.invalidateQueries({queryKey:["rental069"]});
     } catch (e) {
       tell(
         e instanceof Error ? e.message : "Không lưu được. Vui lòng thử lại.",
@@ -144,7 +145,7 @@ function Pad({
     </div>
   );
 }
-function Consent({
+export function Consent({
   label,
   onSign,
   busy,
@@ -291,7 +292,7 @@ export function InvoiceMark() {
     </div>
   ) : null;
 }
-function View({ id, remote = false }: { id: string; remote?: boolean }) {
+export function View({ id, remote = false }: { id: string; remote?: boolean }) {
   const user = useAppStore((s) => s.currentUser);
   const q = useSign<Doc>("get", { id });
   const { run, busy, tell, notice } = useTask();
@@ -299,7 +300,7 @@ function View({ id, remote = false }: { id: string; remote?: boolean }) {
   if (q.error) return <p role="alert">{q.error.message}</p>;
   if (!d) return <p>Đang tải văn bản…</p>;
   const demo = demoUser(user);
-  const owner = user?.id === d.owner_id && !(demo && remote);
+  const owner = d.is_landlord ?? (user?.id === d.owner_id && !(demo && remote));
   const pending = d.state === "pending" && Date.parse(d.expires) > Date.now();
   const link = location.origin + "/tra-cuu-phong?ky=" + d.id;
   function decide(op: string, ink = "") {

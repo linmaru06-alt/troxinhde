@@ -7,6 +7,7 @@ export type Doc = {
   code: string;
   contract_id: string;
   owner_id: string;
+  is_landlord?: boolean;
   signer?: string;
   version: number;
   email: string;
@@ -111,6 +112,8 @@ export async function signApi<T>(
       d.digest !== p.digest
     )
       throw Error("Yêu cầu không còn hiệu lực");
+    const { finishDemoLease } = await import("./rental069");
+    finishDemoLease(d,op);
     d.state = op as Doc["state"];
     d.decision_at = new Date().toISOString();
     if (op === "signed") d.tenant_ink = p.ink;

@@ -1,3 +1,4 @@
+import { RentButton } from '../components/contract/RentalRequests';
 import { isPublicRoom } from '../lib/roomSearch';
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
@@ -1085,6 +1086,7 @@ export const RoomDetailPage: React.FC = () => {
                 </div>
               ) : (
                 <>
+                  <RentButton room={room} />
                   <Link to={`/dat-lich/${room.id}`} className="block">
                     <Button
                       variant="primary"
@@ -1248,6 +1250,7 @@ export const RoomDetailPage: React.FC = () => {
                   <Phone className="w-5 h-5" />
                 </a>
 
+                <RentButton room={room} compact />
                 <Link to={`/dat-lich/${room.id}`} className="flex-1">
                   <Button
                     variant="primary"

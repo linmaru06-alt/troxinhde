@@ -1,3 +1,4 @@
+import { RentalRequests } from '../components/contract/RentalRequests';
 import { sharedVisit } from '../demo/sharedVisit';
 import { isPublicRoom } from '../lib/roomSearch';
 import { resolveUserIdToUuid } from '../lib/api/messages';
@@ -266,6 +267,7 @@ export const BookingPage: React.FC = () => {
           </Link>
         </div>
 
+        <RentalRequests />
         {loadError && (
           <div role="alert">Không tải được lịch hẹn từ máy chủ. <button onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
         )}

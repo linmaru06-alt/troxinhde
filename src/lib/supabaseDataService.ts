@@ -56,7 +56,7 @@ export async function fetchRoomsFromSupabase(): Promise<Room[]> {
         maxOccupants: r.max_occupants,
         roomNumber: r.room_number || '101',
         price: Number(r.price) || 0,
-        deposit: Number(r.deposit || r.price) || 0,
+        deposit: Number(r.deposit ?? 0) || 0,
         electricityPrice: Number(b.electricity_price || r.electricity_price) || 3500,
         waterPrice: Number(b.water_price || r.water_price) || 30000,
         area: Number(r.area) || 20,

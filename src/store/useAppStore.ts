@@ -176,10 +176,10 @@ interface AppState {
     bankName?: string;
     bankAccountNumber?: string;
     bankAccountName?: string;
-    buildingName: string;
-    address: string;
-    district: string;
-    totalRooms: number;
+    buildingName?: string;
+    address?: string;
+    district?: string;
+    totalRooms?: number;
     legalDocsNote?: string;
   }) => string;
   approveOwnerApplication: (applicationId: string) => void;
@@ -846,10 +846,10 @@ export const useAppStore = create<AppState>()(
           bankName: data.bankName,
           bankAccountNumber: data.bankAccountNumber,
           bankAccountName: data.bankAccountName,
-          buildingName: data.buildingName,
-          address: data.address,
-          district: data.district,
-          totalRooms: data.totalRooms,
+          buildingName: data.buildingName ?? "",
+          address: data.address ?? "",
+          district: data.district ?? "",
+          totalRooms: data.totalRooms ?? 0,
           legalDocsNote: data.legalDocsNote,
           status: 'pending',
           createdAt: new Date().toISOString(),

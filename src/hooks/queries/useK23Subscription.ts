@@ -44,7 +44,7 @@ export function useK23Subscription() {
 
   const subscription = subscriptionQuery.data;
   const chainPlan = DEFAULT_K23_PLANS.find((p) => p.code === 'chain') || DEFAULT_K23_PLANS[2];
-  const currentPlan = subscription?.status === 'active' && subscription.plan ? subscription.plan : null;
+  const currentPlan = (subscription?.status === 'active' || subscription?.status === 'trialing') && subscription.plan ? subscription.plan : null;
   const roomCount = roomCountQuery.data || 0;
   const buildingCount = buildingCountQuery.data || 0;
 
@@ -59,20 +59,20 @@ export function useK23Subscription() {
   const diffTime = periodEnd - now;
   const daysLeft = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 
-  const isActive = subscription?.status === 'active' && periodEnd > now;
-  const isTrial = Boolean(isActive && subscription?.is_trial);
+  const isActive = (subscription?.status === 'active' || subscription?.status === 'trialing') && periodEnd > now;
+  const isTrial = Boolean(isActive && subscription?.status === 'trialing');
   const isUnsubscribed = !isActive;
-  const isGracePeriod = Boolean(subscription?.status === 'grace' && graceEnd > now);
+  const isGracePeriod = Boolean(subscription?.status === 'grace_period' && graceEnd > now);
   const isSuspended = Boolean(subscription && !isActive && !isGracePeriod);
   const isVip = Boolean(isActive || isGracePeriod);
-  const hasUsedTrial = Boolean(subscription?.has_used_trial || subscription?.is_trial);
+  const hasUsedTrial = Boolean(subscription?.has_used_trial || subscription?.status === 'trialing');
 
-  const maxRooms = isVip && currentPlan ? currentPlan.maxRooms : 2;
+  const maxRooms = isVip && currentPlan ? currentPlan.max_rooms : 2;
   const isUnlimitedRooms = maxRooms === -1;
   const canAddRoom = isUnlimitedRooms || roomCount < maxRooms;
   const roomUsagePercent = isUnlimitedRooms || maxRooms === 0 ? 0 : Math.min(100, (roomCount / maxRooms) * 100);
 
-  const maxBuildings = isVip && currentPlan ? currentPlan.maxBuildings : 1;
+  const maxBuildings = isVip && currentPlan ? currentPlan.max_buildings : 1;
   const isUnlimitedBuildings = maxBuildings === -1;
   const canAddBuilding = isUnlimitedBuildings || buildingCount < maxBuildings;
   const buildingUsagePercent = isUnlimitedBuildings || maxBuildings === 0 ? 0 : Math.min(100, (buildingCount / maxBuildings) * 100);
