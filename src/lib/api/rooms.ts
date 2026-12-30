@@ -119,7 +119,7 @@ export async function createRoom(roomData: {
   show_phone?: boolean;
 }) {
   if (!isSupabaseConfigured) {
-    return { id: `room_${Date.now()}`, ...roomData };
+    throw new Error('Chưa kết nối Supabase, chưa thể gửi duyệt phòng.');
   }
 
   const roomTitle = roomData.title || roomData.name || 'Phòng trọ mới';
@@ -156,8 +156,8 @@ export async function createRoom(roomData: {
     amenities: roomData.amenities || [],
     description: roomData.description || '',
     images: imagesList,
-    moderation_status: 'approved',
-    status: 'available',
+    moderation_status: 'pending',
+    status: 'pending',
     availability_status: 'available',
   };
 

@@ -101,17 +101,33 @@ export const AdminModerationPage: React.FC = () => {
     onConfirm: async () => {},
   });
 
+  const roomRequest = React.useRef(0);
+  const roomError = React.useRef(false);
+  const refreshRooms = React.useCallback(async () => {
+    const request = ++roomRequest.current;
+    try {
+      const list = await getAllRoomsAdmin();
+      if (request !== roomRequest.current) return;
+      roomError.current = false;
+      setRooms(list);
+    } catch {
+      if (request !== roomRequest.current) return;
+      if (!roomError.current) showToast('Không tải được hàng chờ duyệt phòng. Hệ thống sẽ thử lại.', 'error');
+      roomError.current = true;
+    }
+  }, [showToast]);
+
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [r, b, o, rep, m] = await Promise.all([
-        getAllRoomsAdmin(),
+      const [, b, o, rep, m] = await Promise.all([
+        refreshRooms(),
         getAllBuildingsAdmin(),
         getPendingOwnerApplications(),
         getReportsAdmin(),
         getAllMarketplaceItemsAdmin(),
       ]);
-      setRooms(r);
+
       setBuildings(b);
       setOwnerApps(o);
       setReports(rep);
@@ -129,9 +145,19 @@ export const AdminModerationPage: React.FC = () => {
     fetchData();
 
     if (currentUser?.isDemoAccount) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void refreshRooms(), 300);
+    };
+    const onVisible = () => { if (!document.hidden) schedule(); };
+    const fallback = window.setInterval(onVisible, 30000);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
     // Lắng nghe Realtime bảng owner_applications: Tự động cập nhật khi có đơn nộp mới hoặc trạng thái thay đổi
     const channel = supabase
-      .channel('admin-owner-apps-realtime')
+      .channel('admin-moderation-' + crypto.randomUUID())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, schedule)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'owner_applications' },
@@ -142,6 +168,11 @@ export const AdminModerationPage: React.FC = () => {
       .subscribe();
 
     return () => {
+      ++roomRequest.current;
+      clearTimeout(timer);
+      window.clearInterval(fallback);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
       supabase.removeChannel(channel);
     };
   }, []);
@@ -377,7 +408,7 @@ export const AdminModerationPage: React.FC = () => {
   const filteredRooms = rooms.filter((r) => {
     const mod = r.moderation_status || 'approved';
     const st = r.status || 'Còn trống';
-    if (activeRoomTab === 'pending') return mod === 'pending' || st === 'Chờ duyệt' || st === 'pending';
+    if (activeRoomTab === 'pending') return mod === 'pending' || (mod !== 'rejected' && (st === 'Chờ duyệt' || st === 'pending'));
     if (activeRoomTab === 'approved') return isPublicRoom(r);
     if (activeRoomTab === 'rejected') return mod === 'rejected' || st === 'Bị từ chối' || st === 'hidden' || st === 'rejected';
     return true;

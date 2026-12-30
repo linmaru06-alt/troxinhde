@@ -65,7 +65,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id, buildingId: routeBuildingId } = useParams<{ id?: string; buildingId?: string }>();
-  const { portfolio, buildings: allBuildings, addRoom, updateRoom, currentUser, rooms, ownerSubscription, showToast } = useOwnerData();
+  const { fetchInitialCloudData, portfolio, buildings: allBuildings, addRoom, updateRoom, currentUser, rooms, ownerSubscription, showToast } = useOwnerData();
 
   const buildings = allBuildings.filter(b => isSameUserId(b.ownerId, currentUser?.id) || b.ownerId === currentUser?.firebaseUid);
 
@@ -540,7 +540,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
           await queryClient.invalidateQueries({ queryKey: ['owner-listing-quota', currentUser?.id] });
         }
 
-        addRoom({
+        if (portfolio) addRoom({
           buildingId: bldId,
           buildingName: selectedBuilding?.name || 'Tòa nhà Trọ Xinh',
           ownerId: currentUser?.id || ownerId,
@@ -555,8 +555,8 @@ export const OwnerCreateRoomPage: React.FC = () => {
           waterPrice: selectedBuilding?.waterPrice || 100000,
           area: Number(area),
           type,
-          status: 'Còn trống',
-          verified: true,
+          status: 'Chờ duyệt',
+          verified: false,
           amenities,
           images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800'],
           distanceToSchoolKm: 0.5,
@@ -568,9 +568,10 @@ export const OwnerCreateRoomPage: React.FC = () => {
           description: description.trim(),
         });
 
+        if (!portfolio) await fetchInitialCloudData();
         // Xóa bản nháp sau khi tạo thành công
         localStorage.removeItem(draftStorageKey);
-        showToast('Đăng tin thành công!', portfolio ? 'Đã thêm phòng vào dữ liệu demo.' : 'Tin đăng của bạn đã được xuất bản công khai ngay lập tức.', 'success');
+        showToast('Đã gửi tin chờ duyệt', 'Tin chỉ hiển thị công khai sau khi quản trị viên phê duyệt.', 'success');
         navigate('/chu-tro');
       }
     } catch (err: any) {

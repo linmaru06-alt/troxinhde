@@ -38,16 +38,16 @@ if (existsSync(migrationPath)) {
 console.log('\n2. Kiểm tra API Tạo Phòng Trọ (src/lib/api/rooms.ts)');
 const roomsApiPath = join(projectRoot, 'src', 'lib', 'api', 'rooms.ts');
 const roomsApiContent = readFileSync(roomsApiPath, 'utf8');
-assert(roomsApiContent.includes("moderation_status: 'approved'"), "createRoom gán moderation_status là 'approved'");
-assert(roomsApiContent.includes("status: 'available'"), "createRoom gán status là 'available'");
+assert(roomsApiContent.includes("moderation_status: 'pending'"), "createRoom gán moderation_status là 'pending'");
+assert(roomsApiContent.includes("status: 'pending'"), "createRoom gán status là 'pending'");
 
 // Test 3: Owner Create Room Page (src/pages/OwnerCreateRoomPage.tsx)
 console.log('\n3. Kiểm tra UI Chủ Trọ Tạo Phòng (src/pages/OwnerCreateRoomPage.tsx)');
 const createRoomPagePath = join(projectRoot, 'src', 'pages', 'OwnerCreateRoomPage.tsx');
 const createRoomPageContent = readFileSync(createRoomPagePath, 'utf8');
-assert(createRoomPageContent.includes("status: 'Còn trống'"), "OwnerCreateRoomPage lưu local store với status 'Còn trống'");
-assert(createRoomPageContent.includes("verified: true"), "OwnerCreateRoomPage lưu local store với verified = true");
-assert(createRoomPageContent.includes('xuất bản công khai'), 'Toast thông báo tin đăng đã được xuất bản công khai');
+assert(createRoomPageContent.includes("status: 'Chờ duyệt'"), 'Chờ duyệt khi đăng');
+assert(createRoomPageContent.includes('verified: false'), 'Không tự xác minh');
+assert(createRoomPageContent.includes('Đã gửi tin chờ duyệt'), 'Thông báo gửi duyệt');
 
 // Test 4: Marketplace DB Fields & Creation (src/lib/marketplaceStatus.ts & api/marketplace.ts)
 console.log('\n4. Kiểm tra Chợ Đồ Cũ (src/lib/marketplaceStatus.ts & api/marketplace.ts)');
@@ -69,7 +69,7 @@ assert(rmApiContent.includes("from('roommate_posts')"), 'createRoommatePost chè
 
 const dataServicePath = join(projectRoot, 'src', 'lib', 'supabaseDataService.ts');
 const dataServiceContent = readFileSync(dataServicePath, 'utf8');
-assert(dataServiceContent.includes("moderation_status: 'approved'"), 'syncRoomToSupabase đặt moderation_status là approved');
+assert(!dataServiceContent.includes('syncRoomToSupabase('), 'Không gửi lệnh insert nền thứ hai');
 assert(dataServiceContent.includes('resolveUserIdToUuid'), 'syncRoommatePostToSupabase chuẩn hóa posterId');
 
 // Tổng kết

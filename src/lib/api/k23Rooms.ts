@@ -115,6 +115,7 @@ export async function createBatchRooms(params: BatchCreateRoomsParams, demo = fa
     // 1. Chuẩn bị dữ liệu danh sách phòng
     const dbPayloads: any[] = [];
     let cleanOwnerUuid = params.ownerId;
+    if (!demo && !isSupabaseConfigured) throw Error('Chưa kết nối Supabase');
     if (!demo && isSupabaseConfigured) {
       try {
         cleanOwnerUuid = await resolveUserIdToUuid(params.ownerId);
@@ -144,8 +145,8 @@ export async function createBatchRooms(params: BatchCreateRoomsParams, demo = fa
         area: item.area,
         floor: item.floor,
         type: params.roomType,
-        status: 'Còn trống',
-        verified: true,
+        status: 'Chờ duyệt',
+        verified: false,
         amenities: params.amenities.length > 0 ? params.amenities : ['Wifi', 'Điều hòa', 'Nóng lạnh', 'Chỗ để xe'],
         images: [defaultImg],
         distanceToSchoolKm: 1.2,
@@ -184,7 +185,8 @@ export async function createBatchRooms(params: BatchCreateRoomsParams, demo = fa
           district: newRoom.district,
           lat: newRoom.lat,
           lng: newRoom.lng,
-          status: 'available',
+          moderation_status: 'pending',
+          status: 'pending',
         });
       }
     }
@@ -199,7 +201,7 @@ export async function createBatchRooms(params: BatchCreateRoomsParams, demo = fa
         error = retry.error;
       }
       if (error) {
-        console.warn('[K23 Batch Rooms] Supabase insert warning (fallback local state):', error.message);
+        throw error;
       } else if (data && data.length > 0) {
         // Cập nhật lại ID từ Supabase nếu có
         data.forEach((dbItem: any, idx: number) => {

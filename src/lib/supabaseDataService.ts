@@ -232,45 +232,6 @@ export async function fetchMarketplaceItemsFromSupabase(): Promise<MarketplaceIt
   return fetchMarketplaceItems();
 }
 
-// 5. GHI / ĐỒNG BỘ PHÒNG TRỌ MỚI LÊN SUPABASE
-export async function syncRoomToSupabase(room: Room): Promise<boolean> {
-  try {
-    const basePayload = {
-      name: room.title,
-      title: room.title,
-      price: room.price,
-      area: room.area,
-      room_type: room.type === 'Studio' ? 'studio' : room.type === 'Căn hộ mini' ? 'apartment' : 'single',
-      amenities: room.amenities,
-      description: room.description,
-      status: 'available',
-      moderation_status: 'approved',
-    };
-
-    const geoPayload = {
-      ...basePayload,
-      address: room.address,
-      district: room.district,
-      lat: room.lat ?? null,
-      lng: room.lng ?? null,
-    };
-
-    let { error } = await supabase.from('rooms').insert(geoPayload);
-    if (error && /column .* does not exist|schema cache/i.test(error.message || '')) {
-      const retry = await supabase.from('rooms').insert(basePayload);
-      error = retry.error;
-    }
-    if (error) {
-      console.warn('[Supabase] Sync room error:', error.message);
-      return false;
-    }
-    return true;
-  } catch (err) {
-    console.error('[Supabase] Lỗi khi sync room:', err);
-    return false;
-  }
-}
-
 // 6. GHI / ĐỒNG BỘ BÀI ĐĂNG TÌM BẠN Ở GHÉP LÊN SUPABASE
 export async function syncRoommatePostToSupabase(post: RoommatePost): Promise<boolean> {
   let validPosterId = '0016bd8f-d19e-4348-9175-3a4379cffad4';

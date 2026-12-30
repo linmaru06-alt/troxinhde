@@ -248,8 +248,7 @@ export async function getAllRoomsAdmin() {
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.warn('[Admin API] Lỗi getAllRoomsAdmin:', error);
-    return [];
+    throw error;
   }
   return data || [];
 }
@@ -441,7 +440,7 @@ export async function rejectRoom(roomId: string, reason: string, admin?: User | 
     .from('rooms')
     .update({
       moderation_status: 'rejected',
-      status: 'Bị từ chối',
+      status: 'pending',
       rejection_reason: reason,
       updated_at: new Date().toISOString(),
     })

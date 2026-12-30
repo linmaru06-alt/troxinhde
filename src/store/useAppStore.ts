@@ -37,7 +37,6 @@ import {
   fetchBuildingsFromSupabase,
   fetchRoommatesFromSupabase,
   fetchMarketplaceItemsFromSupabase,
-  syncRoomToSupabase,
   syncRoommatePostToSupabase,
 } from '../lib/supabaseDataService';
 import { toggleSaveRoom as apiToggleSaveRoom, getSavedRooms } from '../lib/api/rooms';
@@ -1350,8 +1349,7 @@ export const useAppStore = create<AppState>()(
           localCreatedRooms: [newRoom, ...(state.localCreatedRooms || [])],
           notifications: [ownerNotif, adminNotif, ...state.notifications],
         }));
-        // Sync lên Supabase Cloud trong background
-        syncRoomToSupabase(newRoom).catch(console.warn);
+
         get().showToast('Đăng phòng thành công!', 'Tin đăng đang chờ kiểm duyệt (trong vòng 24h)', 'success');
         return newId;
       },
