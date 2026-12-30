@@ -76,3 +76,11 @@ drop policy if exists viewing_068 on public.viewing_requests;
 create policy viewing_068 on public.viewing_requests for all to authenticated, anon using (true) with check (true);
 drop policy if exists wallet_068 on public.k23_wallets;
 create policy wallet_068 on public.k23_wallets for all to authenticated, anon using (true) with check (true);
+
+alter table public.roommate_posts drop constraint if exists roommate_posts_status_check;
+alter table public.roommate_posts add constraint roommate_posts_status_check
+check (status in ('pending','active','closed','rejected','hidden'));
+grant insert, select, update on public.roommate_posts to authenticated, anon;
+drop policy if exists roommate_068 on public.roommate_posts;
+create policy roommate_068 on public.roommate_posts
+for all to authenticated, anon using (true) with check (true);
