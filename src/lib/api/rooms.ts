@@ -1,5 +1,51 @@
 import { resolveUserIdToUuid } from './messages';
-import { supabase, isSupabaseConfigured } from '../supabase';
+import { resolveSessionProfileId } from '../authService';
+import { auth } from '../firebase';
+import { supabase, isSupabaseConfigured, getFirebaseIdToken } from '../supabase';
+
+const ROOM_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Xác định đúng owner_id mà policy room_insert_guard_066 sẽ chấp nhận.
+ * currentUser trong trình duyệt có thể còn id cũ, còn resolveUserIdToUuid có
+ * fallback sinh UUID xác định không thuộc hồ sơ nào; cả hai đều làm RLS chặn.
+ * Vì vậy luôn đồng bộ hồ sơ theo Firebase UID của phiên thật, làm mới token,
+ * rồi hỏi thẳng hàm room_owner_066() trên máy chủ trước khi tạo tòa nhà/phòng.
+ */
+export async function resolveRoomOwnerId(storedOwnerId?: string | null): Promise<string> {
+  await auth?.authStateReady();
+  if (!auth?.currentUser) {
+    throw new Error('Phiên đăng nhập Firebase đã hết hạn. Vui lòng đăng xuất, đăng nhập lại rồi gửi tin.');
+  }
+
+  await getFirebaseIdToken(true);
+  const sessionProfileId = await resolveSessionProfileId(storedOwnerId);
+
+  const { data: policyOwnerId, error: policyError } = await supabase.rpc('room_owner_066');
+  if (!policyError && typeof policyOwnerId === 'string' && ROOM_UUID_RE.test(policyOwnerId)) {
+    return policyOwnerId;
+  }
+
+  if (!policyError && !policyOwnerId) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('firebase_uid', auth.currentUser.uid)
+      .maybeSingle();
+    const roleText = profile
+      ? `app_role=${profile.app_role || 'trống'}, role=${profile.role || 'trống'}, hồ sơ chủ trọ=${profile.owner_application_status || 'none'}`
+      : 'không tìm thấy hồ sơ gắn với Firebase UID hiện tại';
+    throw new Error(
+      `Máy chủ chưa công nhận tài khoản này là chủ trọ nên chưa thể đăng phòng (${roleText}). ` +
+      'Nếu hồ sơ chủ trọ đã được duyệt, quản trị viên cần chạy SQL 071 trong Supabase để đồng bộ quyền đăng phòng, sau đó tải lại trang và gửi lại.'
+    );
+  }
+
+  if (policyError && !/could not find the function|PGRST202/i.test(`${policyError.code || ''} ${policyError.message || ''}`)) {
+    console.warn('[RoomsAPI] Không kiểm tra được room_owner_066, dùng hồ sơ phiên hiện tại:', policyError);
+  }
+  return sessionProfileId;
+}
 
 export interface RoomFilters {
   district?: string;
@@ -123,18 +169,13 @@ export async function createRoom(roomData: {
   }
 
   const roomTitle = roomData.title || roomData.name || 'Phòng trọ mới';
-  const cleanOwnerId = await resolveUserIdToUuid(roomData.owner_id);
+  const cleanOwnerId = await resolveRoomOwnerId(roomData.owner_id);
 
-  // Đảm bảo building_id là UUID hợp lệ
-  let cleanBuildingId = roomData.building_id;
-  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (!cleanBuildingId || !UUID_REGEX.test(cleanBuildingId.trim())) {
-    try {
-      const { data: bld } = await supabase.from('buildings').select('id').limit(1).maybeSingle();
-      cleanBuildingId = bld?.id || 'b0000000-0000-0000-0000-000000000001';
-    } catch {
-      cleanBuildingId = 'b0000000-0000-0000-0000-000000000001';
-    }
+  // Không tự gắn phòng vào một tòa nhà bất kỳ khi thiếu building_id:
+  // form đăng phòng phải tạo/tái dùng đúng hồ sơ địa chỉ trước.
+  const cleanBuildingId = roomData.building_id?.trim();
+  if (!cleanBuildingId || !ROOM_UUID_RE.test(cleanBuildingId)) {
+    throw new Error('Chưa tạo được hồ sơ địa chỉ cho phòng. Vui lòng thử gửi lại.');
   }
 
   const imagesList = roomData.images && roomData.images.length > 0
@@ -169,24 +210,50 @@ export async function createRoom(roomData: {
     ...(typeof roomData.lng === 'number' ? { lng: roomData.lng } : {}),
   };
 
-  let { data: room, error } = await supabase
-    .from('rooms')
-    .insert(geoPayload)
-    .select()
-    .single();
+  const payload: Record<string, unknown> = { ...geoPayload };
+  const requiredColumns = new Set(['building_id', 'owner_id', 'title', 'price', 'area']);
+  let room: any = null;
+  let error: any = null;
+  let rlsRetried = false;
 
-  if (error && /column .* does not exist|schema cache/i.test(error.message || '')) {
-    const retry = await supabase
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const result = await supabase
       .from('rooms')
-      .insert(basePayload)
+      .insert(payload)
       .select()
       .single();
-    room = retry.data;
-    error = retry.error;
+    room = result.data;
+    error = result.error;
+    if (!error) break;
+
+    const message = error.message || '';
+    const missingColumn =
+      message.match(/Could not find the '([^']+)' column/i)?.[1] ||
+      message.match(/column "([^"]+)" .* does not exist/i)?.[1];
+    if (missingColumn && missingColumn in payload && !requiredColumns.has(missingColumn)) {
+      delete payload[missingColumn];
+      continue;
+    }
+
+    // Token có thể vừa được làm mới ở phía Firebase nhưng PostgREST còn giữ
+    // phiên cũ: làm mới token, hỏi lại owner_id theo policy rồi thử đúng 1 lần.
+    if (!rlsRetried && /row-level security|room_insert_guard_066/i.test(message)) {
+      rlsRetried = true;
+      payload.owner_id = await resolveRoomOwnerId(String(payload.owner_id || cleanOwnerId));
+      continue;
+    }
+
+    break;
   }
 
   if (error) {
     console.error('[RoomsAPI] Lỗi khi tạo phòng trên Supabase:', error);
+    if (/row-level security|room_insert_guard_066/i.test(error.message || '')) {
+      throw new Error(
+        'Máy chủ vẫn chưa công nhận quyền chủ trọ của tài khoản này. ' +
+        'Quản trị viên cần chạy SQL 071 trong Supabase, sau đó bạn tải lại trang và gửi lại tin.'
+      );
+    }
     throw error;
   }
 

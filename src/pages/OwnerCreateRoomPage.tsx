@@ -41,9 +41,8 @@ import {
 } from 'lucide-react';
 import { ImageUploader } from '../components/ui/ImageUploader';
 import { MapPinPicker, MiniRoomMap } from '../components/map/TroXinhMap';
-import { createRoom, updateRoom as apiUpdateRoom } from '../lib/api/rooms';
+import { createRoom, resolveRoomOwnerId, updateRoom as apiUpdateRoom } from '../lib/api/rooms';
 import { createBuilding } from '../lib/api/buildings';
-import { resolveUserIdToUuid } from '../lib/api/messages';
 import { geocodeAddressCached, resolveEntityCoordsSync } from '../lib/geocoding';
 
 const normalizeLocationPart = (value?: string) =>
@@ -438,10 +437,12 @@ const RoomForm: React.FC = () => {
     }
 
     if (!currentUser?.id) return;
-    const ownerId = currentUser.id;
 
     setIsSubmitting(true);
     try {
+      // Kiểm tra quyền chủ trọ trên máy chủ trước khi tạo hồ sơ địa chỉ,
+      // tránh tạo tòa nhà mồ côi rồi mới bị RLS chặn ở bước lưu phòng.
+      const ownerId = portfolio ? currentUser.id : await resolveRoomOwnerId(currentUser.id);
       const finalAddress = customAddress.trim();
       const finalDistrict = customDistrict.trim();
 
@@ -464,7 +465,7 @@ const RoomForm: React.FC = () => {
         if (portfolio) {
           bldId = `building_${Date.now()}`;
         } else {
-          const cleanOwnerUuid = await resolveUserIdToUuid(ownerId);
+          const cleanOwnerUuid = ownerId;
           const createdBld = await createBuilding({
             owner_id: cleanOwnerUuid,
             name: resolvedBuildingName,
@@ -489,7 +490,7 @@ const RoomForm: React.FC = () => {
           bldId = uuidSibling.id;
         } else if (isSupabaseConfigured) {
           try {
-            const cleanOwnerUuid = await resolveUserIdToUuid(ownerId);
+            const cleanOwnerUuid = ownerId;
             const createdBld = await createBuilding({
               owner_id: cleanOwnerUuid,
               name: resolvedBuildingName,

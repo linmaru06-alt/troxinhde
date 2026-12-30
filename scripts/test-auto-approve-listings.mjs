@@ -57,6 +57,10 @@ const buildingsApiContent = readFileSync(join(projectRoot, 'src', 'lib', 'api', 
 assert(buildingsApiContent.includes("Could not find the '([^']+)' column"), 'Tạo tòa nhà tự bỏ cột DB chưa có như moderation_status rồi thử lại');
 assert(buildingsApiContent.includes("payload.status = 'active'"), 'Tạo tòa nhà tương thích schema cũ chỉ cho status active/inactive');
 assert(existsSync(join(projectRoot, 'docs', 'sql', '070.sql')), 'Có SQL 070 bổ sung buildings.moderation_status');
+assert(roomsApiContent.includes("supabase.rpc('room_owner_066')"), 'Đăng phòng hỏi máy chủ owner_id đúng policy RLS trước khi lưu');
+assert(roomsApiContent.includes('resolveSessionProfileId'), 'Đăng phòng đồng bộ hồ sơ theo Firebase UID của phiên thật');
+assert(createRoomPageContent.includes('resolveRoomOwnerId(currentUser.id)'), 'Form kiểm tra quyền chủ trọ trước khi tạo hồ sơ địa chỉ');
+assert(existsSync(join(projectRoot, 'docs', 'sql', '071.sql')), 'Có SQL 071 đồng bộ quyền chủ trọ cho RLS đăng phòng');
 
 // Test 4: Marketplace DB Fields & Creation (src/lib/marketplaceStatus.ts & api/marketplace.ts)
 console.log('\n4. Kiểm tra Chợ Đồ Cũ (src/lib/marketplaceStatus.ts & api/marketplace.ts)');
