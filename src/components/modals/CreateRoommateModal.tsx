@@ -69,7 +69,7 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
 
   // 1. Tất cả các trường thông tin đều để trống theo yêu cầu của người dùng
   const [userName, setUserName] = useState<string>('');
-  const [userGender, setUserGender] = useState<'Nam' | 'Nữ' | 'Khác' | ''>('');
+  const [userGender, setUserGender] = useState<'Nam' | 'Nữ' | ''>('');
   const [userAge, setUserAge] = useState<number | ''>('');
   const [userSchool, setUserSchool] = useState<string>('');
   const [district, setDistrict] = useState<string>('');
@@ -359,7 +359,7 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
       return;
     }
 
-    const validGender = userGender as 'Nam' | 'Nữ' | 'Khác';
+    const validGender = userGender as 'Nam' | 'Nữ';
     const validGenderPreference = genderPreference as 'Chỉ tìm Nữ' | 'Chỉ tìm Nam' | 'Tất cả';
 
     const selectedRoom = rooms.find((r) => r.id === linkedRoomId);
@@ -414,7 +414,7 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
         room_id: (hasRoom && selectedRoom?.id && selectedRoom.id.length === 36) ? selectedRoom.id : undefined,
         nickname: userName.trim(),
         age: Number(userAge),
-        gender: validGender === 'Nam' ? 'male' : validGender === 'Nữ' ? 'female' : 'any',
+        gender: validGender === 'Nam' ? 'male' : 'female',
         preferred_gender: validGenderPreference === 'Chỉ tìm Nam' ? 'male' : validGenderPreference === 'Chỉ tìm Nữ' ? 'female' : 'any',
         budget_per_person: Number(budgetShare),
         lifestyle_tags: selectedHabits,
@@ -680,7 +680,6 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
                     <option value="">-- Chọn --</option>
                     <option value="Nam">Nam</option>
                     <option value="Nữ">Nữ</option>
-                    <option value="Khác">Khác</option>
                   </select>
                 </div>
 
