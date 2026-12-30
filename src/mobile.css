@@ -210,3 +210,13 @@
     overflow: hidden;
   }
 }
+@media screen and (max-width: 1023px) {
+  .home-feed :is(.bg-emerald-600, .bg-\[\#00a854\]).text-white {
+    background-color: #007841;
+  }
+  .home-feed .text-\[\#00a854\],
+  nav[aria-label="Thanh điều hướng dưới"] [aria-current] span {
+    color: #007841;
+  }
+  .home-feed :is(.text-gray-400, .text-slate-400) { color:#56647a; }
+}

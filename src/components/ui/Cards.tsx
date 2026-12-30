@@ -384,7 +384,7 @@ export const RoommateCard: React.FC<{ post: RoommatePost }> = ({ post }) => {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <h4 className="font-bold text-gray-900">{post.userName}</h4>
+                <h3 className="font-bold text-gray-900">{post.userName}</h3>
                 <span className="text-xs text-gray-400">({post.userAge} tuổi • {post.userGender})</span>
               </div>
               {post.userSchool && (

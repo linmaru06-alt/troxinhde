@@ -10,9 +10,9 @@ export const Footer: React.FC = () => {
         <div className="mb-10 pb-8 border-b border-gray-200/80 space-y-6">
           {/* Cụm 12 Quận Hà Nội */}
           <div>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
               Phòng Trọ 12 Quận Trọng Điểm Hà Nội
-            </h4>
+            </h3>
             <div className="flex flex-wrap gap-2 text-xs">
               {[
                 'Cầu Giấy', 'Đống Đa', 'Thanh Xuân', 'Nam Từ Liêm', 
@@ -32,9 +32,9 @@ export const Footer: React.FC = () => {
 
           {/* Cụm Trường Đại Học */}
           <div>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
               Tìm Phòng Trọ Gần Trường Đại Học
-            </h4>
+            </h3>
             <div className="flex flex-wrap gap-2 text-xs">
               {[
                 { name: 'ĐH Quốc Gia Hà Nội', short: 'ĐHQG Hà Nội' },
@@ -62,7 +62,7 @@ export const Footer: React.FC = () => {
 
           {/* Col 1: Liên hệ */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Thông Tin Liên Hệ</h4>
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Thông Tin Liên Hệ</h3>
             <div className="space-y-2.5 text-xs text-gray-600">
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#006d37] shrink-0" />
@@ -104,7 +104,7 @@ export const Footer: React.FC = () => {
 
           {/* Col 2: Pháp lý & Quy chế */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Pháp Lý & Điều Khoản</h4>
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Pháp Lý & Điều Khoản</h3>
             <ul className="space-y-2 text-xs">
               {[
                 { to: '/help', label: 'Trung tâm trợ giúp & FAQ' },
@@ -123,7 +123,7 @@ export const Footer: React.FC = () => {
 
           {/* Col 3: Mạng xã hội & Khám phá */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Mạng Xã Hội & Tiện Ích</h4>
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Mạng Xã Hội & Tiện Ích</h3>
             <ul className="space-y-2.5 text-xs">
               <li>
                 <a

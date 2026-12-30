@@ -20,7 +20,7 @@ import { useRooms } from '../hooks/queries/useRooms';
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { rooms = [], roommates = [], marketplaceItems = [] } = useAppStore();
-  const { data: cloudRooms } = useRooms();
+  const { data: cloudRooms, isLoading: waitingForRooms } = useRooms();
 
   const displayRooms: Room[] = (cloudRooms ?? rooms).filter(isPublicRoom) as unknown as Room[];
 
@@ -59,7 +59,7 @@ export const LandingPage: React.FC = () => {
   const featuredMarketplace = approvedMarketplaceItems.slice(0, 4);
 
   return (
-    <div className="space-y-6 sm:space-y-8 pb-16 bg-[#f8f9fa]">
+    <div className="home-feed space-y-6 sm:space-y-8 pb-16 bg-[#f8f9fa]">
       <SEOHead
         title="Trọ Xinh - Nền Tảng Tìm Phòng Trọ Đã Xác Minh Tại Hà Nội"
         description="Tìm phòng trọ sinh viên đã đối chiếu thực tế, biết rõ tổng chi phí hàng tháng, tìm bạn ở ghép và chợ đồ cũ sinh viên."
@@ -68,7 +68,7 @@ export const LandingPage: React.FC = () => {
       />
 
       {/* 1. HERO BANNER WITH CUSTOM ILLUSTRATION BACKGROUND */}
-      <section className="relative pt-6 pb-12 sm:pt-8 sm:pb-16 md:pt-10 md:pb-20 px-4 sm:px-6 lg:px-8 border-b border-emerald-400/20 bg-[#e6f4ea] bg-[url('/hero-bg.png')] bg-cover bg-center bg-no-repeat overflow-visible">
+      <section className="relative pt-6 pb-4 sm:pt-8 sm:pb-5 md:pt-10 md:pb-20 px-4 sm:px-6 lg:px-8 border-b border-emerald-400/20 bg-[#e6f4ea] bg-[url('/hero-bg.png')] bg-cover bg-center bg-no-repeat overflow-visible">
         {/* Background Image Container */}
         <div className="absolute inset-0 overflow-hidden -z-10 pointer-events-none">
           <img
@@ -91,7 +91,7 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* 2. FLOATING DOCKED SEARCH BAR (EXACTLY 50% ON BANNER, 50% ON BODY WITH GREEN BUTTON) */}
-        <div className="absolute left-0 right-0 bottom-0 translate-y-1/2 z-30 px-3 sm:px-4">
+        <div className="relative mt-4 md:mt-0 md:absolute md:left-0 md:right-0 md:bottom-0 md:translate-y-1/2 z-30 md:px-4">
           <div className="max-w-4xl mx-auto">
             <form
               onSubmit={handleSearchSubmit}
@@ -102,6 +102,7 @@ export const LandingPage: React.FC = () => {
                 <Search className="w-5 h-5 text-gray-400 shrink-0 mr-3" />
                 <input
                   type="text"
+                  aria-label="Từ khóa tìm phòng"
                   placeholder="Tìm sản phẩm, phòng trọ, trường ĐH (Bách Khoa, ĐHQG, Cầu Giấy...)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -113,7 +114,7 @@ export const LandingPage: React.FC = () => {
               <div className="w-full md:w-auto shrink-0 flex items-center">
                 <div className="w-full md:w-56 flex items-center bg-white hover:bg-gray-50 rounded-xl md:rounded-full border border-gray-200 px-3.5 py-2 transition cursor-pointer shadow-2xs">
                   <MapPin className="w-4 h-4 text-[#00a854] shrink-0 mr-2" />
-                  <select
+                  <select aria-label="Khu vực tìm phòng"
                     value={selectedDistrict}
                     onChange={(e) => setSelectedDistrict(e.target.value)}
                     className="w-full bg-transparent text-xs font-bold text-gray-900 focus:outline-none cursor-pointer"
@@ -139,7 +140,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Spacer for bottom half of docked search bar */}
-      <div className="h-6 sm:h-7 md:h-8" />
+      <div className="hidden md:block md:h-8" />
 
       {/* 3. VERIFIED ROOMS FEED */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
@@ -158,7 +159,9 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {!verifiedRooms.length && <p>Hiện chưa có phòng đã xác minh còn hạn.</p>}
+          {!verifiedRooms.length && (waitingForRooms ?
+            <div role="status" className="min-h-96 md:min-h-0 rounded-2xl bg-slate-100 p-5 text-slate-700">Đang tải phòng…</div>
+            : <p>Hiện chưa có phòng đã xác minh còn hạn.</p>)}
           {verifiedRooms.map((room: Room) => (
             <RoomCard key={room.id} room={room} />
           ))}
