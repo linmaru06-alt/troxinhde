@@ -340,7 +340,7 @@ const AppContent: React.FC = () => {
     location.pathname.startsWith('/chu-tro/tin-nhan');
 
   return (
-    <div className={`flex flex-col ${isChatRoute ? 'h-screen overflow-hidden' : 'min-h-screen'}`}>
+    <div className={`flex flex-col ${isChatRoute ? 'chat-viewport h-screen overflow-hidden' : 'min-h-screen'}`}>
       <Navbar />
 
       <div

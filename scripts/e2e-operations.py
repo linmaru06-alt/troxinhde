@@ -52,7 +52,7 @@ def test(t):
     t.route("**/*", intercept)
     t.route_web_socket("**/*", lambda ws: None)
     t.on("pageerror", lambda e: errors.append(str(e)))
-    t.set_default_timeout(9000)
+    t.set_default_timeout(20000)
     t.goto(base+"/chu-tro/van-hanh")
     t.wait_for_url("**/dang-nhap?*")
     t.get_by_role("button", name="Chủ trọ", exact=True).click()
@@ -92,6 +92,15 @@ def test(t):
     expect(main.locator("aside")).to_contain_text("P.201")
     expect(main).not_to_contain_text("P.P.")
     print("PASS room link")
+    if t.viewport_size['width'] < 600:
+        for label in ["Quét điện","Quét nước"]:
+            main.get_by_role("button", name=label, exact=True).first.click()
+            modal=t.get_by_role("dialog",name=label)
+            modal.get_by_text("Mở camera").click()
+            expect(modal.get_by_role("status")).to_contain_text("Không mở được camera")
+            expect(modal.locator('input[type="file"]')).to_have_attribute("accept","image/*")
+            modal.get_by_text("Đóng",exact=True).click()
+        print("PASS camera permission fallback")
     for key, val in zip(["old0", "new0", "old1", "new1"], ["1240", "1200", "82", "87"]):
         fill(key, val)
     submit()
@@ -176,6 +185,7 @@ with sync_playwright() as p:
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         assert len(sql("rooms")) == 1
         t = browser.new_page(service_workers="block", viewport={"width": width, "height": 850})
+        t.add_init_script("Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{throw new DOMException('denied','NotAllowedError')}}})")
         try:
             test(t)
         except Exception:

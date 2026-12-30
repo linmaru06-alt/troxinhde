@@ -2689,7 +2689,7 @@ export const ChatPage: React.FC = () => {
 
   if (isOwner || isAdmin) {
     return (
-      <div className="flex bg-gray-50 min-h-[calc(100vh-4rem)] h-[calc(100vh-4rem)] overflow-hidden">
+      <div className="chat-shell flex bg-gray-50 min-h-[calc(100vh-4rem)] h-[calc(100vh-4rem)] overflow-hidden">
         <DashboardSidebar role={isOwner ? 'owner' : 'admin'} />
         <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {chatMainContent}

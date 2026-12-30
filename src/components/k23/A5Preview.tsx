@@ -1,5 +1,5 @@
 import {MeterProofs} from "./MeterProofs";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { Invoice } from "../../types/k23";
@@ -32,6 +32,17 @@ export function A5Preview({
   invoice: TenantPortalInvoiceResult;
   portal?: boolean;
 }) {
+  const preview = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    const host = preview.current;
+    if (!host) return;
+    const observer = new ResizeObserver(([entry]) => {
+      host.style.setProperty("--bill-scale", String(Math.min(1, entry.contentRect.width / 600)));
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
   const ref = useRef<HTMLDivElement>(null);
   const { currentUser, buildings } = useOwnerData();
   const id = invoice.room?.building_id;
@@ -74,8 +85,12 @@ export function A5Preview({
         )}
       </div>
       {!portal&&<MeterProofs invoice={invoice}/>}
-      <div className="overflow-x-auto">
-        <div className="min-w-[540px]">
+      <button type="button" aria-pressed={zoom} className="lg:hidden min-h-11 text-sm font-semibold text-emerald-700"
+        onClick={() => setZoom(value => !value)}>
+        {zoom ? "Vừa màn hình" : "Phóng to hóa đơn"}
+      </button>
+      <div ref={preview} className="overflow-x-auto">
+        <div className="bill-preview min-w-[540px]" data-enlarged={zoom}>
           <InvoiceBillView
             showOwnerMark={!portal}
             ref={ref}

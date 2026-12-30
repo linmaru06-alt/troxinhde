@@ -645,7 +645,7 @@ export function ESignatureModal({
     <div
       role="dialog"
       aria-label="Ký điện tử"
-      className="fixed inset-0 z-[99999] bg-black/50 flex items-center justify-center p-3"
+      className="sign-sheet fixed inset-0 z-[99999] bg-black/50 flex items-center justify-center p-3"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 text-slate-900">

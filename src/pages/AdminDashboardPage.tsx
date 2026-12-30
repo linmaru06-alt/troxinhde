@@ -798,7 +798,7 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table data-mobile-cards="true" className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-gray-100 text-gray-400 font-semibold">
                   <th className="py-2.5 px-3">Thời gian</th>
@@ -818,20 +818,20 @@ export const AdminDashboardPage: React.FC = () => {
                 ) : (
                   recentAuditLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-gray-50/70 transition-colors">
-                      <td className="py-3 px-3 text-gray-500 whitespace-nowrap">
+                      <td data-label="Thời gian" className="py-3 px-3 text-gray-500 whitespace-nowrap">
                         {new Date(log.created_at).toLocaleTimeString('vi-VN', {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}{' '}
                         - {new Date(log.created_at).toLocaleDateString('vi-VN')}
                       </td>
-                      <td className="py-3 px-3">
+                      <td data-label="Admin" className="py-3 px-3">
                         <div className="font-bold text-gray-800">{log.admin_email || 'admin@troxinh.vn'}</div>
                         <span className="text-[10px] text-gray-400 uppercase font-semibold">
                           {log.admin_role || 'Quản trị viên'}
                         </span>
                       </td>
-                      <td className="py-3 px-3">
+                      <td data-label="Hành động" className="py-3 px-3">
                         <span
                           className={`px-2 py-0.5 rounded-md font-semibold text-[11px] ${
                             log.action.includes('approve')
@@ -844,10 +844,10 @@ export const AdminDashboardPage: React.FC = () => {
                           {log.action}
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono text-[11px] text-gray-600">
+                      <td data-label="Đối tượng" className="py-3 px-3 font-mono text-[11px] text-gray-600">
                         {log.entity_type}: {log.entity_id ? log.entity_id.slice(0, 8) : 'hệ thống'}
                       </td>
-                      <td className="py-3 px-3 text-gray-600 max-w-xs truncate">
+                      <td data-label="Lý do" className="py-3 px-3 text-gray-600 max-w-xs truncate">
                         {log.reason || 'Thao tác kiểm duyệt tiêu chuẩn'}
                       </td>
                     </tr>

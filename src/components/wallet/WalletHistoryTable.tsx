@@ -68,7 +68,7 @@ export const WalletHistoryTable: React.FC<WalletHistoryTableProps> = ({
         <>
           {/* Bảng cho tablet / desktop (>= 640px) */}
           <div className="hidden sm:block overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table data-mobile-cards="true" className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-gray-200 text-gray-500">
                   <th className="py-3 px-3 font-semibold">Loại</th>
@@ -84,7 +84,7 @@ export const WalletHistoryTable: React.FC<WalletHistoryTableProps> = ({
                   const isReward = tx.transaction_type === 'reward';
                   return (
                     <tr key={tx.id} className="hover:bg-gray-50/60 transition">
-                      <td className="py-3.5 px-3">
+                      <td data-label="Loại" className="py-3.5 px-3">
                         {isPlus ? (
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
@@ -108,9 +108,9 @@ export const WalletHistoryTable: React.FC<WalletHistoryTableProps> = ({
                         )}
                       </td>
 
-                      <td className="py-3.5 px-3 font-medium text-gray-900">{tx.reason}</td>
+                      <td data-label="Nội dung giao dịch" className="py-3.5 px-3 font-medium text-gray-900">{tx.reason}</td>
 
-                      <td className="py-3.5 px-3 text-right font-mono font-black text-sm">
+                      <td data-label="Số Xu" className="py-3.5 px-3 text-right font-mono font-black text-sm">
                         <span className={isPlus ? 'text-[#00a854]' : 'text-rose-600'}>
                           {isPlus
                             ? `+${tx.total_amount_xu.toLocaleString('vi-VN')}`
@@ -119,11 +119,11 @@ export const WalletHistoryTable: React.FC<WalletHistoryTableProps> = ({
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-3 font-mono text-[11px] text-gray-500">
+                      <td data-label="Mã tham chiếu" className="py-3.5 px-3 font-mono text-[11px] text-gray-500">
                         {tx.reference_id || '—'}
                       </td>
 
-                      <td className="py-3.5 px-3 text-gray-500">
+                      <td data-label="Thời gian" className="py-3.5 px-3 text-gray-500">
                         {new Date(tx.created_at).toLocaleString('vi-VN')}
                       </td>
                     </tr>

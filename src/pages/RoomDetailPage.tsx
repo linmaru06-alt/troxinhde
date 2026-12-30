@@ -1108,14 +1108,14 @@ export const RoomDetailPage: React.FC = () => {
                     Nhắn Tin Cho Chủ Trọ
                   </Button>
 
-                  <a href={`tel:${room.ownerPhone}`} className="block">
+                  <a href={room.ownerPhone ? `tel:${room.ownerPhone}` : undefined} aria-disabled={!room.ownerPhone} className="block">
                     <Button
                       variant="outline"
                       size="md"
                       className="w-full"
-                      leftIcon={<Phone className="w-4 h-4 text-[#006d37]" />}
+                      disabled={!room.ownerPhone} leftIcon={<Phone className="w-4 h-4 text-[#006d37]" />}
                     >
-                      Gọi Điện ({room.ownerPhone})
+                      {room.ownerPhone ? `Gọi Điện (${room.ownerPhone})` : "Chưa có số điện thoại"}
                     </Button>
                   </a>
                 </>
@@ -1210,14 +1210,14 @@ export const RoomDetailPage: React.FC = () => {
 
       {/* MOBILE STICKY BOTTOM ACTION CTA BAR - DUY NHẤT 1 THANH TRÊN MOBILE */}
       <div
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-2.5"
+        className="room-actions lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-2.5"
         style={{
           paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0.75rem))",
         }}
       >
         <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 flex-1 justify-between w-full">
+          <div className="room-controls flex items-center gap-2 flex-1 justify-between w-full">
             <button
               onClick={() => toggleSaveRoom(room.id)}
               className={`w-11 h-11 rounded-2xl border flex items-center justify-center font-bold shadow-xs shrink-0 ${isSaved ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"}`}
@@ -1243,9 +1243,9 @@ export const RoomDetailPage: React.FC = () => {
                 </button>
 
                 <a
-                  href={`tel:${room.ownerPhone}`}
+                  href={room.ownerPhone ? `tel:${room.ownerPhone}` : undefined} aria-disabled={!room.ownerPhone}
                   className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#006d37] border border-emerald-200 flex items-center justify-center font-bold shadow-xs shrink-0 cursor-pointer"
-                  title="Gọi điện"
+                  aria-label={room.ownerPhone ? "Gọi điện" : "Chưa có số điện thoại"} title={room.ownerPhone ? "Gọi điện" : "Chưa có số điện thoại"}
                 >
                   <Phone className="w-5 h-5" />
                 </a>

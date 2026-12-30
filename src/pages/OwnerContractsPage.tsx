@@ -1133,7 +1133,7 @@ export const OwnerContractsPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-sm">
+                  <table data-mobile-cards="true" className="w-full text-left border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500 font-semibold text-xs uppercase tracking-wider">
                         <th className="py-4 px-6">Mã HĐ & Phòng</th>
@@ -1152,7 +1152,7 @@ export const OwnerContractsPage: React.FC = () => {
 
                         return (
                           <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
-                            <td className="py-4 px-6">
+                            <td data-label="Mã HĐ & Phòng" className="py-4 px-6">
                               <div className="font-bold text-slate-900">{c.contract_code}</div>
                               <div className="text-xs font-semibold text-emerald-700 mt-0.5">
                                 {c.room?.room_number || 'Phòng'}
@@ -1160,7 +1160,7 @@ export const OwnerContractsPage: React.FC = () => {
                               </div>
                             </td>
 
-                            <td className="py-4 px-6">
+                            <td data-label="Khách thuê & CCCD" className="py-4 px-6">
                               <div className="font-bold text-slate-900">{c.tenant?.full_name || 'Khách thuê'}</div>
                               <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
                                 <span className="font-semibold text-slate-700">{c.tenant?.phone}</span>
@@ -1170,7 +1170,7 @@ export const OwnerContractsPage: React.FC = () => {
                               </div>
                             </td>
 
-                            <td className="py-4 px-6">
+                            <td data-label="Thời hạn hợp đồng" className="py-4 px-6">
                               <div className="font-medium text-slate-800 text-xs">
                                 {c.start_date} &rarr; {c.end_date}
                               </div>
@@ -1191,14 +1191,14 @@ export const OwnerContractsPage: React.FC = () => {
                               </div>
                             </td>
 
-                            <td className="py-4 px-6">
+                            <td data-label="Tiền thuê & Tiền cọc" className="py-4 px-6">
                               <div className="font-bold text-slate-900">{formatPrice(c.rent_amount)}</div>
                               <div className="text-xs font-semibold text-teal-700 mt-0.5">
                                 Cọc: {formatPrice(c.deposit_amount)}
                               </div>
                             </td>
 
-                            <td className="py-4 px-6 text-center">
+                            <td data-label="Trạng thái" className="py-4 px-6 text-center">
                               {c.status === 'active' && (
                                 <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                                   Đang hiệu lực
@@ -1221,7 +1221,7 @@ export const OwnerContractsPage: React.FC = () => {
                               )}
                             </td>
 
-                            <td className="py-4 px-6 text-right">
+                            <td data-label="Thao tác" className="py-4 px-6 text-right">
                               <div className="flex items-center justify-end gap-2">
                                 <button
                                   type="button"

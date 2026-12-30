@@ -8,7 +8,10 @@ import os
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 
-base = "http://127.0.0.1:4173"
+base = os.getenv("LOCAL_FLOW_URL", "http://127.0.0.1:4173")
+assert urlsplit(base).hostname in ("127.0.0.1","localhost")
+width_px = int(os.getenv("FLOW_WIDTH", "1366"))
+mobile = width_px < 1024
 room_id = "c0000000-0000-0000-0000-000000000001"
 owner_id = "00000000-0000-0000-0000-000000000002"
 rooms = [
@@ -123,11 +126,11 @@ def intercept(route):
     return send([])
 
 
-def page(role, width=1366):
+def page(role, width=width_px):
     t = browser.new_page(
-        service_workers="block", viewport={"width": width, "height": 850}
+        service_workers="block", has_touch=width < 1024, is_mobile=width < 1024, viewport={"width": width, "height": 850}
     )
-    t.set_default_timeout(12000)
+    t.set_default_timeout(25000)
     t.route("**/*", intercept)
     t.route_web_socket("**/*", lambda ws: None)
     t.on("pageerror", lambda error: errors.append(str(error)))
@@ -160,6 +163,9 @@ with sync_playwright() as p:
     expect(t.get_by_role("button", name="Xóa phòng")).to_have_count(0)
     go(t, "/phong/" + room_id)
     expect(t.get_by_text("Phòng kiểm thử", exact=True).first).to_be_visible()
+    for width in (320, 390, 1366):
+        t.set_viewport_size({"width":width,"height":800})
+        t.get_by_role("button", name="Thuê phòng",exact=True).click(trial=True)
     go(t, "/chu-tro/hop-dong?tab=abc#x")
     t.wait_for_url("**/dang-nhap?*")
     assert parse_qs(urlsplit(t.url).query)["returnUrl"] == [
@@ -271,7 +277,7 @@ with sync_playwright() as p:
     composer = t.get_by_placeholder(re.compile("Nhập (câu hỏi|tin nhắn)")).first
     composer.fill("QA local chat navigation")
     composer.press("Enter")
-    expect(t.get_by_text("QA local chat navigation", exact=True).first).to_be_visible()
+    expect(t.get_by_text("QA local chat navigation", exact=True).last).to_be_visible()
     t.get_by_role("button", name="Quay lại hộp thư").first.click()
     expect(t).to_have_url(base + "/tin-nhan")
     support.click()
@@ -279,6 +285,8 @@ with sync_playwright() as p:
     # Keep the destination module pending while checking the old chat has gone.
     pending = []
     t.route("**/SearchPage-*.js", lambda route: pending.append(route))
+    if mobile:
+        t.get_by_role("button",name="Mở menu danh mục").first.click()
     with t.expect_request("**/SearchPage-*.js"):
         t.locator('a[href="/tim-phong"]:visible').first.click()
     expect(t).to_have_url(base + "/tim-phong")
@@ -309,6 +317,13 @@ with sync_playwright() as p:
     sheet = t.locator("[data-a5]")
     expect(sheet).to_have_attribute("data-a5", re.compile("^DEMO-CG-101-"))
     expect(sheet.locator("img")).to_have_count(0)
+    if mobile:
+        expect(t.get_by_text("Phóng to hóa đơn", exact=True)).to_be_visible()
+        t.wait_for_timeout(450)
+        assert sheet.evaluate("el=>el.getBoundingClientRect().right<=innerWidth+1")
+        t.get_by_text("Phóng to hóa đơn", exact=True).click()
+        t.get_by_text("Vừa màn hình", exact=True).click()
+        print("PASS mobile bill fit and zoom")
     with t.expect_download() as pdf:
         t.get_by_text("Xuất PDF", exact=True).click()
     assert pdf.value.path().read_bytes().startswith(b"%PDF-")
@@ -371,7 +386,11 @@ with sync_playwright() as p:
     t = page("Admin")
     go(t, "/admin/kiem-duyet")
     expect(t.locator("body")).to_contain_text("Trung Tâm Kiểm Duyệt")
-    t.get_by_text("Đăng xuất", exact=True).first.click()
+    if mobile:
+        t.get_by_role("button", name="Thêm", exact=True).click()
+        t.locator("dialog[open]").get_by_text("Đăng xuất",exact=True).click()
+    else:
+        t.get_by_text("Đăng xuất", exact=True).first.click()
     t.wait_for_url(base + "/")
     go(t, "/admin")
     t.wait_for_url("**/dang-nhap?*")

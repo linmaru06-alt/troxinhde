@@ -48,7 +48,7 @@ export function Scan({
         type="button"
         title={name}
         aria-label={name}
-        className="inline-flex items-center gap-1 p-2 text-sm text-teal-700 font-bold"
+        className="scan-trigger inline-flex items-center justify-center gap-1 p-2 text-sm text-teal-700 font-bold"
         onClick={() => set(true)}
       >
         <Camera size={18} />
@@ -174,7 +174,7 @@ function Reader({
     <div
       role="dialog"
       aria-label={name}
-      className="fixed inset-0 z-[99999] bg-black/60 grid place-items-center p-3 text-slate-900"
+      className="scan-sheet fixed inset-0 z-[99999] bg-black/60 grid place-items-center p-3 text-slate-900"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="bg-white p-5 rounded-2xl max-h-[92vh] overflow-auto w-full max-w-md space-y-3 text-sm">
@@ -189,6 +189,7 @@ function Reader({
               ? "Chụp rõ tên, ngày và tổng tiền."
               : "Chụp sát một dòng số, tránh lẫn mã công tơ."}
         </p>
+        <div className={live ? "relative overflow-hidden" : "hidden"}>
         <video
           ref={video}
           playsInline
@@ -196,6 +197,8 @@ function Reader({
           muted
           className={live ? "w-full max-h-60" : "hidden"}
         />
+        <div aria-hidden="true" className={`lg:hidden pointer-events-none absolute inset-x-[8%] border-2 border-white rounded-lg shadow-[0_0_0_100vmax_rgba(0,0,0,.3)] ${kind==="water"||kind==="electricity"?"inset-y-[35%]":"inset-y-[10%]"}`} />
+        </div>
         {url && (
           <img src={url} alt="Ảnh đang đọc" className="max-h-52 mx-auto" />
         )}

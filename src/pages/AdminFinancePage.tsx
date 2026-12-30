@@ -196,7 +196,7 @@ export const AdminFinancePage: React.FC = () => {
               </div>
               <div className="bg-white rounded-2xl border overflow-auto p-4">
                 <p>Tổng toàn kỳ ở trên • Lọc trong 500 bản ghi gần nhất</p>
-                <table className="text-sm w-full text-left">
+                <table data-mobile-cards="true" className="text-sm w-full text-left">
                   <thead>
                     <tr>
                       {[
@@ -215,20 +215,20 @@ export const AdminFinancePage: React.FC = () => {
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.kind + r.id} className="border-t">
-                        <td className="p-3">
+                        <td data-label="Thời gian" className="p-3">
                           {new Date(r.at).toLocaleString("vi-VN")}
                         </td>
-                        <td>{r.kind}</td>
-                        <td>
+                        <td data-label="Loại">{r.kind}</td>
+                        <td data-label="Nội dung / Mã">
                           {r.label}
                           <small className="block">{r.id}</small>
                         </td>
-                        <td>
+                        <td data-label="Giá trị">
                           {r.amount === null
                             ? "—"
                             : number(r.amount) + " " + r.unit}
                         </td>
-                        <td>{r.status}</td>
+                        <td data-label="Trạng thái">{r.status}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -282,7 +282,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
         {/* Table List */}
         <div className="bg-white rounded-3xl border border-gray-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table data-mobile-cards="true" className="w-full text-left text-xs">
               <thead className="bg-gray-50 text-gray-500 font-bold border-b border-gray-100 uppercase text-[10px] tracking-wider">
                 <tr>
                   <th className="p-4">Người Nộp Đơn</th>
@@ -304,22 +304,22 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                 ) : (
                   filteredApps.map((app) => (
                     <tr key={app.id} className="hover:bg-gray-50/80 transition">
-                      <td className="p-4">
+                      <td data-label="Người Nộp Đơn" className="p-4">
                         <div className="font-bold text-gray-900">{app.userName}</div>
                         <div className="text-[11px] text-gray-400">{app.userEmail || 'Chưa cập nhật email'}</div>
                       </td>
-                      <td className="p-4 font-mono text-gray-700">
+                      <td data-label="Số Điện Thoại" className="p-4 font-mono text-gray-700">
                         {app.userPhone}
                       </td>
-                      <td className="p-4">
+                      <td data-label="Tên Cơ Sở & Số Phòng" className="p-4">
                         <div className="font-bold text-gray-900">{app.buildingName}</div>
                         <div className="text-[11px] text-[#006d37] font-semibold">{app.totalRooms} phòng dự kiến</div>
                       </td>
-                      <td className="p-4 text-gray-600">{app.district}</td>
-                      <td className="p-4 text-gray-400 text-[11px]">
+                      <td data-label="Khu Vực" className="p-4 text-gray-600">{app.district}</td>
+                      <td data-label="Ngày Gửi" className="p-4 text-gray-400 text-[11px]">
                         {new Date(app.createdAt).toLocaleDateString('vi-VN')}
                       </td>
-                      <td className="p-4">
+                      <td data-label="Trạng Thái" className="p-4">
                         <Badge
                           variant={
                             app.status === 'approved'
@@ -341,7 +341,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                             : 'Từ chối'}
                         </Badge>
                       </td>
-                      <td className="p-4 text-right">
+                      <td data-label="Hành Động" className="p-4 text-right">
                         <Button
                           variant="outline"
                           size="sm"

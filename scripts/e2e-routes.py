@@ -3,7 +3,9 @@ import re, sys, json, os
 
 failed = []
 role = sys.argv[1]
-base = "http://127.0.0.1:4173"
+base = os.getenv("ROUTE_URL","http://127.0.0.1:4173")
+assert re.fullmatch(r"http://(127\.0\.0\.1|localhost):[0-9]+",base)
+sizes = [int(x) for x in os.getenv("ROUTE_WIDTHS","1366,360").split(",")]
 paths = re.findall(r'path="(/[^"]*)"', open("src/App.tsx").read())
 
 
@@ -66,21 +68,20 @@ with sync_playwright() as p:
         )
         err.clear()
         try:
-            t.set_viewport_size(dict(width=1366, height=900))
+            t.set_viewport_size(dict(width=sizes[0], height=900))
             t.goto(base + path, wait_until="domcontentloaded")
             t.wait_for_timeout(750)
             widths = []
-            for w in (1366, 360):
+            for w in sizes:
                 t.set_viewport_size(dict(width=w, height=800))
-                t.wait_for_timeout(220)
+                t.wait_for_timeout(150)
                 widths.append(t.evaluate("document.documentElement.scrollWidth"))
             s = t.locator("body").inner_text()
             if (
                 err
                 or "Đã xảy ra sự cố" in s
                 or not s.strip()
-                or widths[0] > 1366
-                or widths[1] > 360
+                or any(actual > limit for actual,limit in zip(widths,sizes))
             ):
                 failed.append(x)
             print(

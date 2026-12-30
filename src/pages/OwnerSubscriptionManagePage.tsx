@@ -426,7 +426,7 @@ export const OwnerSubscriptionManagePage: React.FC = () => {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table data-mobile-cards="true" className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200 text-gray-500">
                     <th className="py-3 px-3 font-semibold">Mã đơn</th>
@@ -443,16 +443,16 @@ export const OwnerSubscriptionManagePage: React.FC = () => {
                     const xuVal = tx.amountXu ?? Math.round((tx.amount || 0) / XU_TO_VND_RATE);
                     return (
                       <tr key={tx.id} className="hover:bg-gray-50/60 transition">
-                        <td className="py-3.5 px-3 font-mono font-bold text-gray-800">#{tx.orderId}</td>
-                        <td className="py-3.5 px-3 font-medium text-gray-900">{tx.orderInfo}</td>
-                        <td className="py-3.5 px-3 font-black text-[#006d37] font-mono">
+                        <td data-label="Mã đơn" className="py-3.5 px-3 font-mono font-bold text-gray-800">#{tx.orderId}</td>
+                        <td data-label="Nội dung" className="py-3.5 px-3 font-medium text-gray-900">{tx.orderInfo}</td>
+                        <td data-label="Giá trị" className="py-3.5 px-3 font-black text-[#006d37] font-mono">
                           {xuVal.toLocaleString('vi-VN')} Xu
                         </td>
-                        <td className="py-3.5 px-3 font-semibold uppercase text-gray-700">{tx.method}</td>
-                        <td className="py-3.5 px-3 text-gray-500">
+                        <td data-label="Phương thức" className="py-3.5 px-3 font-semibold uppercase text-gray-700">{tx.method}</td>
+                        <td data-label="Thời gian" className="py-3.5 px-3 text-gray-500">
                           {new Date(tx.createdAt).toLocaleDateString('vi-VN')}
                         </td>
-                        <td className="py-3.5 px-3">
+                        <td data-label="Trạng thái" className="py-3.5 px-3">
                           {tx.status === 'success' ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px]">
                               <CheckCircle2 className="w-3 h-3" />
@@ -464,7 +464,7 @@ export const OwnerSubscriptionManagePage: React.FC = () => {
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-3 text-right">
+                        <td data-label="Biên lai" className="py-3.5 px-3 text-right">
                           {tx.status === 'success' ? (
                             <Button
                               variant="outline"

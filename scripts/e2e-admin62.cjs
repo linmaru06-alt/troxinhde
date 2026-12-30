@@ -6,8 +6,19 @@ const assert = require("node:assert/strict");
     args: ["--no-sandbox"],
   });
   const p = await browser.newPage({
+    ...(process.env.ADMIN_MOBILE ? {viewport: {width: 375,height:812},hasTouch:true,isMobile:true, serviceWorkers:"block"} : {}),
     baseURL: process.env.BASE_URL || "http://127.0.0.1:5262",
   });
+  if (process.env.ADMIN_MOBILE) {
+    const base = new URL(process.env.BASE_URL || "http://127.0.0.1:5262");
+    assert(["localhost", "127.0.0.1"].includes(base.hostname));
+    await p.route("**/*", r => {
+      const u = new URL(r.request().url());
+      return u.origin === base.origin && r.request().method() === "GET" && !u.pathname.startsWith("/api/")
+        ? r.continue() : r.fulfill({status:400, body:"{}"});
+    });
+    await p.routeWebSocket("**/*", () => {});
+  }
   const errors = [],
     writes = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -19,7 +30,7 @@ const assert = require("node:assert/strict");
     )
       writes.push(new URL(r.url()).pathname);
   });
-  p.setDefaultTimeout(15000);
+  p.setDefaultTimeout(process.env.ADMIN_MOBILE ? 30000 : 15000);
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
   const see = (t) => p.getByText(t, { exact: false }).first().waitFor();

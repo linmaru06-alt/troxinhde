@@ -45,7 +45,7 @@ interface NavSection {
   items: NavLinkItem[];
 }
 
-export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin' }> = ({ role }) => {
+export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin'; drawer?: boolean }> = ({ role, drawer }) => {
   const { portfolio, logout, currentUser, wallet, notifications = [], ownerApplications = [], bookings = [] } = useOwnerData();
 
   const cleanNotifs = deduplicateChatNotifications(notifications || []);
@@ -121,7 +121,7 @@ export const DashboardSidebar: React.FC<{ role: 'owner' | 'admin' }> = ({ role }
   const sections = role === 'owner' ? ownerSections : adminSections;
 
   return (
-    <aside className="w-64 bg-white border-r border-gray-200 sticky top-16 h-[calc(100vh-4rem)] p-3.5 flex flex-col justify-between hidden md:flex shrink-0 z-20 overflow-y-auto scrollbar-thin">
+    <aside className={drawer ? "flex flex-col p-3 gap-5" : "dashboard-rail w-64 bg-white border-r border-gray-200 sticky top-16 h-[calc(100vh-4rem)] p-3.5 flex flex-col justify-between hidden md:flex shrink-0 z-20 overflow-y-auto scrollbar-thin"}>
       <div className="space-y-4">
         {/* User Mini Profile Card */}
         <div className="flex items-center gap-3 p-3 bg-gradient-to-br from-emerald-50/80 to-teal-50/50 border border-emerald-100 rounded-2xl">

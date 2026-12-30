@@ -245,7 +245,7 @@ export const AdminUsersPage: React.FC = () => {
         {/* Bảng danh sách người dùng */}
         <div className="bg-white rounded-3xl border border-gray-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table data-mobile-cards="true" className="w-full text-xs text-left">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-semibold">
                   <th className="py-3 px-4">Người dùng</th>
@@ -268,7 +268,7 @@ export const AdminUsersPage: React.FC = () => {
                     const isRevealed = revealedPhones[u.id];
                     return (
                       <tr key={u.id} className="hover:bg-gray-50/70 transition-colors">
-                        <td className="py-3.5 px-4">
+                        <td data-label="Người dùng" className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
                             <img
                               src={u.avatarUrl || '/images/user-avatar.jpg'}
@@ -282,7 +282,7 @@ export const AdminUsersPage: React.FC = () => {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td data-label="Liên hệ & SĐT (Bảo mật)" className="py-3.5 px-4">
                           <div className="flex items-center gap-1.5 font-mono text-gray-800">
                             <span>{isRevealed ? u.phone || '—' : maskPhone(u.phone)}</span>
                             {u.phone && (
@@ -298,7 +298,7 @@ export const AdminUsersPage: React.FC = () => {
                           <div className="text-[10px] text-gray-400">{u.email || 'Chưa liên kết email'}</div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td data-label="Vai trò" className="py-3.5 px-4">
                           <span
                             className={`px-2.5 py-1 rounded-md text-[11px] font-bold inline-block ${
                               u.role === 'admin'
@@ -312,7 +312,7 @@ export const AdminUsersPage: React.FC = () => {
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td data-label="Trạng thái" className="py-3.5 px-4">
                           {u.isBanned ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 flex items-center gap-1 w-max">
                               <Lock className="w-3 h-3" /> Đã khóa
@@ -324,11 +324,11 @@ export const AdminUsersPage: React.FC = () => {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-gray-500 whitespace-nowrap">
+                        <td data-label="Ngày đăng ký" className="py-3.5 px-4 text-gray-500 whitespace-nowrap">
                           {new Date(u.createdAt).toLocaleDateString('vi-VN')}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right">
+                        <td data-label="Thao tác" className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             {u.role === 'admin' || u.id === currentUser?.id ? null : u.isBanned ? (
                               <Button

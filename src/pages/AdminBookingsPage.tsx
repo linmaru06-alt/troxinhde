@@ -126,7 +126,7 @@ export const AdminBookingsPage: React.FC = () => {
         {/* Bảng lịch hẹn */}
         <div className="bg-white rounded-3xl border border-gray-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table data-mobile-cards="true" className="w-full text-xs text-left">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-semibold">
                   <th className="py-3 px-4">Thời gian hẹn</th>
@@ -149,14 +149,14 @@ export const AdminBookingsPage: React.FC = () => {
                 ) : (
                   filteredBookings.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50/70 transition-colors">
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td data-label="Thời gian hẹn" className="py-3.5 px-4 whitespace-nowrap">
                         <div className="font-bold text-gray-900">{item.requested_date}</div>
                         <div className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">
                           <Clock className="w-3 h-3" />
                           {item.requested_time || 'Thỏa thuận'}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Phòng trọ" className="py-3.5 px-4">
                         <div className="font-bold text-gray-900 max-w-[200px] truncate">
                           {item.rooms?.name || 'Phòng trọ'}
                         </div>
@@ -164,15 +164,15 @@ export const AdminBookingsPage: React.FC = () => {
                           {item.rooms?.price ? `${(item.rooms.price / 1000000).toFixed(1)} tr/th` : 'Thỏa thuận'}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Khách thuê" className="py-3.5 px-4">
                         <div className="font-semibold text-gray-800">{item.renter?.full_name || 'Khách thuê'}</div>
                         <div className="text-[11px] text-gray-400 font-mono">{item.contact_phone}</div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Chủ trọ" className="py-3.5 px-4">
                         <div className="font-semibold text-gray-800">{item.owner?.full_name || 'Chủ trọ'}</div>
                         <div className="text-[11px] text-gray-400 font-mono">{item.owner?.phone || '—'}</div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Trạng thái" className="py-3.5 px-4">
                         <span
                           className={`px-2.5 py-1 rounded-md text-[11px] font-bold ${
                             item.status === 'confirmed' || item.status === 'Đã xác nhận'
@@ -189,7 +189,7 @@ export const AdminBookingsPage: React.FC = () => {
                             : 'Chờ phản hồi'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-gray-600 max-w-xs truncate">
+                      <td data-label="Ghi chú" className="py-3.5 px-4 text-gray-600 max-w-xs truncate">
                         {item.message || '—'}
                       </td>
                     </tr>

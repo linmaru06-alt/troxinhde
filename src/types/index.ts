@@ -183,7 +183,7 @@ export interface RoommatePost {
   linkedRoomPrice?: number;
   linkedRoomArea?: number;
   linkedRoomImage?: string;
-  status?: "Đang tìm" | "Đã ghép";
+  status?: "Đang tìm" | "Đã ghép" | "Chờ duyệt";
   slug?: string;
   images?: string[];
   createdAt: string;

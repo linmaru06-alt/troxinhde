@@ -454,7 +454,7 @@ export const OwnerInvoiceListPage: React.FC = () => {
             </div>
           ) : a5 ? <A5List invoices={invoices} onPay={setSelectedInvoiceForPayment}/> : (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <table className="w-full text-xs text-left">
+              <table data-mobile-cards="true" className="w-full text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 uppercase font-semibold text-[11px] border-b border-slate-200 dark:border-slate-700">
                   <tr>
                     <th className="py-3 px-4">Mã hóa đơn</th>
@@ -478,22 +478,22 @@ export const OwnerInvoiceListPage: React.FC = () => {
                         key={inv.id}
                         className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="py-3 px-4 font-mono font-medium text-slate-500">
+                        <td data-label="Mã hóa đơn" className="py-3 px-4 font-mono font-medium text-slate-500">
                           #{inv.invoice_code}
                         </td>
-                        <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
+                        <td data-label="Phòng thuê" className="py-3 px-3 font-bold text-slate-900 dark:text-white">
                           {roomNumber}
                         </td>
-                        <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                        <td data-label="Khách thuê" className="py-3 px-3 text-slate-600 dark:text-slate-300">
                           {inv.tenant?.full_name || 'Khách thuê'}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        <td data-label="Tổng tiền" className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
                           {inv.total_amount.toLocaleString('vi-VN')} đ
                         </td>
-                        <td className="py-3 px-3 text-right font-mono text-emerald-600 font-semibold">
+                        <td data-label="Đã thu" className="py-3 px-3 text-right font-mono text-emerald-600 font-semibold">
                           {inv.paid_amount.toLocaleString('vi-VN')} đ
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold">
+                        <td data-label="Còn nợ" className="py-3 px-3 text-right font-mono font-bold">
                           {remaining > 0 ? (
                             <span className="text-amber-600 dark:text-amber-400">
                               {remaining.toLocaleString('vi-VN')} đ
@@ -502,10 +502,10 @@ export const OwnerInvoiceListPage: React.FC = () => {
                             <span className="text-slate-400 font-normal">0 đ</span>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-center">
+                        <td data-label="Trạng thái" className="py-3 px-3 text-center">
                           <InvoiceStatusBadge status={inv.status} />
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td data-label="Thao tác" className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <ZaloReminderButton invoice={inv} size="sm" variant="subtle" />
                             {inv.status !== 'paid' && (

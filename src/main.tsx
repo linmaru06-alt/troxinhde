@@ -7,6 +7,8 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import App from './App';
 import 'leaflet/dist/leaflet.css';
 import './index.css';
+import './mobile.css';
+import './mobileViewport';
 import { registerSW } from 'virtual:pwa-register';
 
 // Có bản deploy mới: service worker mới kích hoạt rồi tự tải lại trang một lần,

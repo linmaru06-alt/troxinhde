@@ -1,0 +1,212 @@
+.mobile-drawer {
+  position: fixed;
+  margin: auto auto 0;
+  width: min(100%, 32rem);
+  max-width: 100%;
+  background: transparent;
+  padding: 0;
+}
+.mobile-drawer::backdrop {
+  background: rgb(15 23 42 / 0.45);
+}
+.mobile-drawer aside {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.mobile-drawer a {
+  min-height: 44px;
+}
+@media screen and (max-width: 1023px) {
+  html {
+    scroll-padding-block: 5rem calc(6rem + env(safe-area-inset-bottom));
+  }
+  body:has(.app-sheet, .mobile-drawer[open]) {
+    overflow: hidden;
+  }
+  body:has(nav[aria-label="Thanh điều hướng dưới"], .room-actions) #root {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  body:has(.app-sheet)
+    :is(.room-actions, nav[aria-label="Thanh điều hướng dưới"]),
+  .keyboard-open :is(.room-actions, nav[aria-label="Thanh điều hướng dưới"]) {
+    display: none;
+  }
+  .chat-viewport,
+  .app-sheet {
+    height: var(--visible-height, 100dvh);
+  }
+  .chat-shell {
+    min-height: 0;
+    height: 100%;
+  }
+  .chat-viewport {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .app-sheet {
+    top: var(--visible-top, 0px);
+    bottom: auto;
+    z-index: 1000;
+  }
+  .app-sheet [role="dialog"] {
+    max-height: 96%;
+    overscroll-behavior: contain;
+  }
+  .app-sheet [aria-label="Đóng cửa sổ"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  main,
+  form,
+  fieldset,
+  .room-controls > * {
+    min-width: 0;
+  }
+  input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      [type="hidden"]
+    ),
+  textarea,
+  select {
+    font-size: 16px !important;
+    max-width: 100%;
+    min-width: 0;
+    scroll-margin-block: 1rem;
+  }
+  form
+    :is(
+      button[type="submit"],
+      select,
+      textarea,
+      input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="range"],
+          [type="file"],
+          [type="hidden"]
+        )
+    ) {
+    min-height: 44px;
+  }
+  .room-actions {
+    padding-inline: max(8px, env(safe-area-inset-left))
+      max(8px, env(safe-area-inset-right));
+  }
+  .room-controls {
+    gap: 4px;
+  }
+  .room-controls > a.flex-1 button {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  .room-controls > a.flex-1 svg {
+    display: none;
+  }
+  .dashboard-rail {
+    display: none;
+  }
+  table[data-mobile-cards] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+  table[data-mobile-cards] > thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  table[data-mobile-cards] > tbody {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.5rem;
+  }
+  table[data-mobile-cards] > tbody > tr {
+    display: block;
+    min-width: 0;
+    border: 1px solid #dce4eb;
+    border-radius: 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+  table[data-mobile-cards] td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0;
+    font-size: 13px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  table[data-mobile-cards] td[data-label]::before {
+    content: attr(data-label);
+    color: #64748b;
+    font: 600 12px system-ui;
+  }
+  table[data-mobile-cards] td[data-label] > * {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  table[data-mobile-cards] td[data-label] :is(button, a) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  table[data-mobile-cards] td[data-label]:last-child {
+    border-top: 1px solid #e2e8f0;
+  }
+  .bill-preview {
+    width: 600px;
+  }
+  .bill-preview[data-enlarged="false"] {
+    zoom: var(--bill-scale, 1);
+  }
+}
+@media screen and (max-width: 374px) {
+  .room-controls > .flex-1 {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .room-controls > a.flex-1 button {
+    font-size: 11px;
+  }
+  .app-sheet [role="dialog"] {
+    padding-inline: 12px;
+  }
+}
+@media screen and (max-width: 1023px) {
+  .scan-sheet,
+  .sign-sheet {
+    height: var(--visible-height, 100dvh);
+    top: var(--visible-top, 0px);
+    bottom: auto;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  :is(.scan-sheet, .sign-sheet) > div {
+    max-height: 100%;
+    overscroll-behavior: contain;
+  }
+  :is(.scan-sheet, .sign-sheet) button,
+  .scan-trigger,
+  .chat-viewport main button[aria-label] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  canvas[aria-label="Vùng ký tên"] {
+    min-height: 128px;
+  }
+  .scan-sheet video {
+    margin: auto;
+  }
+  .scan-sheet img {
+    object-fit: contain;
+  }
+  body:has(.scan-sheet, .sign-sheet) {
+    overflow: hidden;
+  }
+}

@@ -128,7 +128,7 @@ export const AdminAuditLogsPage: React.FC = () => {
         {/* Bảng Logs */}
         <div className="bg-white rounded-3xl border border-gray-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table data-mobile-cards="true" className="w-full text-xs text-left">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 font-semibold">
                   <th className="py-3 px-4">Thời gian</th>
@@ -149,7 +149,7 @@ export const AdminAuditLogsPage: React.FC = () => {
                 ) : (
                   filteredLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-gray-50/70 transition-colors">
-                      <td className="py-3.5 px-4 text-gray-500 whitespace-nowrap">
+                      <td data-label="Thời gian" className="py-3.5 px-4 text-gray-500 whitespace-nowrap">
                         <div className="font-semibold text-gray-800">
                           {new Date(log.created_at).toLocaleTimeString('vi-VN')}
                         </div>
@@ -157,7 +157,7 @@ export const AdminAuditLogsPage: React.FC = () => {
                           {new Date(log.created_at).toLocaleDateString('vi-VN')}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Admin" className="py-3.5 px-4">
                         <div className="font-bold text-gray-900">{log.admin_email || 'admin@troxinh.vn'}</div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-gray-100 text-gray-600">
@@ -170,7 +170,7 @@ export const AdminAuditLogsPage: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Hành động" className="py-3.5 px-4">
                         <span
                           className={`px-2.5 py-1 rounded-md font-semibold text-[11px] inline-block ${
                             log.action.includes('approve')
@@ -183,16 +183,16 @@ export const AdminAuditLogsPage: React.FC = () => {
                           {log.action}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td data-label="Đối tượng" className="py-3.5 px-4">
                         <div className="font-semibold text-gray-800 capitalize">{log.entity_type}</div>
                         <div className="font-mono text-[10px] text-gray-400 truncate max-w-[120px]">
                           {log.entity_id || 'N/A'}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-gray-600 max-w-xs truncate">
+                      <td data-label="Lý do" className="py-3.5 px-4 text-gray-600 max-w-xs truncate">
                         {log.reason || '—'}
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td data-label="Chi tiết" className="py-3.5 px-4 text-right">
                         <Button
                           variant="outline"
                           size="sm"
