@@ -288,6 +288,7 @@ export async function approveBuilding(buildingId: string, admin?: User | null) {
     .from('buildings')
     .update({
       moderation_status: 'approved',
+      status: 'active',
       rejection_reason: null,
       updated_at: new Date().toISOString(),
     })
