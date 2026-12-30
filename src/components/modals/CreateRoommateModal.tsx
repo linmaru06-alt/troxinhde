@@ -745,7 +745,6 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-800 focus:ring-2 focus:ring-[#006d37] focus:outline-none bg-white"
                   >
                     <option value="">-- Chọn đối tượng tìm kiếm --</option>
-                    <option value="Tất cả">Tất cả (Nam hoặc Nữ đều được)</option>
                     <option value="Chỉ tìm Nữ">Chỉ tìm bạn Nữ</option>
                     <option value="Chỉ tìm Nam">Chỉ tìm bạn Nam</option>
                   </select>
