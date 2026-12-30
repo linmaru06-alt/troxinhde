@@ -156,6 +156,7 @@ export const OwnerDashboardPage: React.FC = () => {
   };
 
   const isDemo = Boolean(currentUser?.isDemoAccount || currentUser?.id === '00000000-0000-0000-0000-000000000002' || currentUser?.id === 'user_owner_1');
+  const myBuildings = (buildings || []).filter((b:any)=> b && (b.ownerId===currentUser?.id || (currentUser?.firebaseUid && b.ownerId===currentUser.firebaseUid)));
   const myRooms = (rooms || []).filter(
     (r) =>
       r &&
@@ -256,8 +257,8 @@ export const OwnerDashboardPage: React.FC = () => {
                 onChange={(e) => setSelectedBuildingId(e.target.value)}
                 className="bg-transparent text-gray-800 font-bold outline-none cursor-pointer text-xs"
               >
-                <option value="all">Tất cả tòa nhà ({(buildings || []).length || 2} tòa)</option>
-                {(buildings || []).map((b) => (
+                <option value="all">Tất cả tòa nhà ({myBuildings.length} tòa)</option>
+                {myBuildings.map((b:any) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
