@@ -69,11 +69,6 @@ const OwnerRegistrationForm: React.FC = () => {
   const [permanentAddress, setPermanentAddress] = useState<string>('');
   const [email, setEmail] = useState<string>(currentUser?.email || '');
 
-  // Phone OTP Verification State
-  const [isOtpSent, setIsOtpSent] = useState<boolean>(false);
-  const [otpCode, setOtpCode] = useState<string>('');
-  const [isPhoneVerified, setIsPhoneVerified] = useState<boolean>(Boolean(currentUser?.phone && currentUser.phoneVerified));
-  const [otpCountdown, setOtpCountdown] = useState<number>(0);
 
   // 2. Thông tin xác thực tài khoản (KYC)
   const [cccdFront, setCccdFront] = useState<string | null>(null);
@@ -133,33 +128,6 @@ const OwnerRegistrationForm: React.FC = () => {
       if (currentUser.phone && !phone) setPhone(currentUser.phone);
     }
   }, [existingApp, currentUser]);
-
-  // Handle countdown for OTP
-  useEffect(() => {
-    if (otpCountdown > 0) {
-      const timer = setTimeout(() => setOtpCountdown(otpCountdown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [otpCountdown]);
-
-  const handleSendOtp = () => {
-    if (!phone || phone.length < 9) {
-      showToast('Số điện thoại không hợp lệ', 'Vui lòng nhập đúng số điện thoại', 'error');
-      return;
-    }
-    setIsOtpSent(true);
-    setOtpCountdown(60);
-    showToast('Mã OTP xác thực đã được gửi!', 'Mã OTP thử nghiệm của bạn là: 123456', 'info');
-  };
-
-  const handleVerifyOtp = () => {
-    if (otpCode === '123456' || otpCode.length === 6) {
-      setIsPhoneVerified(true);
-      showToast('Xác thực số điện thoại thành công! ✓', '', 'success');
-    } else {
-      showToast('Mã OTP không đúng', 'Vui lòng nhập mã OTP gồm 6 chữ số (Mã demo: 123456)', 'error');
-    }
-  };
 
   const handleFileUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -287,10 +255,6 @@ const OwnerRegistrationForm: React.FC = () => {
       showToast('Vui lòng nhập số điện thoại liên hệ', '', 'error');
       return;
     }
-    if (!isPhoneVerified) {
-      showToast('Vui lòng hoàn tất xác thực OTP số điện thoại', '', 'error');
-      return;
-    }
     if (!cccdFront || !cccdBack) {
       showToast('Vui lòng tải lên ảnh mặt trước và mặt sau CCCD', '', 'error');
       return;
@@ -319,7 +283,7 @@ const OwnerRegistrationForm: React.FC = () => {
         cccdIssueDate,
         cccdIssuePlace,
         phone,
-        phoneVerified: isPhoneVerified,
+        phoneVerified: false,
         permanentAddress,
         email,
         cccdFrontUrl: cccdFront || undefined,
@@ -504,66 +468,14 @@ const OwnerRegistrationForm: React.FC = () => {
             />
           </div>
 
-          {/* Phone with OTP Verification */}
-          <div className="p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                <Phone className="w-4 h-4 text-[#006d37]" />
-                Số điện thoại liên hệ (Bắt buộc xác thực OTP) *
-              </label>
-              {isPhoneVerified ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#006d37] bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Đã xác thực OTP
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                  Chưa xác thực OTP
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  setIsPhoneVerified(false);
-                }}
-                placeholder="Nhập số điện thoại"
-                className="flex-1 bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-mono font-medium focus:ring-2 focus:ring-[#006d37]"
-              />
-              <Button
-                type="button"
-                variant={isPhoneVerified ? 'outline' : 'primary'}
-                size="sm"
-                onClick={handleSendOtp}
-                disabled={otpCountdown > 0}
-              >
-                {otpCountdown > 0
-                  ? `Gửi lại (${otpCountdown}s)`
-                  : isPhoneVerified
-                  ? 'Gửi lại mã OTP'
-                  : 'Gửi mã OTP qua SMS'}
-              </Button>
-            </div>
-
-            {isOtpSent && !isPhoneVerified && (
-              <div className="flex items-center gap-2 pt-1 animate-fadeIn">
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="Nhập 6 số OTP (Demo: 123456)"
-                  className="w-48 bg-white border border-emerald-400 rounded-xl px-3 py-2 text-xs font-mono tracking-widest text-center font-bold focus:ring-2 focus:ring-[#006d37]"
-                />
-                <Button type="button" variant="primary" size="sm" onClick={handleVerifyOtp}>
-                  Xác Nhận Mã
-                </Button>
-              </div>
-            )}
-          </div>
+          <Input
+            label="Số điện thoại liên hệ *"
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Nhập số điện thoại"
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
