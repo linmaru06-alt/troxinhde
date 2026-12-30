@@ -66,7 +66,7 @@ export const AdminModerationPage: React.FC = () => {
     rejectMarketplaceItem,
   } = useAppStore();
 
-  const [mainSection, setMainSection] = useState<'rooms' | 'buildings' | 'marketplace' | 'owner_upgrades' | 'reports'>('rooms');
+  const [mainSection, setMainSection] = useState<'rooms' | 'buildings' | 'marketplace' | 'roommates' | 'owner_upgrades' | 'reports'>('rooms');
   const [activeRoomTab, setActiveRoomTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [activeBuildingTab, setActiveBuildingTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [activeMarketplaceTab, setActiveMarketplaceTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
@@ -450,7 +450,7 @@ export const AdminModerationPage: React.FC = () => {
         </div>
 
         {/* Chuyển đổi 5 phân hệ */}
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 w-full">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 w-full">
           {/* Item 1: Tin đăng phòng */}
           <button
             onClick={() => setMainSection('rooms')}
@@ -513,6 +513,11 @@ export const AdminModerationPage: React.FC = () => {
             >
               {pendingMarketplaceCount}
             </span>
+          </button>
+
+          <button onClick={() => setMainSection('roommates')} className={`relative flex flex-col items-center justify-center p-4 rounded-2xl transition-all duration-200 overflow-hidden ${mainSection === 'roommates' ? 'bg-[#006d37] text-white shadow-lg scale-[1.02] border-none' : 'bg-white text-gray-600 border border-gray-200 hover:bg-emerald-50/50'}`}>
+            <Home className={`w-6 h-6 mb-2 ${mainSection === 'roommates' ? 'text-white' : 'text-gray-400'}`} />
+            <span className="font-bold text-sm">Tìm Bạn Cùng Phòng</span>
           </button>
 
           {/* Item 4: Hồ sơ chủ trọ */}
@@ -1077,6 +1082,12 @@ export const AdminModerationPage: React.FC = () => {
         )}
 
         {/* SECTION 2: HỒ SƠ CHỦ TRỌ */}
+        {mainSection === 'roommates' && (
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 text-center text-sm text-gray-600">
+            Tin tìm bạn cùng phòng hiển thị công khai ngay khi đăng. Admin hạ bài qua Báo Cáo Vi Phạm khi có báo cáo.
+          </div>
+        )}
+
         {mainSection === 'owner_upgrades' && (
           <div className="space-y-4">
             {ownerApps.length === 0 ? (
