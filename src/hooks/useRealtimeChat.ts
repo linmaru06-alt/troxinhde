@@ -2,7 +2,16 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAppStore } from '../store/useAppStore';
 import { Message } from '../types';
-import { getMessages, sendMessage as sendMessageApi, markConversationAsRead } from '../lib/api/messages';
+import { demoChat, getMessages, sendMessage as sendMessageApi, markConversationAsRead } from '../lib/api/messages';
+
+function mergeMessages(previous: Message[], incoming: Message[]) {
+  const rows = new Map(previous.map(m => [m.id, m]));
+  for (const m of incoming) {
+    const prior = rows.get(m.id);
+    rows.set(m.id, { ...prior, ...m, is_read: !!(prior?.is_read || m.is_read), status: 'sent' });
+  }
+  return Array.from(rows.values()).sort((a,b) => Date.parse(a.created_at || '') - Date.parse(b.created_at || ''));
+}
 
 export interface UseRealtimeChatReturn {
   messages: Message[];
@@ -14,7 +23,7 @@ export interface UseRealtimeChatReturn {
   lastSeenText: string;
 }
 
-export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn {
+export function useRealtimeChat(conversationId?: string, peerId?: string): UseRealtimeChatReturn {
   const { currentUser, showToast } = useAppStore();
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -35,12 +44,13 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
     }
 
     let isMounted = true;
+    setMessages([]);
     setIsLoading(true);
 
     getMessages(conversationId)
       .then((data) => {
         if (isMounted) {
-          setMessages(data || []);
+          setMessages(prev => mergeMessages(prev, data || []));
           // Đánh dấu toàn bộ tin nhắn trong hội thoại là đã đọc
           if (currentUser?.id) {
             markConversationAsRead(conversationId, currentUser.id).then();
@@ -77,34 +87,35 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
   useEffect(() => {
     if (!conversationId) return;
 
-    const handleResume = () => {
-      getMessages(conversationId)
-        .then((latest) => {
-          if (latest && latest.length > 0) {
-            setMessages((prev) => {
-              const existingIds = new Set(prev.map((m) => m.id));
-              const sendingMsgs = prev.filter((m) => m.status === 'sending');
-              const newIncoming = latest.filter((m) => !existingIds.has(m.id));
-              if (newIncoming.length === 0) return prev;
-              const merged = [...prev.filter((m) => m.status !== 'sending'), ...newIncoming, ...sendingMsgs];
-              return merged.sort(
-                (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-              );
-            });
-          }
-        })
-        .catch(() => {});
+    let active = true;
+    let loading = false;
+    const handleResume = async () => {
+      if (loading || document.hidden) return;
+      loading = true;
+      try {
+        const latest = await getMessages(conversationId);
+        if (!active) return;
+        setMessages(prev => mergeMessages(prev, latest));
+        if (latest.some(m=>!m.is_read && m.sender_id!==currentUser?.id)) {
+          await markConversationAsRead(conversationId,currentUser?.id);
+        }
+      } catch { if (active) setIsReconnecting(true); }
+      finally { loading = false; }
     };
-
+    const timer = window.setInterval(handleResume, isReconnecting ? 5000 : 30000);
+    window.addEventListener('focus', handleResume);
     window.addEventListener('troxinh:resume-sync', handleResume);
     return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleResume);
       window.removeEventListener('troxinh:resume-sync', handleResume);
     };
-  }, [conversationId]);
+  }, [conversationId, currentUser?.id, isReconnecting]);
 
   // 2. Lắng nghe tin nhắn mới qua Supabase Realtime Channel
   useEffect(() => {
-    if (!conversationId || !isSupabaseConfigured) return;
+    if (!conversationId || !isSupabaseConfigured || demoChat()) return;
 
     const channel = supabase
       .channel(`conversation:${conversationId}`)
@@ -128,36 +139,17 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
             conversation_id: newRow.conversation_id,
             sender_id: newRow.sender_id,
             content: newRow.content,
+            type: newRow.type,
+            item_id: newRow.item_id,
             is_read: Boolean(newRow.is_read),
             created_at: newRow.created_at || new Date().toISOString(),
             status: 'sent',
           };
 
-          setMessages((prev) => {
-            // Tránh trùng lặp nếu optimistic message đã được render trước đó
-            const exists = prev.some(
-              (m) =>
-                m.id === incomingMsg.id ||
-                (m.status === 'sending' &&
-                  m.content === incomingMsg.content &&
-                  m.sender_id === incomingMsg.sender_id)
-            );
+          setMessages(prev => mergeMessages(prev, [incomingMsg]));
 
-            if (exists) {
-              return prev.map((m) =>
-                m.content === incomingMsg.content &&
-                m.sender_id === incomingMsg.sender_id &&
-                m.status === 'sending'
-                  ? incomingMsg
-                  : m
-              );
-            }
-
-            return [...prev, incomingMsg];
-          });
-
-          // Nếu tin nhắn do đối phương gửi và mình đang mở hội thoại này, tự động đánh dấu đã đọc
-          if (currentUser?.id && incomingMsg.sender_id !== currentUser.id) {
+          // Đánh dấu khi đang xem đúng cuộc trò chuyện.
+          if (!document.hidden && currentUser?.id && incomingMsg.sender_id !== currentUser.id) {
             markConversationAsRead(conversationId, currentUser.id).then();
           }
         }
@@ -190,6 +182,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setIsReconnecting(false);
+          window.dispatchEvent(new Event('troxinh:resume-sync'));
         } else if (status === 'TIMED_OUT' || status === 'CHANNEL_ERROR') {
           setIsReconnecting(true);
         }
@@ -204,6 +197,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
   useEffect(() => {
     if (!conversationId) return;
 
+    if (!demoChat()) return;
     const handleIncomingSync = (payload: any) => {
       if (!payload || payload.type !== 'NEW_MESSAGE') return;
       if (payload.conversationId !== activeConversationIdRef.current) return;
@@ -218,30 +212,10 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
         status: 'sent',
       };
 
-      setMessages((prev) => {
-        const exists = prev.some(
-          (m) =>
-            m.id === incomingMsg.id ||
-            (m.status === 'sending' &&
-              m.content === incomingMsg.content &&
-              m.sender_id === incomingMsg.sender_id)
-        );
-
-        if (exists) {
-          return prev.map((m) =>
-            m.content === incomingMsg.content &&
-            m.sender_id === incomingMsg.sender_id &&
-            m.status === 'sending'
-              ? incomingMsg
-              : m
-          );
-        }
-
-        return [...prev, incomingMsg];
-      });
+      setMessages(prev => mergeMessages(prev, [incomingMsg]));
 
       // Nếu tin nhắn do đối phương gửi và mình đang mở hội thoại này, tự động đánh dấu đã đọc
-      if (currentUser?.id && incomingMsg.sender_id !== currentUser.id) {
+      if (!document.hidden && currentUser?.id && incomingMsg.sender_id !== currentUser.id) {
         markConversationAsRead(conversationId, currentUser.id).then();
       }
     };
@@ -275,9 +249,10 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
 
   // 3. Quản lý trạng thái trực tuyến (Presence)
   useEffect(() => {
-    if (!isSupabaseConfigured || !currentUser?.id) return;
+    setOnlineUserIds(new Set());
+    if (!isSupabaseConfigured || !currentUser?.id || !conversationId || demoChat()) return;
 
-    const presenceChannel = supabase.channel('online-users');
+    const presenceChannel = supabase.channel('chat-presence-'+conversationId);
 
     presenceChannel
       .on('presence', { event: 'sync' }, () => {
@@ -302,7 +277,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
     return () => {
       supabase.removeChannel(presenceChannel);
     };
-  }, [currentUser?.id]);
+  }, [currentUser?.id, conversationId]);
 
   // 4. Hàm gửi tin nhắn với Optimistic Update và xử lý lỗi
   const sendMessage = useCallback(
@@ -310,7 +285,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
       const cleanContent = content.trim();
       if (!conversationId || !cleanContent || !currentUser?.id) return;
 
-      const tempId = `temp-${Date.now()}`;
+      const tempId = crypto.randomUUID();
       const tempMessage: Message = {
         id: tempId,
         conversation_id: conversationId,
@@ -334,7 +309,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
           conversationId,
           currentUser.id,
           cleanContent,
-          currentUser.name
+          currentUser.name, tempId
         );
 
         // Cập nhật trạng thái thành 'sent' và giữ sender_id đồng bộ với currentUser
@@ -351,14 +326,9 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
           )
         );
       } catch (err: any) {
-        console.warn('[useRealtimeChat] Lỗi khi gửi tin nhắn lên cloud, lưu local:', err);
-
-        // Vẫn giữ tin nhắn ở trạng thái sent local để không làm gián đoạn trải nghiệm người dùng
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === tempId ? { ...m, id: `msg_local_${Date.now()}`, status: 'sent' } : m
-          )
-        );
+        setMessages(prev => prev.map(m =>
+          m.id === tempId && m.status === 'sending' ? { ...m, status: 'failed' } : m
+        ));
         throw err;
       }
     },
@@ -397,7 +367,7 @@ export function useRealtimeChat(conversationId?: string): UseRealtimeChatReturn 
     [conversationId, currentUser, showToast]
   );
 
-  const isOtherOnline = onlineUserIds.size > 0;
+  const isOtherOnline = Boolean(peerId && onlineUserIds.has(peerId));
   const lastSeenText = isOtherOnline ? 'Đang trực tuyến' : 'Hoạt động gần đây';
 
   return {

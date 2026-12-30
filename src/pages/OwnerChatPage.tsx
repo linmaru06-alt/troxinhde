@@ -1,5 +1,8 @@
+import { ChatImage } from '../components/ChatImage';
+import { supabase } from '../lib/supabase';
+import { demoChat, isSameUserId } from '../lib/api/messages';
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { useRealtimeChat } from '../hooks/useRealtimeChat';
@@ -25,7 +28,7 @@ import {
 
 const FALLBACK_OWNER_CONVERSATIONS: Conversation[] = [
   {
-    id: 'conv_demo_1',
+    id: '67000000-0000-4000-8000-000000000001',
     participant_1: 'user_owner_1',
     participant_2: 'user_renter_1',
     room_id: 'room_1',
@@ -44,7 +47,7 @@ const FALLBACK_OWNER_CONVERSATIONS: Conversation[] = [
     },
   },
   {
-    id: 'conv_demo_2',
+    id: '67000000-0000-4000-8000-000000000002',
     participant_1: 'user_owner_1',
     participant_2: 'user_renter_2',
     room_id: 'room_2',
@@ -63,7 +66,7 @@ const FALLBACK_OWNER_CONVERSATIONS: Conversation[] = [
     },
   },
   {
-    id: 'conv_demo_3',
+    id: '67000000-0000-4000-8000-000000000003',
     participant_1: 'user_owner_1',
     participant_2: 'user_renter_3',
     room_id: 'room_3',
@@ -85,61 +88,55 @@ const FALLBACK_OWNER_CONVERSATIONS: Conversation[] = [
 
 export const OwnerChatPage: React.FC = () => {
   const { conversationId } = useParams<{ conversationId?: string }>();
-  const { currentUser } = useAppStore();
-
-  const [conversations, setConversations] = useState<Conversation[]>(FALLBACK_OWNER_CONVERSATIONS);
-  const [isConvLoading, setIsConvLoading] = useState<boolean>(true);
-  const [activeConversationId, setActiveConversationId] = useState<string>(
-    conversationId || FALLBACK_OWNER_CONVERSATIONS[0].id
-  );
-  const [inputText, setInputText] = useState<string>('');
+  const { currentUser, showToast } = useAppStore();
+  const navigate = useNavigate();
+  const [conversations,setConversations] = useState<Conversation[]>([]);
+  const [isConvLoading,setIsConvLoading] = useState(true);
+  const [inputText,setInputText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // 1. Tải danh sách conversations từ Supabase
+  const [selected,setSelected] = useState('');
+  const activeConversationId = conversations.find(c => c.id === (conversationId || selected))?.id || '';
+  const activeConversation = conversations.find(c => c.id===activeConversationId);
+  const demo = demoChat();
   useEffect(() => {
-    let isMounted = true;
+    setInputText('');
+  },[activeConversationId]);
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let alive=true;
+    let sequence=0;
+    setConversations([]);
+    setSelected('');
     setIsConvLoading(true);
-
-    if (!currentUser?.id) {
-      setConversations(FALLBACK_OWNER_CONVERSATIONS);
-      setIsConvLoading(false);
-      return;
-    }
-
-    getConversations(currentUser.id)
-      .then((data) => {
-        if (!isMounted) return;
-        if (data && data.length > 0) {
-          setConversations(data);
-          const initialId = conversationId || data[0].id;
-          if (!activeConversationId) {
-            setActiveConversationId(initialId);
-          }
-          if (initialId) {
-            markConversationAsRead(initialId, currentUser.id).then();
-            useAppStore.getState().markChatNotificationsRead(initialId);
-          }
-        } else {
-          setConversations(FALLBACK_OWNER_CONVERSATIONS);
-          if (!activeConversationId) {
-            setActiveConversationId(conversationId || FALLBACK_OWNER_CONVERSATIONS[0].id);
-          }
-        }
-      })
-      .catch((err) => {
-        console.warn('[OwnerChatPage] Dùng fallback conversations:', err);
-        if (isMounted) {
-          setConversations(FALLBACK_OWNER_CONVERSATIONS);
-        }
-      })
-      .finally(() => {
-        if (isMounted) setIsConvLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
+    const refresh=async () => {
+      const version=++sequence;
+      try {
+        const data=await getConversations(currentUser.id);
+        if (!alive || version!==sequence) return;
+        const list=demo ? [...data,...FALLBACK_OWNER_CONVERSATIONS] : data;
+        setConversations(list);
+        setSelected(old => old || list[0]?.id || '');
+      } catch {
+        if (alive) showToast('Không tải được hộp thư','Vui lòng kiểm tra kết nối.','error');
+      } finally {
+        if (alive && version===sequence) setIsConvLoading(false);
+      }
     };
-  }, [currentUser?.id, conversationId]);
+    void refresh();
+    const channel=demo ? null : supabase.channel('owner-inbox-'+currentUser.id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'conversations'},()=>void refresh())
+      .subscribe(status=>{if(status==='SUBSCRIBED') void refresh()});
+    const timer=window.setInterval(()=>{if (!document.hidden) void refresh()},15000);
+    window.addEventListener('focus',refresh);
+    window.addEventListener('troxinh:internal-message-sent',refresh);
+    return () => {
+      alive=false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus',refresh);
+      window.removeEventListener('troxinh:internal-message-sent',refresh);
+      if(channel) void supabase.removeChannel(channel);
+    };
+  },[currentUser?.id,demo,showToast]);
 
   // Đánh dấu đã đọc khi chủ trọ chọn hoặc mở cuộc hội thoại
   useEffect(() => {
@@ -159,9 +156,9 @@ export const OwnerChatPage: React.FC = () => {
   const {
     messages,
     isLoading: isMessagesLoading,
-    sendMessage,
+    sendMessage, retryMessage,
     isOtherOnline,
-  } = useRealtimeChat(activeConversationId || 'conv_demo_1');
+  } = useRealtimeChat(activeConversationId, isSameUserId(activeConversation?.participant_1,currentUser?.id) ? activeConversation?.participant_2 : activeConversation?.participant_1);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -171,12 +168,9 @@ export const OwnerChatPage: React.FC = () => {
     }
   }, [messages.length, activeConversationId, currentUser?.id]);
 
-  const activeConversation =
-    conversations.find((c) => c.id === activeConversationId) || conversations[0] || FALLBACK_OWNER_CONVERSATIONS[0];
-
-  const isP1Me = activeConversation?.participant_1 === currentUser?.id;
+  const isP1Me = isSameUserId(activeConversation?.participant_1,currentUser?.id);
   const otherParticipant = isP1Me ? activeConversation?.p2 : activeConversation?.p1;
-  const otherName = otherParticipant?.full_name || otherParticipant?.name || (activeConversation?.p2 as any)?.name || 'Khách thuê Trọ Xinh';
+  const otherName = activeConversation?.other_name || otherParticipant?.full_name || otherParticipant?.name || (activeConversation?.p2 as any)?.name || 'Khách thuê Trọ Xinh';
   const otherAvatar = otherParticipant?.avatar_url || (activeConversation?.p2 as any)?.avatar_url || '/images/user-avatar.jpg';
   const otherPhone = otherParticipant?.phone || (activeConversation?.p2 as any)?.phone;
 
@@ -193,7 +187,11 @@ export const OwnerChatPage: React.FC = () => {
     if (!content || !activeConversationId) return;
 
     setInputText('');
-    await sendMessage(content);
+    try { await sendMessage(content); }
+    catch (err) {
+      showToast('Gửi thất bại',err instanceof Error ? err.message : 'Vui lòng thử lại','error');
+      return;
+    }
 
     markConversationAsRead(activeConversationId, currentUser?.id).then();
     useAppStore.getState().markChatNotificationsRead(activeConversationId);
@@ -216,7 +214,11 @@ export const OwnerChatPage: React.FC = () => {
 
   const handleQuickReply = async (text: string) => {
     if (!activeConversationId) return;
-    await sendMessage(text);
+    try { await sendMessage(text); }
+    catch (err) {
+      showToast('Gửi thất bại',err instanceof Error ? err.message : 'Vui lòng thử lại','error');
+      return;
+    }
 
     markConversationAsRead(activeConversationId, currentUser?.id).then();
     useAppStore.getState().markChatNotificationsRead(activeConversationId);
@@ -284,14 +286,14 @@ export const OwnerChatPage: React.FC = () => {
                 </div>
               ) : (
                 conversations.map((c) => {
-                  const p2 = c.participant_1 === currentUser?.id ? c.p2 : c.p1;
-                  const name = p2?.full_name || p2?.name || (c.p2 as any)?.name || 'Khách thuê';
+                  const p2 = isSameUserId(c.participant_1,currentUser?.id) ? c.p2 : c.p1;
+                  const name = c.other_name || p2?.full_name || p2?.name || (c.p2 as any)?.name || 'Khách thuê';
                   const avatar = p2?.avatar_url || (c.p2 as any)?.avatar_url || '/images/user-avatar.jpg';
                   const isSelected = c.id === activeConversationId;
                   return (
                     <div
                       key={c.id}
-                      onClick={() => setActiveConversationId(c.id)}
+                      onClick={() => navigate('/chu-tro/tin-nhan/'+c.id)}
                       className={`p-3 flex items-center gap-3 transition cursor-pointer hover:bg-white ${
                         isSelected ? 'bg-emerald-50/80 border-l-4 border-[#006d37]' : ''
                       }`}
@@ -326,6 +328,7 @@ export const OwnerChatPage: React.FC = () => {
 
           {/* Right: Message Window (8 cols) */}
           <div className="md:col-span-7 lg:col-span-8 flex flex-col h-full bg-white">
+            {!activeConversation ? <div className="m-auto text-sm text-gray-500">{isConvLoading ? 'Đang tải…' : conversationId ? 'Không tìm thấy hội thoại này.' : 'Chưa có cuộc trò chuyện.'}</div> : <>
             {/* Chat Header */}
             <div className="p-3.5 border-b border-gray-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-3">
@@ -403,11 +406,15 @@ export const OwnerChatPage: React.FC = () => {
                               : 'bg-white text-gray-900 rounded-bl-xs border border-gray-200 shadow-xs'
                           }`}
                         >
-                          <p className="whitespace-pre-line">{msg.content}</p>
+                          {msg.content.startsWith('chat-image:') || msg.content.startsWith('data:image/') ?
+                          <ChatImage src={msg.content} conversation={msg.conversation_id} alt="Ảnh trò chuyện" className="max-w-52 rounded-lg"/> :
+                          <p className="whitespace-pre-line">{msg.content}</p>}
                         </div>
                         <div className="flex items-center gap-1 text-[10px] text-gray-400 mt-1 px-1 whitespace-nowrap">
                           <span>{formattedTime}</span>
-                          {isMe && <CheckCheck className="w-3 h-3 text-[#006d37]" />}
+                          {isMe && msg.status==='failed' && <button onClick={()=>void retryMessage(msg)}>Gửi lại</button>}
+                          {isMe && msg.status==='sending' && 'Đang gửi…'}
+                          {isMe && msg.status!=='failed' && msg.status!=='sending' && <CheckCheck className="w-3 h-3 text-[#006d37]" />}
                         </div>
                       </div>
                     </React.Fragment>
@@ -448,7 +455,7 @@ export const OwnerChatPage: React.FC = () => {
               >
                 <Send className="w-4 h-4" />
               </button>
-            </form>
+            </form></>}
           </div>
         </div>
       </main>

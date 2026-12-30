@@ -1,3 +1,4 @@
+import { ChatImage } from '../components/ChatImage';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
@@ -12,7 +13,7 @@ import {
   markConversationAsRead,
   isConversationWithAdmin,
   getOrCreateAdminConversation,
-  ADMIN_USER_ID,
+  demoChat,
 } from '../lib/api/messages';
 import { UUID_REGEX } from '../lib/demoAliases';
 import { getPublicProfiles } from '../lib/api/publicProfiles';
@@ -324,36 +325,6 @@ export const ChatPage: React.FC = () => {
             if (isDesktop) {
               setActiveConversationId(data[0].id);
             }
-          } else {
-            // Khi chưa có cuộc trò chuyện nào trong danh sách:
-            // Tự động kết nối với Ban Quản Trị Trọ Xinh (BQT) để hỗ trợ người dùng ngay!
-            getOrCreateAdminConversation(currentUser.id)
-              .then((adminConvId) => {
-                if (!isMounted) return;
-                const syntheticAdminConv: Conversation = {
-                  id: adminConvId,
-                  participant_1: currentUser.id,
-                  participant_2: ADMIN_USER_ID,
-                  other_name: 'Ban Quản Trị Trọ Xinh',
-                  other_avatar: '/images/logo.png',
-                  last_message: 'Bắt đầu cuộc trò chuyện...',
-                  last_message_at: new Date().toISOString(),
-                  created_at: new Date().toISOString(),
-                  unread_count: 0,
-                  p2: {
-                    id: ADMIN_USER_ID,
-                    name: 'Ban Quản Trị Trọ Xinh',
-                    full_name: 'Ban Quản Trị Trọ Xinh',
-                    avatar_url: '/images/logo.png',
-                    app_role: 'admin',
-                  },
-                };
-                setConversations([syntheticAdminConv]);
-                if (isDesktop) {
-                  setActiveConversationId(adminConvId);
-                }
-              })
-              .catch((adminErr) => console.warn('[ChatPage] Lỗi tạo chat BQT mặc định:', adminErr));
           }
         }
       })
@@ -426,11 +397,16 @@ export const ChatPage: React.FC = () => {
     };
 
     window.addEventListener('troxinh:conversation-updated', handleConvUpdated);
+    const refreshVisible = () => { if (!document.hidden) void handleSync(); };
+    const refreshTimer = window.setInterval(refreshVisible, 30000);
+    window.addEventListener('focus', refreshVisible);
     window.addEventListener('troxinh:resume-sync', handleSync);
 
     return () => {
       isMounted = false;
       window.removeEventListener('troxinh:conversation-updated', handleConvUpdated);
+      window.clearInterval(refreshTimer);
+      window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('troxinh:resume-sync', handleSync);
       if (channel) {
         supabase.removeChannel(channel);
@@ -473,25 +449,6 @@ export const ChatPage: React.FC = () => {
     }
   }, [conversationId]);
 
-  // 2. Kết nối Hook Supabase Realtime Chat theo activeConversationId
-  const {
-    messages: chatMessages,
-    isLoading: isMessagesLoading,
-    isReconnecting,
-    sendMessage: realtimeSendMessage,
-    retryMessage,
-    isOtherOnline,
-    lastSeenText,
-  } = useRealtimeChat(activeConversationId);
-
-  // Cuộn xuống tin nhắn mới nhất (chỉ cuộn trong container, tránh bị lướt cả trang web)
-  useEffect(() => {
-    const container = messagesEndRef.current?.parentElement;
-    if (container) {
-      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
-    }
-  }, [chatMessages.length]);
-
   const activeConversation = useMemo(() => {
     if (!activeConversationId) return null;
     return conversations.find((c) => c.id === activeConversationId) || null;
@@ -499,7 +456,7 @@ export const ChatPage: React.FC = () => {
 
   // Tự động nạp cuộc trò chuyện riêng lẻ nếu URL có activeConversationId nhưng chưa kịp có trong danh sách
   useEffect(() => {
-    if (!activeConversationId || !UUID_REGEX.test(activeConversationId)) return;
+    if (demoChat() || !activeConversationId || !UUID_REGEX.test(activeConversationId)) return;
     const exists = conversations.some((c) => c.id === activeConversationId);
     if (exists) return;
 
@@ -508,7 +465,7 @@ export const ChatPage: React.FC = () => {
       try {
         const { data: conv, error } = await supabase
           .from('conversations')
-          .select('id, participant_1, participant_2, room_id, last_message, last_message_at, unread_count_p1, unread_count_p2, created_at, rooms(id, title, price)')
+          .select('id, participant_1, participant_2, room_id, last_message, last_message_at, unread_count_p1, unread_count_p2, created_at, support_profile_id')
           .eq('id', activeConversationId)
           .maybeSingle();
 
@@ -521,7 +478,6 @@ export const ChatPage: React.FC = () => {
 
         const loadedConv: Conversation = {
           ...conv,
-          rooms: Array.isArray(conv.rooms) ? conv.rooms[0] : conv.rooms,
           unread_count: 0,
           other_name: otherProf?.full_name || KNOWN_USER_NAMES[otherId]?.name || 'Người dùng Trọ Xinh',
           other_avatar: otherProf?.avatar_url || KNOWN_USER_NAMES[otherId]?.avatar || '/images/user-avatar.jpg',
@@ -559,6 +515,25 @@ export const ChatPage: React.FC = () => {
         : activeConversation.participant_1)
     : undefined;
 
+  // 2. Kết nối Hook Supabase Realtime Chat theo activeConversationId
+  const {
+    messages: chatMessages,
+    isLoading: isMessagesLoading,
+    isReconnecting,
+    sendMessage: realtimeSendMessage,
+    retryMessage,
+    isOtherOnline,
+    lastSeenText,
+  } = useRealtimeChat(activeConversationId,otherId);
+
+  // Cuộn xuống tin nhắn mới nhất (chỉ cuộn trong container, tránh bị lướt cả trang web)
+  useEffect(() => {
+    const container = messagesEndRef.current?.parentElement;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
+  }, [chatMessages.length]);
+
   const isBlocked = Boolean(otherId && blockedUserIds.includes(otherId));
   const [canMessageOther, setCanMessageOther] = useState<boolean>(true);
 
@@ -573,6 +548,7 @@ export const ChatPage: React.FC = () => {
     }
 
     let isMounted = true;
+    if (demoChat()) { setCanMessageOther(true); return; }
     canMessage(otherId).then((allowed) => {
       if (isMounted) {
         setCanMessageOther(allowed);
@@ -1042,21 +1018,12 @@ export const ChatPage: React.FC = () => {
     try {
       const compressedBlob = await compressImageToBlob(file);
       let imageUrl = '';
-      if (isSupabaseConfigured) {
-        const fileExt = file.name.split('.').pop() || 'jpg';
-        const fileName = `chat_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const filePath = `${currentUser.id}/${fileName}`;
-        const { data: uploadData, error: uploadErr } = await supabase.storage
-          .from('room-images')
-          .upload(filePath, compressedBlob, { contentType: file.type, upsert: true });
-
-        if (!uploadErr && uploadData?.path) {
-          const { data: pubData } = supabase.storage.from('room-images').getPublicUrl(uploadData.path);
-          if (pubData?.publicUrl) imageUrl = pubData.publicUrl;
-        }
-      }
-
-      if (!imageUrl) {
+      if (!demoChat()) {
+        const path = activeConversationId + '/' + currentUser.id + '/' + crypto.randomUUID() + '.jpg';
+        const { error } = await supabase.storage.from('chat-private').upload(path,compressedBlob,{contentType:'image/jpeg'});
+        if (error) throw error;
+        imageUrl = 'chat-image:' + path;
+      } else {
         imageUrl = await new Promise<string>((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => resolve(reader.result as string);
@@ -1238,7 +1205,7 @@ export const ChatPage: React.FC = () => {
     } catch (err: any) {
       console.error('[ChatPage] Lỗi gửi tin nhắn:', err);
       // Khôi phục lại nội dung vừa nhập để người dùng không bị mất chữ
-      setInputText(content);
+      setInputText(previous => previous || content);
       showToast('Gửi tin nhắn thất bại', err?.message || 'Không thể gửi tin nhắn lúc này. Vui lòng thử lại.', 'error');
     }
   };
@@ -1357,28 +1324,7 @@ export const ChatPage: React.FC = () => {
     setIsOpeningAdminChat(true);
     try {
       const convId = await getOrCreateAdminConversation(currentUser.id);
-      const syntheticAdminConv: Conversation = {
-        id: convId,
-        participant_1: currentUser.id,
-        participant_2: ADMIN_USER_ID,
-        other_name: 'Ban Quản Trị Trọ Xinh',
-        other_avatar: '/images/logo.png',
-        last_message: 'Bắt đầu cuộc trò chuyện...',
-        last_message_at: new Date().toISOString(),
-        created_at: new Date().toISOString(),
-        unread_count: 0,
-        p2: {
-          id: ADMIN_USER_ID,
-          name: 'Ban Quản Trị Trọ Xinh',
-          full_name: 'Ban Quản Trị Trọ Xinh',
-          avatar_url: '/images/logo.png',
-          app_role: 'admin',
-        },
-      };
-      setConversations((prev) => {
-        const without = prev.filter((c) => c.id !== convId);
-        return [syntheticAdminConv, ...without];
-      });
+      setConversations(await getConversations(currentUser.id));
       handleSelectConversation(convId);
     } catch (err: any) {
       console.error('[ChatPage] Lỗi mở hội thoại với Admin:', err);
@@ -2244,7 +2190,7 @@ export const ChatPage: React.FC = () => {
                       );
                     }
 
-                    const isImage = (msg as any).type === 'image' || (!msg.content?.includes('\n') && (/^https?:\/\/.*\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(msg.content?.trim() || '') || msg.content?.startsWith('data:image/')));
+                    const isImage = msg.content.startsWith("chat-image:") || (msg as any).type === 'image' || (!msg.content?.includes('\n') && (/^https?:\/\/.*\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(msg.content?.trim() || '') || msg.content?.startsWith('data:image/')));
 
                     let offerData: any = null;
                     if (msg.content && msg.content.includes('"type":"offer"')) {
@@ -2288,12 +2234,11 @@ export const ChatPage: React.FC = () => {
                             ) : isImage ? (
                               <div className="w-fit">
                                 <div
-                                  onClick={() => setLightboxImage(msg.content)}
+
                                   className="relative rounded-2xl overflow-hidden cursor-pointer group/img max-w-[240px] sm:max-w-xs shadow-xs border border-gray-200"
                                   title="Bấm để xem ảnh phóng to"
                                 >
-                                  <img
-                                    src={msg.content}
+                                  <ChatImage conversation={msg.conversation_id} open={setLightboxImage} src={msg.content}
                                     alt="Ảnh đính kèm"
                                     className="w-full max-h-64 object-cover rounded-2xl group-hover/img:scale-102 transition-transform duration-200"
                                   />
@@ -2377,12 +2322,11 @@ export const ChatPage: React.FC = () => {
                                         renderOfferCard(offerData, isMe)
                                       ) : isImage ? (
                                         <div
-                                          onClick={() => setLightboxImage(msg.content)}
+
                                           className="relative rounded-2xl overflow-hidden cursor-pointer group/img max-w-[240px] sm:max-w-xs shadow-xs border border-gray-200"
                                           title="Bấm để xem ảnh phóng to"
                                         >
-                                          <img
-                                            src={msg.content}
+                                          <ChatImage conversation={msg.conversation_id} open={setLightboxImage} src={msg.content}
                                             alt="Ảnh đính kèm"
                                             className="w-full max-h-64 object-cover rounded-2xl group-hover/img:scale-102 transition-transform duration-200"
                                           />

@@ -49,7 +49,7 @@ import {
 } from "lucide-react";
 
 
-import { getOrCreateConversation, isSameUserId, ADMIN_USER_ID } from "../lib/api/messages";
+import { getOrCreateConversation, isSameUserId } from "../lib/api/messages";
 import { extractIdFromParam, buildRoomUrl } from "../utils/slugify";
 
 export const RoomDetailPage: React.FC = () => {
@@ -242,7 +242,11 @@ export const RoomDetailPage: React.FC = () => {
       (room as any)?.landlord_id ||
       (room as any)?.owner_id ||
       (room as any)?.userId ||
-      ADMIN_USER_ID;
+      '';
+    if (!targetOwnerId) {
+      showToast('Chưa thể nhắn tin','Phòng chưa liên kết tài khoản chủ trọ.','warning');
+      return;
+    }
 
     if (isSameUserId(currentUser.id, targetOwnerId)) {
       showToast(

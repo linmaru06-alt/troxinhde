@@ -1,3 +1,4 @@
+import { ownerContact } from '../lib/api/messages';
 import { useOwnerData } from '../demo/ownerData';
 import { timeSlots, futureVisit, useVisitClock, ownerVisit } from '../lib/viewingSlots';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -54,6 +55,14 @@ const TIME_HOURS = [
 export const OwnerBookingsPage: React.FC = () => {
   const { portfolio,currentUser, rooms, bookings: storeBookings = [], showToast } = useOwnerData();
   const navigate = useNavigate();
+  const messageTenant = async (id: string, name?: string) => {
+    try {
+      const chatId = await ownerContact('booking',id,name);
+      navigate('/chu-tro/tin-nhan/'+chatId);
+    } catch (error) {
+      showToast?.('Không mở được hội thoại',error instanceof Error ? error.message : 'Thử lại sau','error');
+    }
+  };
   const now = useVisitClock();
   const [records, setBookings] = useState<ViewingRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -815,12 +824,12 @@ export const OwnerBookingsPage: React.FC = () => {
                           </a>
                         )}
 
-                        <Link
-                          to="/chu-tro/tin-nhan"
+                        <button
+                          type="button" onClick={() => void messageTenant(b.id,b.renterName)}
                           className="px-3 py-1.5 bg-white hover:bg-gray-100 text-gray-800 border border-gray-200 rounded-xl text-xs font-bold flex items-center gap-1 transition shadow-2xs"
                         >
                           <MessageSquare className="w-3.5 h-3.5 text-blue-600" /> Nhắn tin
-                        </Link>
+                        </button>
 
                         <button
                           type="button"
@@ -906,7 +915,7 @@ export const OwnerBookingsPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setSelectedBooking(null);
-                        navigate('/chu-tro/tin-nhan');
+                        void messageTenant(selectedBooking.id,selectedBooking.renterName);
                       }}
                       className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition"
                       title="Nhắn tin với khách"

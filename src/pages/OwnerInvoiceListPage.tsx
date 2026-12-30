@@ -1,3 +1,4 @@
+import { ownerContact } from '../lib/api/messages';
 import { A5List } from '../components/k23/A5Preview';
 import { useOwnerData } from '../demo/ownerData';
 import { K23VipGate } from '../components/k23/subscription/K23VipGate';
@@ -38,6 +39,14 @@ import {
 
 export const OwnerInvoiceListPage: React.FC = () => {
   const navigate = useNavigate();
+  const messageTenant = async (id: string, name?: string) => {
+    try {
+      const chatId = await ownerContact('invoice',id,name);
+      navigate('/chu-tro/tin-nhan/'+chatId);
+    } catch (error) {
+      showToast?.('Không mở được hội thoại',error instanceof Error ? error.message : 'Thử lại sau','error');
+    }
+  };
   const [params] = useSearchParams();
   const [a5,setA5] = useState(params.get('a5')==='1');
   const month = Number(params.get('month')), year = Number(params.get('year'));
@@ -509,13 +518,13 @@ export const OwnerInvoiceListPage: React.FC = () => {
                                 Thu tiền
                               </button>
                             )}
-                            <Link
-                              to="/chu-tro/tin-nhan"
+                            <button
+                              type="button" onClick={() => void messageTenant(inv.id,inv.tenant?.full_name)}
                               className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-all"
                               title="Chat Realtime với khách thuê (P1-07)"
                             >
                               <MessageSquare className="w-4 h-4" />
-                            </Link>
+                            </button>
                             <Link
                               to={`/chu-tro/hoa-don/${inv.id}`}
                               className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"

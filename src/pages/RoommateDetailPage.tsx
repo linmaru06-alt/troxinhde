@@ -167,7 +167,7 @@ export const RoommateDetailPage: React.FC = () => {
       const convId = await getOrCreateConversation(
         currentUser.id,
         post.userId,
-        post.linkedRoomId,
+        undefined,
         {
           otherName: post.userName || 'Thành viên Trọ Xinh',
           otherAvatar: post.userAvatar || '/images/user-avatar.jpg',

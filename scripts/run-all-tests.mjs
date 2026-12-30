@@ -11,6 +11,7 @@ const suites = [
   'test-room-review066.mjs',
   'test-auto-approve-listings.mjs',
   'test-chat-inbox-system.mjs',
+  'test-marketplace-chat067.mjs',
   'test-clickjacking-defense.mjs',
   'test-debounce-throttle.mjs',
   'test-demo-token.mjs',

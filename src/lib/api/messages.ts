@@ -155,30 +155,9 @@ export function isConversationWithAdmin(
     const other = isMe ? c.p2 : c.p1;
     const otherId = isMe ? c.participant_2 : c.participant_1;
 
-    if (
-      otherId === ADMIN_USER_ID ||
-      otherId === "usr_admin_quan66934" ||
-      otherId === "demo_admin_uuid" ||
-      otherId === "demo_admin_troxinh"
-    ) {
-      return true;
-    }
-    if (other?.app_role === "admin" || (other as any)?.role === "admin") {
-      return true;
-    }
-    const name = String(
-      c.other_name ||
-      other?.full_name ||
-      other?.name ||
-      ""
-    ).toLowerCase();
-    if (
-      name.includes("ban quản trị") ||
-      name.includes("bqt trọ xinh") ||
-      name.includes("quản trị viên")
-    ) {
-      return true;
-    }
+    if (demoChat()) return otherId === ADMIN_USER_ID || resolveDemoAlias(otherId) === ADMIN_USER_ID;
+    return (c as Conversation & { support_profile_id?: string }).support_profile_id === otherId ||
+      other?.app_role === 'admin';
   } catch {
     return false;
   }
@@ -188,7 +167,33 @@ export function isConversationWithAdmin(
 /**
  * Khởi tạo hoặc tìm cuộc hội thoại trực tiếp với Ban Quản Trị Trọ Xinh
  */
+export function demoChat() {
+  const user = useAppStore.getState().currentUser;
+  return Boolean(user?.isDemoAccount ?? (!user?.firebaseUid && isDemoUser(user?.id)));
+}
+
+async function openCloudChat(kind: 'invoice'|'booking'|'support'|'direct', target?: string, room?: string|null) {
+  if (!isSupabaseConfigured) throw new Error("Chưa kết nối hộp thư.");
+  const {data,error} = await supabase.rpc('open_chat_067',{kind,target:target ?? null,room:room ?? null});
+  if (error || !data?.id || !UUID_REGEX.test(data.id)) throw new Error(error?.message || "Không mở được hội thoại.");
+  return data.id as string;
+}
+
+export async function ownerContact(kind: 'invoice'|'booking', id: string, name?: string) {
+  if (!demoChat()) return openCloudChat(kind,id);
+  const owner = useAppStore.getState().currentUser!;
+  const previous = getLocalConversations().find(c=>getConversationMeta(c.id)?.source === kind+':'+id);
+  if (previous) return previous.id;
+  const cid = crypto.randomUUID();
+  const peer = crypto.randomUUID();
+  saveLocalConversation({id:cid,participant_1:owner.id,participant_2:peer,other_name:name || 'Khách thuê demo',
+    created_at:new Date().toISOString(),last_message_at:new Date().toISOString(),last_message:'Bắt đầu cuộc trò chuyện...'});
+  saveConversationMeta(cid,{source:kind+':'+id,partner_id:peer});
+  return cid;
+}
+
 export async function getOrCreateAdminConversation(userId: string): Promise<string> {
+  if (!demoChat()) return openCloudChat('support');
   return getOrCreateConversation(userId, ADMIN_USER_ID, undefined, {
     otherName: "Ban Quản Trị Trọ Xinh",
     otherAvatar: "/images/logo.png",
@@ -272,163 +277,14 @@ export async function getOrCreateConversation(
   const validRoomId =
     roomId && UUID_REGEX.test(roomId.trim()) ? roomId.trim() : null;
 
-  // 1. Đảm bảo hồ sơ 2 bên tồn tại trên Supabase trước khi tạo hội thoại
-  if (isSupabaseConfigured) {
-    try {
-      await Promise.all([
-        supabase.rpc("ensure_profile_exists", {
-          p_user_id: cleanTenantId,
-          p_name: "Khách thuê Trọ Xinh",
-        }),
-        supabase.rpc("ensure_profile_exists", {
-          p_user_id: cleanLandlordId,
-          p_name: extra?.otherName || "Chủ trọ / Người bán",
-        }),
-      ]);
-    } catch {}
+  if (!demoChat()) {
+    const id = await openCloudChat('direct',cleanLandlordId,validRoomId);
+    saveConversationMeta(id,{partner_id: cleanLandlordId,other_name:extra?.otherName,
+      other_avatar:extra?.otherAvatar,room_title:extra?.roomTitle});
+    return id;
   }
-
-  // 2. Thử gọi Postgres RPC get_or_create_conversation_v2 (v2 hỗ trợ sender_id trực tiếp)
-  if (isSupabaseConfigured) {
-    try {
-      const { data: convId, error: rpcV2Err } = await supabase.rpc("get_or_create_conversation_v2", {
-        p_sender_id: cleanTenantId,
-        p_partner_id: cleanLandlordId,
-        p_room_id: validRoomId,
-      });
-
-      if (!rpcV2Err && convId) {
-        saveConversationMeta(convId, {
-          other_name: extra?.otherName,
-          other_avatar: extra?.otherAvatar,
-          partner_id: cleanLandlordId,
-          room_title: extra?.roomTitle,
-        });
-        return convId;
-      }
-    } catch (errV2) {
-      console.warn("[MessagesAPI] RPC get_or_create_conversation_v2 thử nghiệm:", errV2);
-    }
-
-    // 2b. Fallback gọi RPC v1 get_or_create_conversation
-    try {
-      const { data: convId, error: rpcErr } = await supabase.rpc("get_or_create_conversation", {
-        p_partner_id: cleanLandlordId,
-        p_room_id: validRoomId,
-      });
-
-      if (!rpcErr && convId) {
-        saveConversationMeta(convId, {
-          other_name: extra?.otherName,
-          other_avatar: extra?.otherAvatar,
-          partner_id: cleanLandlordId,
-          room_title: extra?.roomTitle,
-        });
-        return convId;
-      }
-
-      if (rpcErr) {
-        if (rpcErr.message?.includes('P0005') || rpcErr.message?.includes('Không thể gửi tin nhắn')) {
-          throw new Error("Không thể gửi tin nhắn trong cuộc trò chuyện này");
-        }
-        if (rpcErr.message?.includes('P0004') || rpcErr.message?.includes('tạm khóa')) {
-          throw new Error("Tài khoản người dùng hiện đang bị tạm khóa hoặc ngừng hoạt động.");
-        }
-      }
-    } catch (err: any) {
-      if (err?.message?.includes("Không thể gửi tin nhắn") || err?.message?.includes("tạm khóa")) {
-        throw err;
-      }
-    }
-  }
-
-  // 3. Kiểm tra hội thoại đã tồn tại giữa 2 participant trong Supabase
-  let existingId: string | null = null;
-  if (isSupabaseConfigured) {
-    try {
-      let query = supabase
-        .from("conversations")
-        .select("id")
-        .or(
-          `and(participant_1.eq.${p1},participant_2.eq.${p2}),and(participant_1.eq.${p2},participant_2.eq.${p1})`,
-        );
-
-      if (validRoomId) {
-        query = query.eq("room_id", validRoomId);
-      }
-
-      const { data: existing, error: queryErr } = await query.maybeSingle();
-      if (!queryErr && existing?.id) {
-        existingId = existing.id;
-      }
-    } catch (err) {
-      console.warn(
-        "[MessagesAPI] Lỗi khi tìm cuộc trò chuyện trên Supabase:",
-        err,
-      );
-    }
-  }
-
-  if (existingId) {
-    saveConversationMeta(existingId, {
-      other_name: extra?.otherName,
-      other_avatar: extra?.otherAvatar,
-      partner_id: cleanLandlordId,
-      room_title: extra?.roomTitle,
-    });
-    return existingId;
-  }
-
-  // 4. Thử tạo mới trực tiếp trên Supabase
-  if (isSupabaseConfigured) {
-    try {
-      const { data: created, error: insertErr } = await supabase
-        .from("conversations")
-        .insert({
-          participant_1: p1,
-          participant_2: p2,
-          room_id: validRoomId,
-          last_message: "Bắt đầu cuộc trò chuyện...",
-          last_message_at: new Date().toISOString(),
-        })
-        .select("id")
-        .maybeSingle();
-
-      if (!insertErr && created?.id) {
-        saveConversationMeta(created.id, {
-          other_name: extra?.otherName,
-          other_avatar: extra?.otherAvatar,
-          partner_id: cleanLandlordId,
-          room_title: extra?.roomTitle,
-        });
-        return created.id;
-      }
-      if (insertErr) {
-        // Nếu trùng do race condition
-        const { data: retryData } = await supabase
-          .from("conversations")
-          .select("id")
-          .or(
-            `and(participant_1.eq.${p1},participant_2.eq.${p2}),and(participant_1.eq.${p2},participant_2.eq.${p1})`,
-          )
-          .maybeSingle();
-        if (retryData?.id) {
-          return retryData.id;
-        }
-        console.warn(
-          "[MessagesAPI] Không thể insert trực tiếp Supabase (có thể do RLS/Auth):",
-          insertErr.message,
-        );
-      }
-    } catch (insertException) {
-      console.warn(
-        "[MessagesAPI] Ngoại lệ khi tạo cuộc trò chuyện:",
-        insertException,
-      );
-    }
-  }
-
-  // 3. Fallback an toàn: Khởi tạo conversation ID chuẩn UUID
+  const prior = getLocalConversations().find(c => c.participant_1===p1 && c.participant_2===p2 && (c.room_id || null)===validRoomId);
+  if (prior) return prior.id;
   const fallbackId =
     typeof crypto !== "undefined" && crypto.randomUUID
       ? crypto.randomUUID()
@@ -500,7 +356,7 @@ export async function getConversations(
     new Set([cleanUserId, userId].filter((id) => id && UUID_REGEX.test(id.trim())))
   );
 
-  if (isSupabaseConfigured && candidateIds.length > 0) {
+  if (!demoChat() && isSupabaseConfigured && candidateIds.length > 0) {
     try {
       const orFilter = candidateIds
         .flatMap((id) => [`participant_1.eq.${id}`, `participant_2.eq.${id}`])
@@ -511,6 +367,7 @@ export async function getConversations(
         .select(
           `
           id,
+          support_profile_id,
           participant_1,
           participant_2,
           room_id,
@@ -520,14 +377,14 @@ export async function getConversations(
           last_message_at,
           unread_count_p1,
           unread_count_p2,
-          created_at,
-          rooms(id, name, price)
+          created_at
         `,
         )
         .or(orFilter)
         .order("last_message_at", { ascending: false, nullsFirst: false });
 
-      if (!error && data) {
+      if (error) throw error;
+      if (data) {
         serverList = data as unknown as Conversation[];
         // Hồ sơ người dùng lấy qua RPC công khai (không phụ thuộc RLS join)
         const allParticipantIds = serverList.flatMap((c: any) => [
@@ -544,12 +401,12 @@ export async function getConversations(
         }
       }
     } catch (error) {
-      console.warn("[MessagesAPI] getConversations error:", error);
+      throw error;
     }
   }
 
   // Kết hợp an toàn với các cuộc trò chuyện cục bộ trong phiên
-  const localList = getLocalConversations().filter(
+  const localList = !demoChat() ? [] : getLocalConversations().filter(
     (c) =>
       candidateIds.some((uid) => isSameUserId(c.participant_1, uid) || isSameUserId(c.participant_2, uid))
   );
@@ -613,19 +470,16 @@ export async function markConversationAsRead(
 ): Promise<void> {
   if (!conversationId) return;
 
-  if (isSupabaseConfigured && UUID_REGEX.test(conversationId.trim())) {
+  if (!demoChat() && isSupabaseConfigured && UUID_REGEX.test(conversationId.trim())) {
     try {
       const { error } = await supabase.rpc("mark_conversation_read", {
         p_conversation_id: conversationId,
       });
       if (error) {
-        // Fallback cập nhật trực tiếp nếu RPC chưa có
-        await supabase
-          .from("messages")
-          .update({ is_read: true })
-          .eq("conversation_id", conversationId)
-          .eq("is_read", false);
+        throw error;
       }
+      useAppStore.getState().markChatNotificationsRead(conversationId);
+      return;
     } catch (err) {
       console.warn("[MessagesAPI] Ngoại lệ markConversationAsRead:", err);
     }
@@ -661,7 +515,7 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
   if (!conversationId) return [];
 
   let serverMessages: Message[] = [];
-  if (isSupabaseConfigured && UUID_REGEX.test(conversationId.trim())) {
+  if (!demoChat() && isSupabaseConfigured && UUID_REGEX.test(conversationId.trim())) {
     try {
       const { data, error } = await supabase
         .from("messages")
@@ -674,8 +528,7 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
           type,
           item_id,
           is_read,
-          created_at,
-          sender:profiles!sender_id(id, full_name, name, avatar_url)
+          created_at
         `,
         )
         .eq("conversation_id", conversationId)
@@ -690,6 +543,7 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
     }
   }
 
+  if (!demoChat()) return serverMessages;
   const localMessages = getLocalMessages(conversationId);
   const msgMap = new Map<string, Message>();
   localMessages.forEach((m) => msgMap.set(m.id, m));
@@ -756,114 +610,25 @@ export async function sendMessage(
     status: "sent",
   };
 
-  let savedMessage: Message = msgPayload;
+  const savedMessage: Message = msgPayload;
 
   // 1. Thử gửi lên Supabase Cloud
-  if (isSupabaseConfigured) {
-    try {
-      // Đảm bảo người gửi đã có hồ sơ trong bảng profiles
-      if (cleanSenderId) {
-        try {
-          await supabase.rpc("ensure_profile_exists", {
-            p_user_id: cleanSenderId,
-            p_name: senderName || "Người dùng Trọ Xinh",
-          });
-        } catch {}
-      }
-
-      // Đảm bảo cuộc trò chuyện tồn tại trên Supabase Cloud
-      const { data: convExists } = await supabase
-        .from("conversations")
-        .select("id, participant_1, participant_2")
-        .eq("id", cleanConvId)
-        .maybeSingle();
-
-      if (!convExists && cleanSenderId) {
-        const meta = getConversationMeta(cleanConvId);
-        const partnerId = meta?.partner_id && UUID_REGEX.test(meta.partner_id)
-          ? meta.partner_id
-          : "00000000-0000-0000-0000-000000000001"; // Fallback về Admin BQT
-        try {
-          await supabase.rpc("ensure_profile_exists", {
-            p_user_id: partnerId,
-            p_name: meta?.other_name || "Đối tác Trọ Xinh",
-          });
-        } catch {}
-
-        const [p1, p2] = cleanSenderId < partnerId ? [cleanSenderId, partnerId] : [partnerId, cleanSenderId];
-        await supabase.from("conversations").insert({
-          id: cleanConvId,
-          participant_1: p1,
-          participant_2: p2,
-          last_message: cleanContent,
-          last_message_at: new Date().toISOString(),
-        });
-      }
-
-      const { data, error } = await supabase
-        .from("messages")
-        .upsert(
-          {
-            id: newMsgId,
-            conversation_id: cleanConvId,
-            sender_id: cleanSenderId,
-            content: cleanContent,
-            type,
-            item_id: itemId || null,
-            is_read: false,
-          },
-          { onConflict: "id" },
-        )
-        .select(
-          `
-          id,
-          conversation_id,
-          sender_id,
-          content,
-          type,
-          item_id,
-          is_read,
-          created_at
-        `,
-        )
-        .maybeSingle();
-
-      if (error) {
-        if (error.message?.includes('P0005') || error.message?.includes('Không thể gửi tin nhắn') || error.message?.includes('blocked')) {
-          throw new Error("Không thể gửi tin nhắn trong cuộc trò chuyện này");
-        }
-        if (error.message?.includes('No suitable key') || (error as any).code === 'PGRST301') {
-          throw new Error("Supabase chưa bật Firebase Third-Party Auth. Vui lòng thêm Firebase Project ID (troxinh-eb) vào Supabase Dashboard.");
-        }
-        if (!isDemoUser(cleanSenderId) && !isDemoUser(cleanConvId)) {
-          throw new Error(`Lỗi gửi tin nhắn Supabase: ${error.message}`);
-        }
-      } else if (data) {
-        savedMessage = { ...msgPayload, ...(data as any) };
-        supabase
-          .from("conversations")
-          .update({
-            last_message: cleanContent,
-            last_message_at: new Date().toISOString(),
-          })
-          .eq("id", cleanConvId)
-          .then();
-      }
-    } catch (error: any) {
-      if (error?.message?.includes("Không thể gửi tin nhắn")) {
-        throw error;
-      }
-      if (!isDemoUser(cleanSenderId) && !isDemoUser(conversationId)) {
-        throw error;
-      }
-      console.warn("[MessagesAPI] sendMessage Supabase error:", error);
+  if (!demoChat()) {
+    if (!isSupabaseConfigured) throw new Error("Chưa kết nối được máy chủ tin nhắn.");
+    const { data, error } = await supabase.from("messages")
+      .insert({ id: newMsgId, conversation_id: cleanConvId, sender_id: cleanSenderId,
+        content: cleanContent, type, item_id: itemId || null, is_read: false })
+      .select("*").single();
+    if (error?.code === "23505") {
+      // Khi mất phản hồi, chỉ xác nhận lại đúng tin đã lưu của người gửi.
+      const prior = await supabase.from("messages").select("*").eq("id", newMsgId)
+        .eq("conversation_id", cleanConvId).eq("sender_id", cleanSenderId).maybeSingle();
+      if (prior.data?.content === cleanContent) return { ...msgPayload, ...prior.data };
     }
+    if (error || !data) throw new Error(error?.message || "Chưa lưu được tin nhắn.");
+    return { ...msgPayload, ...data };
   }
-
-  // 2. Fallback lưu cục bộ nếu là chế độ demo/test
-  if (!isSupabaseConfigured || isDemoUser(cleanSenderId) || isDemoUser(conversationId)) {
-    saveLocalMessage(savedMessage);
-  }
+  saveLocalMessage(savedMessage);
 
   // 3. Xác định người nhận và gửi thông báo 2 chiều
   let receiverId = "";
@@ -880,76 +645,7 @@ export async function sendMessage(
       receiverId = meta.partner_id;
     }
 
-    if (!receiverId && UUID_REGEX.test(conversationId.trim()) && isSupabaseConfigured) {
-      const { data: dbConv } = await supabase
-        .from("conversations")
-        .select("participant_1, participant_2")
-        .eq("id", conversationId)
-        .maybeSingle();
-
-      if (dbConv) {
-        receiverId = isSameUserId(dbConv.participant_1, cleanSenderId)
-          ? dbConv.participant_2
-          : dbConv.participant_1;
-      }
-    }
-
-    if (
-      receiverId &&
-      cleanSenderId &&
-      !isSameUserId(receiverId, cleanSenderId) &&
-      isSupabaseConfigured
-    ) {
-      const ctaUrl = `/tin-nhan/${conversationId}`;
-      const shortBody =
-        cleanContent.length > 80
-          ? cleanContent.slice(0, 80) + "..."
-          : cleanContent;
-      const notifTitle = `Tin nhắn từ ${senderName || "Người dùng"} 💬`;
-
-      // Kiểm tra xem đã có thông báo chưa đọc của hội thoại này chưa
-      supabase
-        .from("notifications")
-        .select("id")
-        .eq("user_id", receiverId)
-        .eq("cta_url", ctaUrl)
-        .eq("is_read", false)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
-        .then(({ data: existingNotif }) => {
-          if (existingNotif?.id) {
-            // Cập nhật thông báo hiện tại (nội dung mới nhất) thay vì tạo mới tràn màn hình
-            supabase
-              .from("notifications")
-              .update({
-                title: notifTitle,
-                body: shortBody,
-                created_at: new Date().toISOString(),
-              })
-              .eq("id", existingNotif.id)
-              .then();
-          } else {
-            // Chỉ tạo 1 thông báo duy nhất
-            supabase
-              .from("notifications")
-              .insert({
-                user_id: receiverId,
-                title: notifTitle,
-                body: shortBody,
-                type: "chat_message",
-                cta_url: ctaUrl,
-                cta_label: "Trả lời ngay",
-                is_read: false,
-              })
-              .then();
-          }
-        });
-    }
-  } catch (notifErr) {
-    console.warn("[MessagesAPI] Lỗi gửi thông báo tin nhắn:", notifErr);
-  }
-
+  } catch {}
   // 4. Phát sóng thời gian thực đa luồng (BroadcastChannel + CustomEvent) để cả 2 phía nhận được tin nhắn và chuông/toast ngay lập tức
   try {
     const syncPayload = {
@@ -1091,14 +787,6 @@ export async function findOrCreateConversation(
     throw new Error(SELLER_BANNED_ERROR_MSG);
   }
 
-  if (isSupabaseConfigured && cleanSellerId) {
-    // is_banned từ RPC công khai đã tính cả thời hạn khóa; máy chủ vẫn kiểm tra lại khi tạo hội thoại
-    const profiles = await getPublicProfiles([cleanSellerId]);
-    if (profiles.get(cleanSellerId)?.is_banned) {
-      throw new Error(SELLER_BANNED_ERROR_MSG);
-    }
-  }
-
   // 3.1. Kiểm tra quan hệ chặn liên hệ 2 chiều
   if (
     options?.isBlocked ||
@@ -1107,7 +795,7 @@ export async function findOrCreateConversation(
     throw new Error("Không thể gửi tin nhắn trong cuộc trò chuyện này");
   }
 
-  const isDemoOrTest = options?.isTestEnv || isDemoUser(cleanBuyerId) || isDemoUser(cleanSellerId);
+  const isDemoOrTest = options?.isTestEnv || demoChat();
 
   // 4. YÊU CẦU 2: GỌI HÀM POSTGRES RPC TRÊN SUPABASE (SECURITY DEFINER)
   // Trong môi trường thật, toàn bộ transaction (xác thực, kiểm tra chủ món đồ, chống trùng, khóa dòng, chèn tin)
@@ -1126,7 +814,10 @@ export async function findOrCreateConversation(
       }
 
       if (data && typeof data === "object") {
-        const convId = data.conversationId || data.id;
+        const convId = data.conversationId || data.conversation_id || data.id;
+        if (!convId || !UUID_REGEX.test(convId)) throw new Error("Máy chủ chưa trả về mã hội thoại.");
+        saveConversationMeta(convId, {partner_id: cleanSellerId, last_item_id: cleanItemId,
+          last_item_name: options?.mockItem?.title, last_item_price: options?.mockItem?.price});
         const isNewConv = Boolean(data.isNew);
         if (isNewConv) {
           recordMarketplaceNewConversation(cleanBuyerId, options?.now);
@@ -1147,6 +838,7 @@ export async function findOrCreateConversation(
   }
 
   // 4. LUỒNG CHẾ ĐỘ DEMO / TEST (Khi chưa cấu hình Supabase hoặc chạy trong môi trường kiểm thử)
+  if (!isDemoOrTest) throw new Error("Không kết nối được hộp thư. Vui lòng thử lại.");
   let itemTitle = "Món đồ thanh lý";
   let itemPrice = 0;
   let itemImage = "";

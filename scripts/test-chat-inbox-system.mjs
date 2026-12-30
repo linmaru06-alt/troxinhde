@@ -220,7 +220,7 @@ assert.ok(chatPageCode.includes('unreadCount'), 'ChatPage phải hiển thị hu
 assert.ok(chatPageCode.includes('user-conversations-sync'), 'ChatPage phải lắng nghe Realtime conversations');
 
 const messagesApiCode = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'api', 'messages.ts'), 'utf8');
-assert.ok(messagesApiCode.includes('get_or_create_conversation'), 'messages.ts phải kết nối RPC get_or_create_conversation');
+assert.ok(messagesApiCode.includes("supabase.rpc('open_chat_067'"), 'messages.ts phải mở hội thoại bằng RPC xác thực Firebase');
 assert.ok(messagesApiCode.includes('markConversationAsRead'), 'messages.ts phải export markConversationAsRead');
 assert.ok(messagesApiCode.includes('unread_count: unreadCount'), 'messages.ts phải tính unread_count trong getConversations');
 
