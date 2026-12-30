@@ -59,8 +59,10 @@ assert(buildingsApiContent.includes("payload.status = 'active'"), 'Tạo tòa nh
 assert(existsSync(join(projectRoot, 'docs', 'sql', '070.sql')), 'Có SQL 070 bổ sung buildings.moderation_status');
 assert(roomsApiContent.includes("supabase.rpc('room_owner_066')"), 'Đăng phòng hỏi máy chủ owner_id đúng policy RLS trước khi lưu');
 assert(roomsApiContent.includes('resolveSessionProfileId'), 'Đăng phòng đồng bộ hồ sơ theo Firebase UID của phiên thật');
-assert(createRoomPageContent.includes('resolveRoomOwnerId(currentUser.id)'), 'Form kiểm tra quyền chủ trọ trước khi tạo hồ sơ địa chỉ');
+assert(createRoomPageContent.includes('resolveRoomSessionProfileId(currentUser.id)'), 'Form đồng bộ hồ sơ theo Firebase UID trước khi đăng phòng');
 assert(existsSync(join(projectRoot, 'docs', 'sql', '071.sql')), 'Có SQL 071 đồng bộ quyền chủ trọ cho RLS đăng phòng');
+assert(roomsApiContent.includes("create_room_listing_072"), 'Đăng phòng ưu tiên RPC máy chủ tự xác định chủ trọ');
+assert(existsSync(join(projectRoot, 'docs', 'sql', '072.sql')), 'Có SQL 072 tạo RPC đăng phòng');
 
 // Test 4: Marketplace DB Fields & Creation (src/lib/marketplaceStatus.ts & api/marketplace.ts)
 console.log('\n4. Kiểm tra Chợ Đồ Cũ (src/lib/marketplaceStatus.ts & api/marketplace.ts)');

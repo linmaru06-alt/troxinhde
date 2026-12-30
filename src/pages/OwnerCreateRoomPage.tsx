@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { ImageUploader } from '../components/ui/ImageUploader';
 import { MapPinPicker, MiniRoomMap } from '../components/map/TroXinhMap';
-import { createRoom, resolveRoomOwnerId, updateRoom as apiUpdateRoom } from '../lib/api/rooms';
+import { createRoom, resolveRoomSessionProfileId, updateRoom as apiUpdateRoom } from '../lib/api/rooms';
 import { createBuilding } from '../lib/api/buildings';
 import { geocodeAddressCached, resolveEntityCoordsSync } from '../lib/geocoding';
 
@@ -440,9 +440,9 @@ const RoomForm: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      // Kiểm tra quyền chủ trọ trên máy chủ trước khi tạo hồ sơ địa chỉ,
-      // tránh tạo tòa nhà mồ côi rồi mới bị RLS chặn ở bước lưu phòng.
-      const ownerId = portfolio ? currentUser.id : await resolveRoomOwnerId(currentUser.id);
+      // Đồng bộ hồ sơ theo Firebase UID; RPC đăng phòng trên máy chủ sẽ tự
+      // xác định chủ trọ từ token, không tin owner_id lưu trong trình duyệt.
+      const ownerId = portfolio ? currentUser.id : await resolveRoomSessionProfileId(currentUser.id);
       const finalAddress = customAddress.trim();
       const finalDistrict = customDistrict.trim();
 
@@ -464,7 +464,7 @@ const RoomForm: React.FC = () => {
       if (!bldId) {
         if (portfolio) {
           bldId = `building_${Date.now()}`;
-        } else {
+        } else if (isEditMode) {
           const cleanOwnerUuid = ownerId;
           const createdBld = await createBuilding({
             owner_id: cleanOwnerUuid,
@@ -562,7 +562,8 @@ const RoomForm: React.FC = () => {
       } else {
         // TẠO PHÒNG MỚI (LƯU SUPABASE TRƯỚC HẾT)
         const createdRoom = portfolio ? null : await createRoom({
-          building_id: bldId,
+          building_id: bldId || undefined,
+          building_name: resolvedBuildingName,
           owner_id: ownerId,
           title: title.trim(),
           room_number: roomNumber.trim(),

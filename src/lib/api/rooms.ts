@@ -1,4 +1,5 @@
 import { resolveUserIdToUuid } from './messages';
+import { createBuilding } from './buildings';
 import { resolveSessionProfileId } from '../authService';
 import { auth } from '../firebase';
 import { supabase, isSupabaseConfigured, getFirebaseIdToken } from '../supabase';
@@ -37,7 +38,7 @@ export async function resolveRoomOwnerId(storedOwnerId?: string | null): Promise
       : 'không tìm thấy hồ sơ gắn với Firebase UID hiện tại';
     throw new Error(
       `Máy chủ chưa công nhận tài khoản này là chủ trọ nên chưa thể đăng phòng (${roleText}). ` +
-      'Nếu hồ sơ chủ trọ đã được duyệt, quản trị viên cần chạy SQL 071 trong Supabase để đồng bộ quyền đăng phòng, sau đó tải lại trang và gửi lại.'
+      'Nếu hồ sơ chủ trọ đã được duyệt, quản trị viên cần chạy SQL 072 trong Supabase để đồng bộ quyền đăng phòng, sau đó tải lại trang và gửi lại.'
     );
   }
 
@@ -45,6 +46,15 @@ export async function resolveRoomOwnerId(storedOwnerId?: string | null): Promise
     console.warn('[RoomsAPI] Không kiểm tra được room_owner_066, dùng hồ sơ phiên hiện tại:', policyError);
   }
   return sessionProfileId;
+}
+
+export async function resolveRoomSessionProfileId(storedOwnerId?: string | null): Promise<string> {
+  await auth?.authStateReady();
+  if (!auth?.currentUser) {
+    throw new Error('Phiên đăng nhập Firebase đã hết hạn. Vui lòng đăng xuất, đăng nhập lại rồi gửi tin.');
+  }
+  await getFirebaseIdToken(true);
+  return resolveSessionProfileId(storedOwnerId);
 }
 
 export interface RoomFilters {
@@ -144,7 +154,8 @@ export async function getRoomById(id: string) {
 }
 
 export async function createRoom(roomData: {
-  building_id: string;
+  building_id?: string;
+  building_name?: string;
   owner_id: string;
   title: string;
   name?: string;
@@ -169,18 +180,67 @@ export async function createRoom(roomData: {
   }
 
   const roomTitle = roomData.title || roomData.name || 'Phòng trọ mới';
-  const cleanOwnerId = await resolveRoomOwnerId(roomData.owner_id);
-
-  // Không tự gắn phòng vào một tòa nhà bất kỳ khi thiếu building_id:
-  // form đăng phòng phải tạo/tái dùng đúng hồ sơ địa chỉ trước.
-  const cleanBuildingId = roomData.building_id?.trim();
-  if (!cleanBuildingId || !ROOM_UUID_RE.test(cleanBuildingId)) {
-    throw new Error('Chưa tạo được hồ sơ địa chỉ cho phòng. Vui lòng thử gửi lại.');
-  }
-
+  const sessionProfileId = await resolveRoomSessionProfileId(roomData.owner_id);
   const imagesList = roomData.images && roomData.images.length > 0
     ? roomData.images
     : ['https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800'];
+
+  // Ưu tiên RPC 072: máy chủ tự xác định chủ trọ từ Firebase token, tự
+  // tạo/tái dùng hồ sơ địa chỉ và lưu phòng pending trong một giao dịch.
+  // Cách này không phụ thuộc owner_id lưu trong trình duyệt và không bị
+  // policy insert trực tiếp chặn khi role/app_role của hồ sơ bị lệch.
+  const rpcPayload = {
+    building_id: roomData.building_id || null,
+    building_name: roomData.building_name || null,
+    title: roomTitle,
+    room_number: roomData.room_number || '101',
+    price: roomData.price,
+    deposit: roomData.deposit || 0,
+    electricity_price: roomData.electricity_price || 3500,
+    water_price: roomData.water_price || 100000,
+    area: roomData.area,
+    room_type: roomData.room_type,
+    amenities: roomData.amenities || [],
+    description: roomData.description || '',
+    images: imagesList,
+    address: roomData.address || '',
+    district: roomData.district || '',
+    lat: typeof roomData.lat === 'number' ? roomData.lat : null,
+    lng: typeof roomData.lng === 'number' ? roomData.lng : null,
+  };
+  const { data: rpcRoom, error: rpcError } = await supabase.rpc('create_room_listing_072', {
+    p: rpcPayload,
+  });
+  if (!rpcError && rpcRoom?.id) {
+    return rpcRoom;
+  }
+  if (rpcError && !/could not find the function|PGRST202/i.test(`${rpcError.code || ''} ${rpcError.message || ''}`)) {
+    throw new Error(rpcError.message || 'Máy chủ chưa lưu được phòng. Vui lòng thử lại.');
+  }
+
+  // Chưa chạy SQL 072: quay về insert trực tiếp với owner_id đúng policy.
+  const cleanOwnerId = await resolveRoomOwnerId(sessionProfileId);
+  let cleanBuildingId = roomData.building_id?.trim() || '';
+  if (!ROOM_UUID_RE.test(cleanBuildingId)) {
+    if (!roomData.address?.trim() || !roomData.district?.trim()) {
+      throw new Error('Chưa tạo được hồ sơ địa chỉ cho phòng. Vui lòng thử gửi lại.');
+    }
+    const createdBuilding = await createBuilding({
+      owner_id: cleanOwnerId,
+      name: roomData.building_name || `Nhà trọ ${roomData.address.trim()}`,
+      address: roomData.address.trim(),
+      district: roomData.district.trim(),
+      city: 'Hà Nội',
+      lat: roomData.lat,
+      lng: roomData.lng,
+      amenities: roomData.amenities || [],
+      cover_image_url: imagesList[0],
+    });
+    cleanBuildingId = createdBuilding?.id || '';
+    if (!ROOM_UUID_RE.test(cleanBuildingId)) {
+      throw new Error('Chưa tạo được hồ sơ địa chỉ cho phòng. Vui lòng thử gửi lại.');
+    }
+  }
 
   const basePayload = {
     building_id: cleanBuildingId,
@@ -251,7 +311,7 @@ export async function createRoom(roomData: {
     if (/row-level security|room_insert_guard_066/i.test(error.message || '')) {
       throw new Error(
         'Máy chủ vẫn chưa công nhận quyền chủ trọ của tài khoản này. ' +
-        'Quản trị viên cần chạy SQL 071 trong Supabase, sau đó bạn tải lại trang và gửi lại tin.'
+        'Quản trị viên cần chạy SQL 072 trong Supabase, sau đó bạn tải lại trang và gửi lại tin.'
       );
     }
     throw error;
