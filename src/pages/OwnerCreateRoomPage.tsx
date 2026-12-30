@@ -46,6 +46,15 @@ import { createBuilding } from '../lib/api/buildings';
 import { resolveUserIdToUuid } from '../lib/api/messages';
 import { geocodeAddressCached, resolveEntityCoordsSync } from '../lib/geocoding';
 
+const normalizeLocationPart = (value?: string) =>
+  (value || '')
+    .normalize('NFC')
+    .toLocaleLowerCase('vi-VN')
+    .replace(/^(quận|huyện|thị xã|thành phố)\s+/, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+
 const COMMON_AMENITIES = [
   'Máy lạnh',
   'Tủ lạnh',
@@ -207,19 +216,35 @@ const RoomForm: React.FC = () => {
 
   const selectedBuilding = buildings.find((b) => b.id === buildingId);
 
-  const [useCustomLocation, setUseCustomLocation] = useState<boolean>(() => {
-    if (typeof initialDraft?.useCustomLocation === 'boolean') return initialDraft.useCustomLocation;
-    if (editingRoom?.address && selectedBuilding?.address && editingRoom.address !== selectedBuilding.address) {
-      return true;
-    }
-    return false;
-  });
+  // Chủ trọ nhập địa chỉ trực tiếp; liên kết tòa nhà được xử lý ở phía sau khi lưu.
+  const [useCustomLocation, setUseCustomLocation] = useState<boolean>(true);
   const [customAddress, setCustomAddress] = useState<string>(() => {
-    return initialDraft?.customAddress ?? (editingRoom?.address || selectedBuilding?.address || '');
+    return initialDraft?.customAddress || editingRoom?.address || selectedBuilding?.address || '';
   });
   const [customDistrict, setCustomDistrict] = useState<string>(() => {
-    return initialDraft?.customDistrict ?? (editingRoom?.district || selectedBuilding?.district || '');
+    return initialDraft?.customDistrict || editingRoom?.district || selectedBuilding?.district || '';
   });
+  const matchedBuilding =
+    customAddress.trim() && customDistrict
+      ? buildings.find(
+          (building) =>
+            normalizeLocationPart(building.address) === normalizeLocationPart(customAddress) &&
+            normalizeLocationPart(building.district) === normalizeLocationPart(customDistrict)
+        )
+      : undefined;
+  const effectiveBuilding =
+    isEditMode || routeBuildingId ? selectedBuilding || matchedBuilding : matchedBuilding;
+
+  // Khi đi từ trang tòa nhà hoặc khôi phục nháp cũ, điền sẵn địa chỉ sau khi dữ liệu tải xong.
+  useEffect(() => {
+    if (selectedBuilding && !customAddress && !customDistrict) {
+      setCustomAddress(selectedBuilding.address || '');
+      setCustomDistrict(selectedBuilding.district || '');
+    }
+    // Chỉ chạy khi tòa nhà liên kết xuất hiện; không ghi đè địa chỉ người dùng đang nhập.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBuilding]);
+
   const [roomGeo, setRoomGeo] = useState<{ lat: number; lng: number }>(() => {
     if (initialDraft?.roomGeo?.lat && initialDraft?.roomGeo?.lng) return initialDraft.roomGeo;
     const init = resolveEntityCoordsSync({
@@ -235,26 +260,9 @@ const RoomForm: React.FC = () => {
   const [showRoomMapPicker, setShowRoomMapPicker] = useState<boolean>(false);
   const [isLocatingRoomGeo, setIsLocatingRoomGeo] = useState<boolean>(false);
 
-  // Sync tọa độ mặc định theo tòa nhà khi chưa bật vị trí tùy chỉnh
-  useEffect(() => {
-    if (!useCustomLocation && selectedBuilding) {
-      const resolved = resolveEntityCoordsSync({
-        address: selectedBuilding.address,
-        district: selectedBuilding.district,
-        buildingGeo: selectedBuilding.geo,
-        buildingAddress: selectedBuilding.address,
-      });
-      setRoomGeo({ lat: resolved.lat, lng: resolved.lng });
-      if (!editingRoom) {
-        setCustomAddress(selectedBuilding.address);
-        setCustomDistrict(selectedBuilding.district);
-      }
-    }
-  }, [buildingId, useCustomLocation, selectedBuilding]);
-
   const handleLocateRoomAddress = async () => {
-    const addr = (useCustomLocation ? customAddress : selectedBuilding?.address) || '';
-    const dist = (useCustomLocation ? customDistrict : selectedBuilding?.district) || '';
+    const addr = customAddress || '';
+    const dist = customDistrict || '';
     if (!addr.trim() && !dist.trim()) {
       showToast('Thiếu địa chỉ', 'Vui lòng nhập địa chỉ phòng trước khi định vị.', 'warning');
       return;
@@ -346,7 +354,7 @@ const RoomForm: React.FC = () => {
         setBuildingId(routeBuildingId || '');
         setCustomAddress('');
         setCustomDistrict('');
-        setUseCustomLocation(false);
+        setUseCustomLocation(true);
       }
       showToast('Đã xóa bản nháp', 'Form đã được làm mới', 'info');
     } catch (e) {
@@ -363,8 +371,11 @@ const RoomForm: React.FC = () => {
   // Live preview mockup
   const previewRoom: Room = {
     id: editingRoom?.id || 'preview_room',
-    buildingId,
-    buildingName: selectedBuilding?.name || 'Tòa Nhà Trọ Xinh',
+    buildingId: effectiveBuilding?.id || buildingId,
+    buildingName:
+      effectiveBuilding?.name ||
+      editingRoom?.buildingName ||
+      (customAddress.trim() ? `Nhà trọ ${customAddress.trim()}` : 'Tòa Nhà Trọ Xinh'),
     ownerId: currentUser?.id || editingRoom?.ownerId || 'user_owner_1',
     ownerName: currentUser?.name || editingRoom?.ownerName || 'Chủ trọ',
     ownerPhone: currentUser?.phone || editingRoom?.ownerPhone || '',
@@ -373,8 +384,8 @@ const RoomForm: React.FC = () => {
     roomNumber: roomNumber || 'P.101',
     price: Number(price) || 0,
     deposit: Number(deposit) || 0,
-    electricityPrice: selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
-    waterPrice: selectedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
+    electricityPrice: effectiveBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
+    waterPrice: effectiveBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
     area: Number(area) || 20,
     type,
     status: editingRoom?.status || 'Chờ duyệt',
@@ -383,8 +394,8 @@ const RoomForm: React.FC = () => {
     images,
     distanceToSchoolKm: 0.5,
     nearestSchool: editingRoom?.nearestSchool || '',
-    address: (useCustomLocation && customAddress.trim()) ? customAddress.trim() : (selectedBuilding?.address || ''),
-    district: (useCustomLocation && customDistrict.trim()) ? customDistrict.trim() : (selectedBuilding?.district || ''),
+    address: customAddress.trim(),
+    district: customDistrict.trim(),
     lat: roomGeo.lat,
     lng: roomGeo.lng,
     description: description || 'Chưa có mô tả chi tiết.',
@@ -406,8 +417,8 @@ const RoomForm: React.FC = () => {
       showToast('Thiếu số phòng', 'Vui lòng nhập số hoặc mã phòng', 'warning');
       return;
     }
-    if (!(price > 0 && area > 0 && deposit !== '' && deposit >= 0) || (useCustomLocation && (!customAddress.trim() || !customDistrict))) {
-      showToast('Kiểm tra thông tin phòng', 'Nhập giá, diện tích và địa chỉ hợp lệ.', 'warning');
+    if (!(price > 0 && area > 0 && deposit !== '' && deposit >= 0) || !customAddress.trim() || !customDistrict) {
+      showToast('Kiểm tra thông tin phòng', 'Nhập giá, diện tích, địa chỉ cụ thể và quận/huyện hợp lệ.', 'warning');
       return;
     }
     if (images.length === 0) {
@@ -428,64 +439,81 @@ const RoomForm: React.FC = () => {
 
     if (!currentUser?.id) return;
     const ownerId = currentUser.id;
-    if (!selectedBuilding) {
-      setSubmitError('Vui lòng chọn tòa nhà của bạn trước khi lưu phòng.');
-      return;
-    }
-
-    let bldId = selectedBuilding.id;
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!portfolio && !UUID_RE.test(bldId)) {
-      const uuidSibling = buildings.find((b) => b.name === selectedBuilding.name && UUID_RE.test(b.id));
-      if (uuidSibling) {
-        bldId = uuidSibling.id;
-      } else if (isSupabaseConfigured) {
-        try {
-          const cleanOwnerUuid = await resolveUserIdToUuid(ownerId);
-          const createdBld = await createBuilding({
-            owner_id: cleanOwnerUuid,
-            name: selectedBuilding.name,
-            address: selectedBuilding.address,
-            district: selectedBuilding.district,
-            city: selectedBuilding.city || '',
-            lat: selectedBuilding.geo?.lat,
-            lng: selectedBuilding.geo?.lng,
-            description: selectedBuilding.description,
-            amenities: selectedBuilding.amenities || [],
-            cover_image_url: selectedBuilding.images?.[0],
-          });
-          if (createdBld?.id && UUID_RE.test(createdBld.id)) {
-            bldId = createdBld.id;
-            setBuildingId(bldId);
-          }
-        } catch (syncBldErr) {
-          console.warn('[OwnerCreateRoomPage] Không thể đồng bộ tòa nhà cũ lên Supabase:', syncBldErr);
-        }
-      }
-    }
 
     setIsSubmitting(true);
     try {
-      const finalAddress = (useCustomLocation && customAddress.trim())
-        ? customAddress.trim()
-        : (selectedBuilding?.address || editingRoom?.address || '');
-      const finalDistrict = (useCustomLocation && customDistrict.trim())
-        ? customDistrict.trim()
-        : (selectedBuilding?.district || editingRoom?.district || '');
+      const finalAddress = customAddress.trim();
+      const finalDistrict = customDistrict.trim();
 
       let finalCoords = roomGeo;
-      if (useCustomLocation && !showRoomMapPicker && finalAddress) {
+      if (!showRoomMapPicker && finalAddress) {
         const geocoded = await geocodeAddressCached(finalAddress, finalDistrict);
         if (geocoded) finalCoords = geocoded;
-      } else if (!useCustomLocation && selectedBuilding) {
-        const resolved = resolveEntityCoordsSync({
-          address: selectedBuilding.address,
-          district: selectedBuilding.district,
-          buildingGeo: selectedBuilding.geo,
-          buildingAddress: selectedBuilding.address,
-        });
-        finalCoords = { lat: resolved.lat, lng: resolved.lng };
       }
+
+      // Không bắt chủ trọ chọn tòa nhà: giữ liên kết cũ khi sửa/đi từ trang tòa nhà,
+      // còn phòng mới sẽ tái dùng tòa nhà trùng địa chỉ hoặc tự tạo hồ sơ địa chỉ.
+      const resolvedBuilding =
+        isEditMode || routeBuildingId ? selectedBuilding : matchedBuilding;
+      let bldId = resolvedBuilding?.id || (isEditMode ? editingRoom?.buildingId || '' : '');
+      const resolvedBuildingName =
+        resolvedBuilding?.name || editingRoom?.buildingName || `Nhà trọ ${finalAddress}`;
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+      if (!bldId) {
+        if (portfolio) {
+          bldId = `building_${Date.now()}`;
+        } else {
+          const cleanOwnerUuid = await resolveUserIdToUuid(ownerId);
+          const createdBld = await createBuilding({
+            owner_id: cleanOwnerUuid,
+            name: resolvedBuildingName,
+            address: finalAddress,
+            district: finalDistrict,
+            city: 'Hà Nội',
+            lat: finalCoords.lat,
+            lng: finalCoords.lng,
+            amenities,
+            cover_image_url: images[0],
+          });
+          if (!createdBld?.id || !UUID_RE.test(createdBld.id)) {
+            throw new Error('Không thể tạo hồ sơ địa chỉ cho phòng. Vui lòng thử lại.');
+          }
+          bldId = createdBld.id;
+        }
+      } else if (!portfolio && !UUID_RE.test(bldId)) {
+        const uuidSibling = resolvedBuilding
+          ? buildings.find((b) => b.name === resolvedBuilding.name && UUID_RE.test(b.id))
+          : undefined;
+        if (uuidSibling) {
+          bldId = uuidSibling.id;
+        } else if (isSupabaseConfigured) {
+          try {
+            const cleanOwnerUuid = await resolveUserIdToUuid(ownerId);
+            const createdBld = await createBuilding({
+              owner_id: cleanOwnerUuid,
+              name: resolvedBuildingName,
+              address: resolvedBuilding?.address || finalAddress,
+              district: resolvedBuilding?.district || finalDistrict,
+              city: resolvedBuilding?.city || 'Hà Nội',
+              lat: resolvedBuilding?.geo?.lat ?? finalCoords.lat,
+              lng: resolvedBuilding?.geo?.lng ?? finalCoords.lng,
+              description: resolvedBuilding?.description,
+              amenities: resolvedBuilding?.amenities || amenities,
+              cover_image_url: resolvedBuilding?.images?.[0] || images[0],
+            });
+            if (createdBld?.id && UUID_RE.test(createdBld.id)) {
+              bldId = createdBld.id;
+            } else if (!resolvedBuilding) {
+              throw new Error('Không thể tạo hồ sơ địa chỉ cho phòng. Vui lòng thử lại.');
+            }
+          } catch (syncBldErr) {
+            if (!resolvedBuilding) throw syncBldErr;
+            console.warn('[OwnerCreateRoomPage] Không thể đồng bộ tòa nhà cũ lên Supabase:', syncBldErr);
+          }
+        }
+      }
+      if (bldId && bldId !== buildingId) setBuildingId(bldId);
 
       if (isEditMode && editingRoom) {
         // CẬP NHẬT PHÒNG HIỆN CÓ
@@ -510,7 +538,7 @@ const RoomForm: React.FC = () => {
         queryClient.invalidateQueries({ queryKey: ['operations-meter'] });
         updateRoom(editingRoom.id, {
           buildingId: bldId,
-          buildingName: selectedBuilding?.name || editingRoom.buildingName,
+          buildingName: resolvedBuildingName,
           title: title.trim(),
           roomNumber: roomNumber.trim(),
           price: Number(price),
@@ -539,8 +567,8 @@ const RoomForm: React.FC = () => {
           room_number: roomNumber.trim(),
           price: Number(price),
           deposit: Number(deposit),
-          electricity_price: selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
-          water_price: selectedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
+          electricity_price: resolvedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
+          water_price: resolvedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
           area: Number(area),
           room_type: type,
           amenities,
@@ -563,7 +591,7 @@ const RoomForm: React.FC = () => {
 
         if (portfolio) addRoom({
           buildingId: bldId,
-          buildingName: selectedBuilding?.name || 'Tòa nhà Trọ Xinh',
+          buildingName: resolvedBuildingName,
           ownerId: currentUser?.id || ownerId,
           ownerName: currentUser?.name || 'Chủ trọ',
           ownerPhone: currentUser?.phone || '',
@@ -572,8 +600,8 @@ const RoomForm: React.FC = () => {
           roomNumber: roomNumber.trim(),
           price: Number(price),
           deposit: Number(deposit),
-          electricityPrice: selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
-          waterPrice: selectedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
+          electricityPrice: resolvedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
+          waterPrice: resolvedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
           area: Number(area),
           type,
           status: 'Chờ duyệt',
@@ -605,7 +633,7 @@ const RoomForm: React.FC = () => {
     }
   };
 
-  const estimatedElectricity = 80 * (selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0);
+  const estimatedElectricity = 80 * (effectiveBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0);
   const estimatedWater = 100000;
   const estimatedInternet = 100000;
   const estimatedServices = 150000;
@@ -804,27 +832,7 @@ const RoomForm: React.FC = () => {
                 placeholder="Ví dụ: Phòng Studio Ban Công Thoáng Mát Gần ĐH Quốc Gia..."
               />
 
-              {/* 2. Select building */}
-              <div className="space-y-1.5 text-left">
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  Thuộc Tòa Nhà
-                </label>
-                <select
-                  value={selectedBuilding?.id || ''}
-                  required
-                  onChange={(e) => setBuildingId(e.target.value)}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-[#006d37] focus:outline-none"
-                >
-                  <option value="" disabled>Chọn tòa nhà của bạn</option>
-                  {buildings.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} — {b.address} ({b.district})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* 2.5 Địa chỉ & Ghim vị trí trên bản đồ */}
+              {/* 2. Địa chỉ trực tiếp & Ghim vị trí trên bản đồ */}
               <div className="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/70 space-y-3 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -833,22 +841,12 @@ const RoomForm: React.FC = () => {
                       Vị trí hiển thị trên bản đồ
                     </p>
                     <p className="text-[11px] text-gray-600 mt-0.5">
-                      {useCustomLocation
-                        ? [customAddress, customDistrict].filter(Boolean).join(', ') || 'Nhập địa chỉ riêng cho phòng'
-                        : `${selectedBuilding?.address || ''} (${selectedBuilding?.district || ''})`}
+                      {[customAddress, customDistrict].filter(Boolean).join(', ') ||
+                        'Nhập địa chỉ cụ thể của phòng'}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-700 cursor-pointer bg-white px-2.5 py-1.5 rounded-xl border border-gray-200">
-                      <input
-                        type="checkbox"
-                        checked={useCustomLocation}
-                        onChange={(e) => setUseCustomLocation(e.target.checked)}
-                        className="w-3.5 h-3.5 rounded text-[#006d37]"
-                      />
-                      Địa chỉ riêng
-                    </label>
                     <button
                       type="button"
                       onClick={() => setShowRoomMapPicker(!showRoomMapPicker)}
@@ -859,40 +857,40 @@ const RoomForm: React.FC = () => {
                   </div>
                 </div>
 
-                {useCustomLocation && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                    <div className="sm:col-span-2">
-                      <Input
-                        label="Địa chỉ cụ thể của phòng"
-                        value={customAddress}
-                        onChange={(e) => setCustomAddress(e.target.value)}
-                        placeholder="VD: Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Quận / Huyện</label>
-                      <select
-                        value={customDistrict}
-                        onChange={(e) => setCustomDistrict(e.target.value)}
-                        className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm"
-                      >
-                        <option value="" disabled>Chọn quận</option>
-                        <option value="Quận Cầu Giấy">Quận Cầu Giấy</option>
-                        <option value="Quận Đống Đa">Quận Đống Đa</option>
-                        <option value="Quận Hai Bà Trưng">Quận Hai Bà Trưng</option>
-                        <option value="Quận Thanh Xuân">Quận Thanh Xuân</option>
-                        <option value="Quận Nam Từ Liêm">Quận Nam Từ Liêm</option>
-                        <option value="Quận Bắc Từ Liêm">Quận Bắc Từ Liêm</option>
-                        <option value="Quận Hà Đông">Quận Hà Đông</option>
-                        <option value="Quận Ba Đình">Quận Ba Đình</option>
-                        <option value="Quận Hoàng Mai">Quận Hoàng Mai</option>
-                        <option value="Quận Tây Hồ">Quận Tây Hồ</option>
-                        <option value="Quận Long Biên">Quận Long Biên</option>
-                        <option value="Quận Hoàn Kiếm">Quận Hoàn Kiếm</option>
-                      </select>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Địa chỉ cụ thể của phòng"
+                      required
+                      value={customAddress}
+                      onChange={(e) => setCustomAddress(e.target.value)}
+                      placeholder="VD: Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng"
+                    />
                   </div>
-                )}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Quận / Huyện</label>
+                    <select
+                      value={customDistrict}
+                      required
+                      onChange={(e) => setCustomDistrict(e.target.value)}
+                      className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm"
+                    >
+                      <option value="" disabled>Chọn quận</option>
+                      <option value="Quận Cầu Giấy">Quận Cầu Giấy</option>
+                      <option value="Quận Đống Đa">Quận Đống Đa</option>
+                      <option value="Quận Hai Bà Trưng">Quận Hai Bà Trưng</option>
+                      <option value="Quận Thanh Xuân">Quận Thanh Xuân</option>
+                      <option value="Quận Nam Từ Liêm">Quận Nam Từ Liêm</option>
+                      <option value="Quận Bắc Từ Liêm">Quận Bắc Từ Liêm</option>
+                      <option value="Quận Hà Đông">Quận Hà Đông</option>
+                      <option value="Quận Ba Đình">Quận Ba Đình</option>
+                      <option value="Quận Hoàng Mai">Quận Hoàng Mai</option>
+                      <option value="Quận Tây Hồ">Quận Tây Hồ</option>
+                      <option value="Quận Long Biên">Quận Long Biên</option>
+                      <option value="Quận Hoàn Kiếm">Quận Hoàn Kiếm</option>
+                    </select>
+                  </div>
+                </div>
 
                 {showRoomMapPicker && (
                   <div className="space-y-2 pt-1">
@@ -912,7 +910,7 @@ const RoomForm: React.FC = () => {
                       initialLng={roomGeo.lng}
                       onLocationChange={(loc) => {
                         setRoomGeo({ lat: loc.lat, lng: loc.lng });
-                        if (useCustomLocation && loc.address && !customAddress.trim()) {
+                        if (loc.address && !customAddress.trim()) {
                           setCustomAddress(loc.address);
                         }
                       }}

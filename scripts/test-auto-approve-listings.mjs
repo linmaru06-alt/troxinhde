@@ -48,6 +48,10 @@ const createRoomPageContent = readFileSync(createRoomPagePath, 'utf8');
 assert(createRoomPageContent.includes("status: 'Chờ duyệt'"), 'Chờ duyệt khi đăng');
 assert(createRoomPageContent.includes('verified: false'), 'Không tự xác minh');
 assert(createRoomPageContent.includes('Đã gửi tin chờ duyệt'), 'Thông báo gửi duyệt');
+assert(!createRoomPageContent.includes('Chọn tòa nhà của bạn'), 'Form đăng phòng không còn ô chọn tòa nhà');
+assert(createRoomPageContent.includes('label="Địa chỉ cụ thể của phòng"'), 'Form đăng phòng nhập địa chỉ trực tiếp');
+assert(createRoomPageContent.includes('const matchedBuilding ='), 'Phòng mới tái dùng tòa nhà trùng địa chỉ ở phía sau');
+assert(!createRoomPageContent.includes('Vui lòng chọn tòa nhà của bạn trước khi lưu phòng.'), 'Lưu phòng không còn bắt chọn tòa nhà');
 
 // Test 4: Marketplace DB Fields & Creation (src/lib/marketplaceStatus.ts & api/marketplace.ts)
 console.log('\n4. Kiểm tra Chợ Đồ Cũ (src/lib/marketplaceStatus.ts & api/marketplace.ts)');
