@@ -176,10 +176,10 @@ interface AppState {
     bankName?: string;
     bankAccountNumber?: string;
     bankAccountName?: string;
-    buildingName?: string;
-    address?: string;
-    district?: string;
-    totalRooms?: number;
+    buildingName: string;
+    address: string;
+    district: string;
+    totalRooms: number;
     legalDocsNote?: string;
   }) => string;
   approveOwnerApplication: (applicationId: string) => void;
@@ -259,8 +259,7 @@ interface AppState {
 
   // Supabase Cloud Sync
   roomLoadState: 'loading' | 'ready' | 'error';
-  fetchInitialCloudData: (deferCommunity?: boolean) => Promise<void>;
-  fetchCommunity: () => Promise<void>;
+  fetchInitialCloudData: () => Promise<void>;
 
   // Debug & Reset
   resetAllData: () => void;
@@ -847,10 +846,10 @@ export const useAppStore = create<AppState>()(
           bankName: data.bankName,
           bankAccountNumber: data.bankAccountNumber,
           bankAccountName: data.bankAccountName,
-          buildingName: data.buildingName ?? "",
-          address: data.address ?? "",
-          district: data.district ?? "",
-          totalRooms: data.totalRooms ?? 0,
+          buildingName: data.buildingName,
+          address: data.address,
+          district: data.district,
+          totalRooms: data.totalRooms,
           legalDocsNote: data.legalDocsNote,
           status: 'pending',
           createdAt: new Date().toISOString(),
@@ -1425,7 +1424,7 @@ export const useAppStore = create<AppState>()(
           createdAt: new Date().toISOString(),
         };
         set((state) => ({
-          roommates: [newPost, ...state.roommates.filter((r) => r.id !== newId)],
+          roommates: newPost.status === 'Chờ duyệt' ? state.roommates : [newPost, ...state.roommates.filter((r) => r.id !== newId)],
           localCreatedRoommates: [newPost, ...state.localCreatedRoommates.filter((r) => r.id !== newId)],
         }));
         // Sync lên Supabase Cloud (bỏ qua nếu caller vừa gọi createRoommatePost trực tiếp)
@@ -1737,21 +1736,33 @@ export const useAppStore = create<AppState>()(
       },
 
       roomLoadState: 'loading',
-      fetchInitialCloudData: async (deferCommunity = false) => {
-        const community = deferCommunity ? undefined : get().fetchCommunity();
+      fetchInitialCloudData: async () => {
         set({ roomLoadState: 'loading' });
         try {
           const sessionUser = get().currentUser;
           const viewer = sessionUser?.role === 'admin' ? undefined : sessionUser?.id;
-          const [roomResult, cloudBuildings, cloudOwnerApps] = await Promise.all([
+          const [roomResult, cloudBuildings, cloudRoommates, cloudItemsResult, cloudOwnerApps] = await Promise.all([
             fetchRoomsFromSupabase().then(rooms => ({ rooms, failed: false }))
               .catch(() => ({ rooms: get().rooms, failed: true })),
             fetchBuildingsFromSupabase(),
+            fetchRoommatesFromSupabase(),
+            // Lỗi chợ đồ cũ không được làm mất dữ liệu phòng; lỗi được hiển thị riêng trên trang chợ
+            fetchMarketplaceItemsFromSupabase()
+              .then((items) => ({ items, error: null as string | null }))
+              .catch((err: any) => ({ items: [] as MarketplaceItem[], error: (err?.message || 'Không thể tải danh sách chợ đồ cũ') as string | null })),
             viewer ? getMyOwnerApplication(viewer) : null,
           ]);
           const cloudRooms = roomResult.rooms;
+          set({ roomLoadState: roomResult.failed ? 'error' : 'ready' });
+          const cloudItems = cloudItemsResult.items;
 
           set((state) => {
+            const existingUserPosts = state.roommates.filter(
+              (r) =>
+                !cloudRoommates.some((cr) => cr.id === r.id) &&
+                (r.id.startsWith('rm_') || (state.currentUser?.id && r.userId === state.currentUser.id))
+            );
+
             // Gộp dữ liệu cloud với dữ liệu được tạo tại client nhưng chưa/không tải được từ cloud (vd: lỗi RLS demo user)
             const localRooms = (state.localCreatedRooms || []).filter((lr) => !isTargetDeletedRoom(lr));
             const validCloudRooms = cloudRooms.filter((cr) => !isTargetDeletedRoom(cr));
@@ -1773,40 +1784,6 @@ export const useAppStore = create<AppState>()(
               ...localBuildings,
             ];
 
-            const mergedOwnerApps = viewer && viewer === state.currentUser?.id && cloudOwnerApps
-              ? [cloudOwnerApps] : [];
-
-            return {
-              roomLoadState: roomResult.failed ? 'error' : 'ready',
-              rooms: mergedRooms,
-              buildings: mergedBuildings,
-              ownerApplications: mergedOwnerApps,
-            };
-          });
-        } catch (err) {
-          console.warn('[useAppStore] Không thể tải dữ liệu cloud:', err);
-          set({ roomLoadState: 'error' });
-        }
-        await community;
-      },
-
-      fetchCommunity: async () => {
-        try {
-          const [cloudRoommates, cloudItemsResult] = await Promise.all([
-            fetchRoommatesFromSupabase(),
-            // Lỗi chợ đồ cũ không được làm mất dữ liệu phòng; lỗi được hiển thị riêng trên trang chợ
-            fetchMarketplaceItemsFromSupabase()
-              .then((items) => ({ items, error: null as string | null }))
-              .catch((err: any) => ({ items: [] as MarketplaceItem[], error: (err?.message || 'Không thể tải danh sách chợ đồ cũ') as string | null })),
-          ]);
-          const cloudItems = cloudItemsResult.items;
-          set((state) => {
-            const existingUserPosts = state.roommates.filter(
-              (r) =>
-                !cloudRoommates.some((cr) => cr.id === r.id) &&
-                (r.id.startsWith('rm_') || (state.currentUser?.id && r.userId === state.currentUser.id))
-            );
-
             const localRoommates = state.localCreatedRoommates || [];
             const mergedRoommates = [
               ...existingUserPosts,
@@ -1814,14 +1791,21 @@ export const useAppStore = create<AppState>()(
               ...cloudRoommates,
             ];
 
+            const mergedOwnerApps = viewer && viewer === state.currentUser?.id && cloudOwnerApps
+              ? [cloudOwnerApps] : [];
+
             return {
+              rooms: mergedRooms,
+              buildings: mergedBuildings,
               roommates: mergedRoommates,
+              ownerApplications: mergedOwnerApps,
               marketplaceItems: (cloudItems || []).filter((i) => !isTargetDeletedMarketplaceItem(i)),
               marketplaceLoadError: cloudItemsResult.error,
             };
           });
         } catch (err) {
-          console.warn('[useAppStore] Không thể tải tin cộng đồng:', err);
+          console.warn('[useAppStore] Không thể tải dữ liệu cloud:', err);
+          set({ roomLoadState: 'error' });
         }
       },
 
