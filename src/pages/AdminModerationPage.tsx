@@ -76,6 +76,7 @@ export const AdminModerationPage: React.FC = () => {
   const [ownerApps, setOwnerApps] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [adminMarketplaceItems, setAdminMarketplaceItems] = useState<any[]>([]);
+  const [roommatePosts, setRoommatePosts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Xem chi tiết phòng & checklist kiểm duyệt
@@ -128,6 +129,8 @@ export const AdminModerationPage: React.FC = () => {
         getAllMarketplaceItemsAdmin(),
       ]);
 
+      const { data: rm } = await supabase.from('roommate_posts').select('*').order('created_at', { ascending: false });
+      setRoommatePosts(rm || []);
       setBuildings(b);
       setOwnerApps(o);
       setReports(rep);
@@ -1083,8 +1086,17 @@ export const AdminModerationPage: React.FC = () => {
 
         {/* SECTION 2: HỒ SƠ CHỦ TRỌ */}
         {mainSection === 'roommates' && (
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 text-center text-sm text-gray-600">
-            Tin tìm bạn cùng phòng hiển thị công khai ngay khi đăng. Admin hạ bài qua Báo Cáo Vi Phạm khi có báo cáo.
+          <div className="space-y-3">
+            {roommatePosts.filter((r:any)=>r.status==='pending').length===0 && <div className="bg-white rounded-2xl border p-6 text-center text-sm text-gray-500">Không có tin tìm bạn nào chờ duyệt.</div>}
+            {roommatePosts.filter((r:any)=>r.status==='pending').map((r:any)=>(
+              <div key={r.id} className="bg-white rounded-2xl border p-4 flex items-center justify-between gap-4">
+                <div><div className="font-bold">{r.nickname || 'Người đăng'} - {r.district || ''}</div><div className="text-xs text-gray-500">{r.school || ''} - {Number(r.budget_per_person||0).toLocaleString('vi-VN')}đ/tháng</div><div className="text-sm mt-1">{r.self_intro || ''}</div></div>
+                <div className="flex gap-2 shrink-0">
+                  <Button variant="primary" size="sm" onClick={async()=>{await supabase.from('roommate_posts').update({status:'active'}).eq('id',r.id); showToast('Đã duyệt tin tìm bạn','Tin đã hiện công khai.','success'); fetchData();}}>Duyệt</Button>
+                  <Button variant="outline" size="sm" onClick={async()=>{await supabase.from('roommate_posts').update({status:'rejected'}).eq('id',r.id); showToast('Đã từ chối tin tìm bạn','','warning'); fetchData();}}>Từ chối</Button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
