@@ -5,10 +5,10 @@ import { logAdminAudit } from './admin';
 import { resolveDemoAlias } from '../demoAliases';
 
 export interface SubmitOwnerApplicationParams {
-  buildingName: string;
-  address: string;
-  district: string;
-  totalRooms: number;
+  buildingName?: string;
+  address?: string;
+  district?: string;
+  totalRooms?: number;
   cccdNumber: string;
   cccdImageUrl?: string;
   legalDocsNote?: string;
@@ -70,9 +70,9 @@ export async function submitOwnerApplicationApi(
     cccd: cccdNumber.trim(),
     cccd_number: cccdNumber.trim(),
     room_count: String(totalRooms || 1),
-    building_name: buildingName.trim(),
-    address: address.trim(),
-    district: district.trim(),
+    building_name: (buildingName || '').trim(),
+    address: (address || '').trim(),
+    district: (district || '').trim(),
     total_rooms: Number(totalRooms) || 1,
     cccd_image_url: cccdImageUrl || null,
     legal_docs_note: legalDocsNote ? legalDocsNote.trim() : null,

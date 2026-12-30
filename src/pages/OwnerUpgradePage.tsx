@@ -81,12 +81,6 @@ const OwnerRegistrationForm: React.FC = () => {
   const [bankAccountNumber, setBankAccountNumber] = useState<string>('');
   const [bankAccountName, setBankAccountName] = useState<string>('');
 
-  // 4. Thông tin cơ sở nhà trọ (Như form ban đầu)
-  const [buildingName, setBuildingName] = useState<string>('');
-  const [address, setAddress] = useState<string>('');
-  const [district, setDistrict] = useState<string>('');
-  const [totalRooms, setTotalRooms] = useState<number>(0);
-  const [legalDocsNote, setLegalDocsNote] = useState<string>('');
 
   const [agreementChecked, setAgreementChecked] = useState<boolean>(false);
   const [showTermsModal, setShowTermsModal] = useState<boolean>(false);
@@ -117,11 +111,6 @@ const OwnerRegistrationForm: React.FC = () => {
       if (existingApp.bankName) setBankName(existingApp.bankName);
       if (existingApp.bankAccountNumber) setBankAccountNumber(existingApp.bankAccountNumber);
       if (existingApp.bankAccountName) setBankAccountName(existingApp.bankAccountName);
-      if (existingApp.buildingName) setBuildingName(existingApp.buildingName);
-      if (existingApp.address) setAddress(existingApp.address);
-      if (existingApp.district) setDistrict(existingApp.district);
-      if (existingApp.totalRooms) setTotalRooms(existingApp.totalRooms);
-      if (existingApp.legalDocsNote) setLegalDocsNote(existingApp.legalDocsNote);
     } else if (currentUser) {
       if (currentUser.name && !fullName) setFullName(currentUser.name);
       if (currentUser.email && !email) setEmail(currentUser.email);
@@ -263,10 +252,6 @@ const OwnerRegistrationForm: React.FC = () => {
       showToast('Vui lòng điền thông tin tài khoản nhận tiền', '', 'error');
       return;
     }
-    if (!buildingName.trim() || !address.trim() || !district || !Number.isInteger(totalRooms) || totalRooms < 1) {
-      showToast('Vui lòng nhập tên tòa nhà và địa chỉ cơ sở', '', 'error');
-      return;
-    }
     if (!agreementChecked) {
       showToast('Vui lòng cam kết thông tin khai báo là chính xác', '', 'error');
       return;
@@ -293,23 +278,13 @@ const OwnerRegistrationForm: React.FC = () => {
         bankName,
         bankAccountNumber,
         bankAccountName,
-        buildingName,
-        address,
-        district,
-        totalRooms: Number(totalRooms) || 1,
-        legalDocsNote,
       });
 
       // 2. Gửi hồ sơ lên Supabase Cloud
       const result = await submitOwnerApplicationApi({
         user: currentUser,
-        buildingName,
-        address,
-        district,
-        totalRooms: Number(totalRooms) || 1,
         cccdNumber: taxOrCccdNumber,
         cccdImageUrl: cccdFront || undefined,
-        legalDocsNote,
       });
 
       if (!result.success) {
@@ -725,104 +700,14 @@ const OwnerRegistrationForm: React.FC = () => {
         </div>
 
         {/* ============================================================ */}
-        {/* 4. THÔNG TIN KHAI BÁO CƠ SỞ NHÀ TRỌ (NHƯ ẢNH) */}
-        {/* ============================================================ */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-md space-y-6">
-          <div className="border-b border-gray-100 pb-4">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-[#006d37] font-black text-xs flex items-center justify-center">
-                4
-              </span>
-              <h2 className="text-base sm:text-lg font-bold text-gray-900">
-                Thông Tin Khai Báo Cơ Sở Nhà Trọ
-              </h2>
-            </div>
-            <p className="text-xs text-gray-500 mt-1 pl-9">
-              Vui lòng cung cấp thông tin chính xác để Ban Quản Trị thẩm định nhanh chóng
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <Input
-              label="Tên tòa nhà / Khu nhà trọ của bạn"
-              required
-              value={buildingName}
-              onChange={(e) => setBuildingName(e.target.value)}
-              placeholder="Nhập tên cơ sở"
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Địa chỉ chi tiết (Số nhà, Tên đường)"
-                required
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Nhập địa chỉ cơ sở"
-              />
-              <div className="space-y-1.5 text-left">
-                <label className="block text-xs font-bold text-gray-700">Khu vực / Quận</label>
-                <select
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-xs font-semibold focus:ring-2 focus:ring-[#006d37]"
-                >
-                  <option value="" disabled>Chọn quận</option>
-                  <option value="Quận Cầu Giấy">Quận Cầu Giấy</option>
-                  <option value="Quận Đống Đa">Quận Đống Đa</option>
-                  <option value="Quận Hai Bà Trưng">Quận Hai Bà Trưng</option>
-                  <option value="Quận Thanh Xuân">Quận Thanh Xuân</option>
-                  <option value="Quận Nam Từ Liêm">Quận Nam Từ Liêm</option>
-                  <option value="Quận Bắc Từ Liêm">Quận Bắc Từ Liêm</option>
-                  <option value="Quận Hà Đông">Quận Hà Đông</option>
-                  <option value="Quận Ba Đình">Quận Ba Đình</option>
-                  <option value="Quận Hoàng Mai">Quận Hoàng Mai</option>
-                  <option value="Quận Tây Hồ">Quận Tây Hồ</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Số Căn cước công dân (CCCD) người đại diện"
-                required
-                value={taxOrCccdNumber}
-                onChange={(e) => setTaxOrCccdNumber(e.target.value)}
-                placeholder="Nhập số CCCD"
-              />
-              <Input
-                label="Tổng số lượng phòng đang vận hành"
-                type="number"
-                required
-                value={totalRooms || ''}
-                onChange={(e) => setTotalRooms(Number(e.target.value))}
-                placeholder="Nhập số phòng"
-              />
-            </div>
-
-            <div className="space-y-1.5 text-left">
-              <label className="block text-xs font-bold text-gray-700">
-                Ghi chú về giấy tờ pháp lý / PCCC (Tùy chọn)
-              </label>
-              <textarea
-                rows={3}
-                value={legalDocsNote}
-                onChange={(e) => setLegalDocsNote(e.target.value)}
-                placeholder="Nhập ghi chú về giấy tờ pháp lý"
-                className="w-full rounded-xl border border-gray-300 p-3 text-xs focus:ring-2 focus:ring-[#006d37]"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ============================================================ */}
-        {/* 5. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN SỬ DỤNG DÀNH CHO CHỦ TRỌ */}
+        {/* 4. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN SỬ DỤNG DÀNH CHO CHỦ TRỌ */}
         {/* ============================================================ */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-md space-y-6">
           <div className="border-b border-gray-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-xl bg-emerald-100 text-[#006d37] font-black text-xs flex items-center justify-center">
-                  5
+                  4
                 </span>
                 <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
                   <Scale className="w-5 h-5 text-[#006d37]" />
