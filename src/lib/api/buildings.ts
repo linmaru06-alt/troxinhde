@@ -66,32 +66,80 @@ export async function createBuilding(buildingData: {
     return { id: `building_${Date.now()}`, ...buildingData };
   }
 
-  const { data, error } = await supabase
-    .from('buildings')
-    .insert({
-      ...buildingData,
-      city: buildingData.city || 'Hà Nội',
-      amenities: buildingData.amenities || [],
-      status: 'pending',
-      moderation_status: 'pending',
-    })
-    .select()
-    .single();
+  // DB production hiện chưa có buildings.moderation_status (cột này đang thuộc
+  // bảng rooms), nên không để một cột kiểm duyệt tùy chọn chặn việc đăng phòng.
+  // Thử payload đầy đủ trước; nếu PostgREST báo thiếu cột thì bỏ đúng cột đó
+  // và thử lại. SQL 070 bổ sung cột để khôi phục kiểm duyệt tòa nhà đầy đủ.
+  const payload: Record<string, unknown> = {
+    ...buildingData,
+    city: buildingData.city || 'Hà Nội',
+    amenities: buildingData.amenities || [],
+    status: 'pending',
+    moderation_status: 'pending',
+  };
+  const requiredColumns = new Set(['owner_id', 'name', 'address', 'district']);
 
-  if (error) throw error;
-  return data;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { data, error } = await supabase
+      .from('buildings')
+      .insert(payload)
+      .select()
+      .single();
+
+    if (!error) return data;
+
+    const message = error.message || '';
+    const missingColumn =
+      message.match(/Could not find the '([^']+)' column/i)?.[1] ||
+      message.match(/column "([^"]+)" .* does not exist/i)?.[1];
+
+    if (missingColumn && missingColumn in payload && !requiredColumns.has(missingColumn)) {
+      delete payload[missingColumn];
+      continue;
+    }
+
+    // Một số schema cũ chỉ cho buildings.status là active/inactive.
+    if (/buildings_status_check|violates check constraint/i.test(message) && payload.status === 'pending') {
+      payload.status = 'active';
+      continue;
+    }
+
+    throw error;
+  }
+
+  throw new Error('Không thể tạo hồ sơ tòa nhà sau khi đã thử các cột tương thích với cơ sở dữ liệu.');
 }
 
 export async function updateBuilding(id: string, updates: Record<string, any>) {
   if (!isSupabaseConfigured) return updates;
 
-  const { data, error } = await supabase
-    .from('buildings')
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single();
+  const payload: Record<string, unknown> = {
+    ...updates,
+    updated_at: new Date().toISOString(),
+  };
 
-  if (error) throw error;
-  return data;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { data, error } = await supabase
+      .from('buildings')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (!error) return data;
+
+    const message = error.message || '';
+    const missingColumn =
+      message.match(/Could not find the '([^']+)' column/i)?.[1] ||
+      message.match(/column "([^"]+)" .* does not exist/i)?.[1];
+
+    if (missingColumn && missingColumn in payload) {
+      delete payload[missingColumn];
+      continue;
+    }
+
+    throw error;
+  }
+
+  throw new Error('Không thể cập nhật tòa nhà sau khi đã thử các cột tương thích với cơ sở dữ liệu.');
 }

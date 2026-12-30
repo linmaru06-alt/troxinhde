@@ -53,6 +53,11 @@ assert(createRoomPageContent.includes('label="Địa chỉ cụ thể của phò
 assert(createRoomPageContent.includes('const matchedBuilding ='), 'Phòng mới tái dùng tòa nhà trùng địa chỉ ở phía sau');
 assert(!createRoomPageContent.includes('Vui lòng chọn tòa nhà của bạn trước khi lưu phòng.'), 'Lưu phòng không còn bắt chọn tòa nhà');
 
+const buildingsApiContent = readFileSync(join(projectRoot, 'src', 'lib', 'api', 'buildings.ts'), 'utf8');
+assert(buildingsApiContent.includes("Could not find the '([^']+)' column"), 'Tạo tòa nhà tự bỏ cột DB chưa có như moderation_status rồi thử lại');
+assert(buildingsApiContent.includes("payload.status = 'active'"), 'Tạo tòa nhà tương thích schema cũ chỉ cho status active/inactive');
+assert(existsSync(join(projectRoot, 'docs', 'sql', '070.sql')), 'Có SQL 070 bổ sung buildings.moderation_status');
+
 // Test 4: Marketplace DB Fields & Creation (src/lib/marketplaceStatus.ts & api/marketplace.ts)
 console.log('\n4. Kiểm tra Chợ Đồ Cũ (src/lib/marketplaceStatus.ts & api/marketplace.ts)');
 const mpStatusPath = join(projectRoot, 'src', 'lib', 'marketplaceStatus.ts');
