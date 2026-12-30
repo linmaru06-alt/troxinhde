@@ -76,29 +76,26 @@ export const OwnerBuildingListPage: React.FC = () => {
       const userApp = ownerApplications.find(
         (a) => a.userId === currentUser.id || a.userId === 'user_renter_1'
       );
-      if (userApp && userApp.buildingName) {
+      if (userApp && userApp.buildingName && userApp.address && userApp.district && userApp.totalRooms) {
         addBuilding({
           ownerId: currentUser.id,
           ownerName: userApp.fullName || userApp.userName || currentUser.name || 'Chủ Trọ',
-          ownerPhone: userApp.userPhone || currentUser.phone || '0987654321',
+          ownerPhone: userApp.userPhone || currentUser.phone || '',
           ownerAvatar: currentUser.avatarUrl || '/images/user-avatar.jpg',
           name: userApp.buildingName,
-          address: userApp.address || 'Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng',
-          district: userApp.district || 'Quận Cầu Giấy',
+          address: userApp.address || '',
+          district: userApp.district || '',
           city: 'Hà Nội',
-          totalRooms: userApp.totalRooms || 12,
-          availableRooms: userApp.totalRooms || 12,
-          amenities: ['Wifi tốc độ cao', 'Bảo vệ 24/7', 'Khóa vân tay', 'Thang máy', 'Nhà để xe rộng', 'Camera an ninh'],
-          images: [
-            'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80',
-          ],
+          totalRooms: userApp.totalRooms,
+          availableRooms: userApp.totalRooms,
+          amenities: [],
+          images: [],
           verifiedBadge: true,
-          rating: 5.0,
+          rating: 0,
           reviewCount: 0,
-          description: userApp.legalDocsNote || 'Tòa nhà quản lý chính chủ trên Trọ Xinh.',
-          geo: { lat: 21.0333, lng: 105.7937 },
-          nearbyUniversities: [{ name: 'ĐH Quốc Gia Hà Nội', distanceKm: 0.5 }],
+          description: '',
+          geo: { lat: 0, lng: 0 },
+          nearbyUniversities: [],
         });
       }
     }

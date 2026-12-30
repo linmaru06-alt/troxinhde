@@ -226,7 +226,7 @@ export const MarketplaceListPage: React.FC = () => {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false);
 
   // Create Item Modal State & Draft Management
-  const DRAFT_KEY = 'troxinh_draft_marketplace';
+  const DRAFT_KEY = `troxinh_market_v2:${currentUser?.id}`;
   const getInitialMarketDraft = () => {
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
@@ -236,52 +236,27 @@ export const MarketplaceListPage: React.FC = () => {
     }
     return null;
   };
-  const initialMarketDraft = getInitialMarketDraft();
+
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [hasDraftRestored, setHasDraftRestored] = useState<boolean>(Boolean(initialMarketDraft));
+  const [hasDraftRestored, setHasDraftRestored] = useState<boolean>(false);
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const [title, setTitle] = useState<string>(initialMarketDraft?.title || '');
-  const [price, setPrice] = useState<number>(initialMarketDraft?.price ?? 150000);
-  const [pricingType, setPricingType] = useState<'Giá rẻ' | 'Miễn phí'>(initialMarketDraft?.pricingType || 'Giá rẻ');
-  const [category, setCategory] = useState<'Nội thất' | 'Đồ điện tử' | 'Sách vở' | 'Đồ gia dụng'>(
-    initialMarketDraft?.category || 'Nội thất'
-  );
-  const [condition, setCondition] = useState<MarketplaceConditionCode>(
-    (initialMarketDraft?.condition && normalizeCondition(initialMarketDraft.condition)) || 'con_tot'
-  );
-  const [location, setLocation] = useState<string>(
-    initialMarketDraft?.location || 'Số 18 Ngõ 165 Cầu Giấy, Hà Nội'
-  );
-  const [district, setDistrict] = useState<string>(initialMarketDraft?.district || 'Quận Cầu Giấy');
-  const [description, setDescription] = useState<string>(initialMarketDraft?.description || '');
-  const [images, setImages] = useState<string[]>(initialMarketDraft?.images || []);
-  const [deliveryMethods, setDeliveryMethods] = useState<MarketplaceDeliveryMethodCode[]>(() => {
-    if (Array.isArray(initialMarketDraft?.deliveryMethods) && initialMarketDraft.deliveryMethods.length > 0) {
-      return initialMarketDraft.deliveryMethods
-        .map((m: string) => {
-          if (m === 'tai_truong' || m === 'giao_tan_noi' || m === 'tu_den_lay') return m as MarketplaceDeliveryMethodCode;
-          if (m === 'Gặp tại trường/KTX') return 'tai_truong';
-          if (m === 'Giao tận nơi') return 'giao_tan_noi';
-          if (m === 'Tự đến lấy') return 'tu_den_lay';
-          return null;
-        })
-        .filter((m: string | null): m is MarketplaceDeliveryMethodCode => m !== null);
-    }
-    return ['tai_truong'];
-  });
+  const [title, setTitle] = useState<string>('');
+  const [price, setPrice] = useState<number>(0);
+  const [pricingType, setPricingType] = useState<'Giá rẻ' | 'Miễn phí'>('Giá rẻ');
+  const [category, setCategory] = useState<'Nội thất' | 'Đồ điện tử' | 'Sách vở' | 'Đồ gia dụng'>('Nội thất');
+  const [condition, setCondition] = useState<MarketplaceConditionCode>('con_tot');
+  const [location, setLocation] = useState<string>('');
+  const [district, setDistrict] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [images, setImages] = useState<string[]>([]);
+  const [deliveryMethods, setDeliveryMethods] = useState<MarketplaceDeliveryMethodCode[]>(['tai_truong']);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const [isNegotiable, setIsNegotiable] = useState<boolean>(
-    Boolean(initialMarketDraft?.isNegotiable)
-  );
-  const [isRoomTransfer, setIsRoomTransfer] = useState<boolean>(
-    Boolean(initialMarketDraft?.isRoomTransfer)
-  );
-  const [selectedRoomId, setSelectedRoomId] = useState<string>(
-    initialMarketDraft?.roomId || ''
-  );
+  const [isNegotiable, setIsNegotiable] = useState<boolean>(false);
+  const [isRoomTransfer, setIsRoomTransfer] = useState<boolean>(false);
+  const [selectedRoomId, setSelectedRoomId] = useState<string>('');
 
   // Resubmit / Edit Modal State (Nhận lý do từ chối và sửa gửi lại)
   const [resubmitModalOpen, setResubmitModalOpen] = useState<boolean>(false);
@@ -323,7 +298,7 @@ export const MarketplaceListPage: React.FC = () => {
 
   // Auto-save draft when fields change
   useEffect(() => {
-    if (isModalOpen) {
+    if (isModalOpen && (title || description || price || images.length || (location && !isRoomTransfer))) {
       const draftData = {
         title,
         price,
@@ -336,6 +311,8 @@ export const MarketplaceListPage: React.FC = () => {
         images,
         deliveryMethods,
         isNegotiable,
+        isRoomTransfer,
+        roomId: selectedRoomId,
         savedAt: new Date().toISOString(),
       };
       try {
@@ -344,7 +321,7 @@ export const MarketplaceListPage: React.FC = () => {
         console.warn(e);
       }
     }
-  }, [title, price, pricingType, category, condition, location, district, description, images, deliveryMethods, isNegotiable, isModalOpen]);
+  }, [title, price, pricingType, category, condition, location, district, description, images, deliveryMethods, isNegotiable, isModalOpen, isRoomTransfer, selectedRoomId, DRAFT_KEY]);
 
   const handleSaveMarketDraft = () => {
     const draftData = {
@@ -359,6 +336,8 @@ export const MarketplaceListPage: React.FC = () => {
       images,
       deliveryMethods,
       isNegotiable,
+      isRoomTransfer,
+      roomId: selectedRoomId,
       savedAt: new Date().toISOString(),
     };
     try {
@@ -369,19 +348,31 @@ export const MarketplaceListPage: React.FC = () => {
     }
   };
 
+  const populatePost = (restore: boolean) => {
+    const saved = restore && getInitialMarketDraft();
+    const draft = saved && window.confirm('Khôi phục bản nháp đăng đồ đã lưu?') ? saved : null;
+    setHasDraftRestored(Boolean(draft));
+    setTitle(draft?.title || '');
+    setPrice(draft?.price ?? 0);
+    setPricingType(draft?.pricingType || 'Giá rẻ');
+    setCategory(draft?.category || 'Nội thất');
+    setCondition(normalizeCondition(draft?.condition || 'con_tot') || 'con_tot');
+    setDescription(draft?.description || '');
+    setLocation(draft?.location || '');
+    setDistrict(draft?.district || '');
+    setImages(draft?.images || []);
+    setDeliveryMethods(draft?.deliveryMethods || ['tai_truong']);
+    setIsNegotiable(Boolean(draft?.isNegotiable));
+    setIsRoomTransfer(Boolean(draft?.isRoomTransfer));
+    setSelectedRoomId(draft?.roomId || '');
+    setSubmitError(null);
+    setDeliveryError(null);
+  };
+
   const handleClearMarketDraft = () => {
     try {
       localStorage.removeItem(DRAFT_KEY);
-      setTitle('');
-      setPrice(150000);
-      setPricingType('Giá rẻ');
-      setCategory('Nội thất');
-      setCondition('con_tot');
-      setDescription('');
-      setImages([]);
-      setDeliveryMethods(['tai_truong']);
-      setIsNegotiable(false);
-      setHasDraftRestored(false);
+      populatePost(false);
       showToast('Đã xóa bản nháp', 'Form đăng đồ đã được làm mới', 'info');
     } catch (e) {
       console.warn(e);
@@ -392,16 +383,16 @@ export const MarketplaceListPage: React.FC = () => {
     id: 'preview_item',
     userId: currentUser?.id || 'user_1',
     userName: currentUser?.name || 'Người dùng Trọ Xinh',
-    userPhone: currentUser?.phone || '0987654321',
+    userPhone: currentUser?.phone || '',
     userAvatar: currentUser?.avatarUrl || '/images/user-avatar.webp',
     name: title || 'Tên món đồ thanh lý...',
     price: pricingType === 'Miễn phí' ? 0 : Number(price),
     pricingType,
     category,
     condition,
-    location: location || 'Hà Nội',
-    district: district || 'Quận Cầu Giấy',
-    images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=800'],
+    location,
+    district,
+    images,
     description: description || 'Chưa có mô tả chi tiết.',
     status: 'Còn hàng',
     createdAt: new Date().toISOString(),
@@ -585,13 +576,14 @@ export const MarketplaceListPage: React.FC = () => {
       navigate('/dang-nhap?returnUrl=' + encodeURIComponent(returnParam));
       return;
     }
+    populatePost(!validRoomId);
     if (validRoomId) {
       setSelectedRoomId(validRoomId);
       setIsRoomTransfer(true);
       const matchedRoom = (rooms || []).find((r) => r.id === validRoomId);
       if (matchedRoom) {
-        setLocation(matchedRoom.address || location);
-        setDistrict(matchedRoom.district || district);
+        setLocation(matchedRoom.address || '');
+        setDistrict(matchedRoom.district || '');
       }
     }
     setIsModalOpen(true);
@@ -1580,7 +1572,11 @@ export const MarketplaceListPage: React.FC = () => {
             <Input
               label="Địa chỉ lấy đồ"
               value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              onChange={(e) => {
+                const text = e.target.value;
+                setLocation(text);
+                setDistrict(DISTRICTS.find(d => text.toLowerCase().includes(d.toLowerCase().replace(/^quận /, ''))) || '');
+              }}
               placeholder="Quận Cầu Giấy, Hà Nội"
             />
           </div>

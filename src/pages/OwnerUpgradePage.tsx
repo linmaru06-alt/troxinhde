@@ -46,54 +46,52 @@ const VIETNAM_BANKS = [
 ];
 
 export const OwnerUpgradePage: React.FC = () => {
+  const id = useAppStore(state => state.currentUser?.id);
+  return <OwnerRegistrationForm key={id} />;
+};
+
+const OwnerRegistrationForm: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser, ownerApplications, submitOwnerApplication, showToast } = useAppStore();
 
   const existingApp = ownerApplications.find(
-    (a) => a.userId === currentUser?.id || (currentUser?.id && a.id === `app_${currentUser.id}`)
+    (a) => currentUser?.id && a.userId === currentUser.id &&
+      (a.status === 'needs_info' || a.status === 'rejected')
   );
 
   // 1. Thông tin cá nhân / Tổ chức cho thuê
   const [orgType, setOrgType] = useState<'personal' | 'business'>('personal');
   const [fullName, setFullName] = useState<string>(currentUser?.name || '');
-  const [taxOrCccdNumber, setTaxOrCccdNumber] = useState<string>('079098001234');
-  const [cccdIssueDate, setCccdIssueDate] = useState<string>('2021-08-15');
-  const [cccdIssuePlace, setCccdIssuePlace] = useState<string>('Cục Cảnh sát QLHC về TTXH');
-  const [phone, setPhone] = useState<string>(currentUser?.phone || '0987654321');
-  const [permanentAddress, setPermanentAddress] = useState<string>('Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng, Q. Cầu Giấy, Hà Nội');
+  const [taxOrCccdNumber, setTaxOrCccdNumber] = useState<string>('');
+  const [cccdIssueDate, setCccdIssueDate] = useState<string>('');
+  const [cccdIssuePlace, setCccdIssuePlace] = useState<string>('');
+  const [phone, setPhone] = useState<string>(currentUser?.phone || '');
+  const [permanentAddress, setPermanentAddress] = useState<string>('');
   const [email, setEmail] = useState<string>(currentUser?.email || '');
 
   // Phone OTP Verification State
   const [isOtpSent, setIsOtpSent] = useState<boolean>(false);
   const [otpCode, setOtpCode] = useState<string>('');
-  const [isPhoneVerified, setIsPhoneVerified] = useState<boolean>(true); // Pre-verified if logged in
+  const [isPhoneVerified, setIsPhoneVerified] = useState<boolean>(Boolean(currentUser?.phone && currentUser.phoneVerified));
   const [otpCountdown, setOtpCountdown] = useState<number>(0);
 
   // 2. Thông tin xác thực tài khoản (KYC)
-  const [cccdFront, setCccdFront] = useState<string | null>(
-    'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80'
-  );
-  const [cccdBack, setCccdBack] = useState<string | null>(
-    'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80'
-  );
-  const [portraitWithCccd, setPortraitWithCccd] = useState<string | null>(
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80'
-  );
+  const [cccdFront, setCccdFront] = useState<string | null>(null);
+  const [cccdBack, setCccdBack] = useState<string | null>(null);
+  const [portraitWithCccd, setPortraitWithCccd] = useState<string | null>(null);
   const [businessDoc, setBusinessDoc] = useState<string | null>(null);
 
   // 3. Thông tin tài khoản nhận tiền (Thanh toán)
-  const [bankName, setBankName] = useState<string>('Vietcombank (Ngoại Thương Việt Nam)');
-  const [bankAccountNumber, setBankAccountNumber] = useState<string>('0011004328999');
+  const [bankName, setBankName] = useState<string>('');
+  const [bankAccountNumber, setBankAccountNumber] = useState<string>('');
   const [bankAccountName, setBankAccountName] = useState<string>('');
 
   // 4. Thông tin cơ sở nhà trọ (Như form ban đầu)
-  const [buildingName, setBuildingName] = useState<string>('Nhà Trọ Sinh Viên Xanh');
-  const [address, setAddress] = useState<string>('Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng');
-  const [district, setDistrict] = useState<string>('Quận Cầu Giấy');
-  const [totalRooms, setTotalRooms] = useState<number>(12);
-  const [legalDocsNote, setLegalDocsNote] = useState<string>(
-    'Đã có giấy phép đăng ký kinh doanh và đạt thẩm duyệt PCCC năm 2025.'
-  );
+  const [buildingName, setBuildingName] = useState<string>('');
+  const [address, setAddress] = useState<string>('');
+  const [district, setDistrict] = useState<string>('');
+  const [totalRooms, setTotalRooms] = useState<number>(0);
+  const [legalDocsNote, setLegalDocsNote] = useState<string>('');
 
   const [agreementChecked, setAgreementChecked] = useState<boolean>(false);
   const [showTermsModal, setShowTermsModal] = useState<boolean>(false);
@@ -102,7 +100,7 @@ export const OwnerUpgradePage: React.FC = () => {
 
   // Auto-sync bank account name to UpperCase ASCII from full name
   useEffect(() => {
-    if (fullName) {
+    if (!existingApp?.bankAccountName) {
       const normalized = fullName
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -118,18 +116,9 @@ export const OwnerUpgradePage: React.FC = () => {
     if (existingApp) {
       if (existingApp.fullName) setFullName(existingApp.fullName);
       if (existingApp.organizationType) setOrgType(existingApp.organizationType);
-      if (existingApp.taxOrCccdNumber || existingApp.cccdNumber)
-        setTaxOrCccdNumber(existingApp.taxOrCccdNumber || existingApp.cccdNumber);
-      if (existingApp.cccdIssueDate) setCccdIssueDate(existingApp.cccdIssueDate);
-      if (existingApp.cccdIssuePlace) setCccdIssuePlace(existingApp.cccdIssuePlace);
-      if (existingApp.userPhone) setPhone(existingApp.userPhone);
+      if (!currentUser?.phone && existingApp.userPhone) setPhone(existingApp.userPhone);
       if (existingApp.permanentAddress) setPermanentAddress(existingApp.permanentAddress);
       if (existingApp.userEmail) setEmail(existingApp.userEmail);
-      if (existingApp.cccdFrontUrl || existingApp.cccdImageUrl)
-        setCccdFront(existingApp.cccdFrontUrl || existingApp.cccdImageUrl || null);
-      if (existingApp.cccdBackUrl) setCccdBack(existingApp.cccdBackUrl || null);
-      if (existingApp.portraitWithCccdUrl) setPortraitWithCccd(existingApp.portraitWithCccdUrl || null);
-      if (existingApp.businessDocUrl) setBusinessDoc(existingApp.businessDocUrl || null);
       if (existingApp.bankName) setBankName(existingApp.bankName);
       if (existingApp.bankAccountNumber) setBankAccountNumber(existingApp.bankAccountNumber);
       if (existingApp.bankAccountName) setBankAccountName(existingApp.bankAccountName);
@@ -306,11 +295,11 @@ export const OwnerUpgradePage: React.FC = () => {
       showToast('Vui lòng tải lên ảnh mặt trước và mặt sau CCCD', '', 'error');
       return;
     }
-    if (!bankAccountNumber.trim() || !bankAccountName.trim()) {
+    if (!bankName || !bankAccountNumber.trim() || !bankAccountName.trim()) {
       showToast('Vui lòng điền thông tin tài khoản nhận tiền', '', 'error');
       return;
     }
-    if (!buildingName.trim() || !address.trim()) {
+    if (!buildingName.trim() || !address.trim() || !district || !Number.isInteger(totalRooms) || totalRooms < 1) {
       showToast('Vui lòng nhập tên tòa nhà và địa chỉ cơ sở', '', 'error');
       return;
     }
@@ -494,7 +483,7 @@ export const OwnerUpgradePage: React.FC = () => {
               required
               value={taxOrCccdNumber}
               onChange={(e) => setTaxOrCccdNumber(e.target.value)}
-              placeholder="079098001234"
+              placeholder="Nhập số CCCD"
             />
           </div>
 
@@ -511,7 +500,7 @@ export const OwnerUpgradePage: React.FC = () => {
               required
               value={cccdIssuePlace}
               onChange={(e) => setCccdIssuePlace(e.target.value)}
-              placeholder="Ví dụ: Cục Cảnh sát QLHC về TTXH"
+              placeholder="Nhập nơi cấp"
             />
           </div>
 
@@ -541,7 +530,7 @@ export const OwnerUpgradePage: React.FC = () => {
                   setPhone(e.target.value);
                   setIsPhoneVerified(false);
                 }}
-                placeholder="0987654321"
+                placeholder="Nhập số điện thoại"
                 className="flex-1 bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-mono font-medium focus:ring-2 focus:ring-[#006d37]"
               />
               <Button
@@ -590,7 +579,7 @@ export const OwnerUpgradePage: React.FC = () => {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="chutro@gmail.com"
+              placeholder="Nhập email"
             />
           </div>
         </div>
@@ -782,6 +771,7 @@ export const OwnerUpgradePage: React.FC = () => {
                 onChange={(e) => setBankName(e.target.value)}
                 className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-xs font-semibold focus:ring-2 focus:ring-[#006d37]"
               >
+                <option value="" disabled>Chọn ngân hàng</option>
                 {VIETNAM_BANKS.map((b) => (
                   <option key={b.id} value={b.name}>
                     {b.name}
@@ -795,7 +785,7 @@ export const OwnerUpgradePage: React.FC = () => {
               required
               value={bankAccountNumber}
               onChange={(e) => setBankAccountNumber(e.target.value)}
-              placeholder="Ví dụ: 0011004328999"
+              placeholder="Nhập số tài khoản"
             />
 
             <div className="space-y-1.5 text-left">
@@ -846,7 +836,7 @@ export const OwnerUpgradePage: React.FC = () => {
               required
               value={buildingName}
               onChange={(e) => setBuildingName(e.target.value)}
-              placeholder="Nhà Trọ Sinh Viên Xanh"
+              placeholder="Nhập tên cơ sở"
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -855,7 +845,7 @@ export const OwnerUpgradePage: React.FC = () => {
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng"
+                placeholder="Nhập địa chỉ cơ sở"
               />
               <div className="space-y-1.5 text-left">
                 <label className="block text-xs font-bold text-gray-700">Khu vực / Quận</label>
@@ -864,6 +854,7 @@ export const OwnerUpgradePage: React.FC = () => {
                   onChange={(e) => setDistrict(e.target.value)}
                   className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-xs font-semibold focus:ring-2 focus:ring-[#006d37]"
                 >
+                  <option value="" disabled>Chọn quận</option>
                   <option value="Quận Cầu Giấy">Quận Cầu Giấy</option>
                   <option value="Quận Đống Đa">Quận Đống Đa</option>
                   <option value="Quận Hai Bà Trưng">Quận Hai Bà Trưng</option>
@@ -884,15 +875,15 @@ export const OwnerUpgradePage: React.FC = () => {
                 required
                 value={taxOrCccdNumber}
                 onChange={(e) => setTaxOrCccdNumber(e.target.value)}
-                placeholder="079098001234"
+                placeholder="Nhập số CCCD"
               />
               <Input
                 label="Tổng số lượng phòng đang vận hành"
                 type="number"
                 required
-                value={totalRooms}
+                value={totalRooms || ''}
                 onChange={(e) => setTotalRooms(Number(e.target.value))}
-                placeholder="12"
+                placeholder="Nhập số phòng"
               />
             </div>
 
@@ -904,7 +895,7 @@ export const OwnerUpgradePage: React.FC = () => {
                 rows={3}
                 value={legalDocsNote}
                 onChange={(e) => setLegalDocsNote(e.target.value)}
-                placeholder="Đã có giấy phép đăng ký kinh doanh và đạt thẩm duyệt PCCC năm 2025."
+                placeholder="Nhập ghi chú về giấy tờ pháp lý"
                 className="w-full rounded-xl border border-gray-300 p-3 text-xs focus:ring-2 focus:ring-[#006d37]"
               />
             </div>

@@ -48,14 +48,14 @@ export const ParkingManagementModal: React.FC<ParkingManagementModalProps> = ({
   const [isAdding, setIsAdding] = useState(false);
 
   // Form states
-  const [roomNumber, setRoomNumber] = useState('P.302');
+  const [roomNumber, setRoomNumber] = useState('');
   const [tenantName, setTenantName] = useState('');
   const [tenantPhone, setTenantPhone] = useState('');
   const [vehicleType, setVehicleType] = useState<VehicleType>('motorbike');
   const [licensePlate, setLicensePlate] = useState('');
   const [vehicleBrand, setVehicleBrand] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
-  const [monthlyFee, setMonthlyFee] = useState<number>(100000);
+  const [monthlyFee, setMonthlyFee] = useState<number>(VEHICLE_TYPE_META.motorbike.defaultFee);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -195,7 +195,7 @@ export const ParkingManagementModal: React.FC<ParkingManagementModalProps> = ({
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => setIsAdding(true)}
+                  onClick={() => { setRoomNumber(''); setTenantName(''); setTenantPhone(''); setLicensePlate(''); setVehicleBrand(''); setVehicleColor(''); setIsAdding(true); }}
                   leftIcon={<Plus className="w-4 h-4" />}
                 >
                   Đăng Ký Vé Xe

@@ -34,10 +34,8 @@ export const BookingPage: React.FC = () => {
   const room = roomId ? rooms.find((r) => r.id === roomId) : null;
 
   const now = useVisitClock();
-  const [date, setDate] = useState<string>(
-    vietnamDay(Date.now() + 86400000)
-  );
-  const [selectedSlot, setSelectedSlot] = useState<string>('09:30 - 10:30 (Sáng)');
+  const [date, setDate] = useState<string>('');
+  const [selectedSlot, setSelectedSlot] = useState<string>('');
   const [name, setName] = useState<string>(currentUser?.name || '');
   const [phone, setPhone] = useState<string>(currentUser?.phone || '');
   const [note, setNote] = useState<string>('');
@@ -434,7 +432,7 @@ export const BookingPage: React.FC = () => {
       return;
     }
 
-    if (!futureVisit(date, selectedSlot)) {
+    if (!date || !selectedSlot || !futureVisit(date, selectedSlot)) {
       showToast('Vui lòng chọn giờ hẹn trong tương lai', '', 'warning');
       return;
     }
@@ -610,7 +608,7 @@ export const BookingPage: React.FC = () => {
                   required
                   value={date}
                   min={vietnamDay(now)}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => { setDate(e.target.value); setSelectedSlot(''); }}
                   className="w-full rounded-2xl border border-gray-300 p-3 text-xs font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#00a854] bg-gray-50"
                 />
               </div>
@@ -630,17 +628,17 @@ export const BookingPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {timeSlots.map((slot) => {
                     const fullLabel = `${slot.label} (${slot.period})`;
-                    const past = !futureVisit(date, fullLabel, now);
-                    const isOccupied = past || occupiedSlots.some(
+                    const past = Boolean(date) && !futureVisit(date, fullLabel, now);
+                    const isOccupied = Boolean(date) && (past || occupiedSlots.some(
                       (s) => s.includes(slot.label) || (slot.label && s.startsWith(slot.label))
-                    );
+                    ));
                     const isSelected = selectedSlot === fullLabel;
 
                     return (
                       <button
                         key={slot.label}
                         type="button"
-                        disabled={isOccupied}
+                        disabled={!date || isOccupied}
                         onClick={() => !isOccupied && setSelectedSlot(fullLabel)}
                         className={`p-2.5 text-xs rounded-2xl border font-bold transition-all duration-150 ease-out will-change-transform text-left flex flex-col justify-between ${
                           isOccupied
@@ -721,7 +719,7 @@ export const BookingPage: React.FC = () => {
               {/* Submit button */}
               <button
                 type="submit"
-                disabled={isLoading || isLoadingSlots || !futureVisit(date, selectedSlot, now)}
+                disabled={isLoading || isLoadingSlots || !date || !selectedSlot || !futureVisit(date, selectedSlot, now)}
                 className="w-full py-3.5 bg-[#00a854] hover:bg-[#008f47] text-white font-black rounded-2xl text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 {isLoading ? 'Đang gửi yêu cầu...' : 'XÁC NHẬN ĐẶT LỊCH XEM PHÒNG'}

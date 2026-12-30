@@ -42,13 +42,13 @@ export const ZnsNotificationModal: React.FC<ZnsNotificationModalProps> = ({
   const [sendSuccessMessage, setSendSuccessMessage] = useState<string | null>(null);
 
   // Form payload
-  const [tenantName, setTenantName] = useState(defaultPayload?.tenantName || 'Lê Hoàng Nam');
-  const [tenantPhone, setTenantPhone] = useState(defaultPayload?.tenantPhone || '0988123456');
-  const [roomNumber, setRoomNumber] = useState(defaultPayload?.roomNumber || 'P.101');
-  const [buildingName, setBuildingName] = useState(defaultPayload?.buildingName || 'Tòa Nhà Xanh Trọ Xinh');
-  const [totalAmount, setTotalAmount] = useState<number>(defaultPayload?.totalAmount || 3620000);
-  const [dueDate, setDueDate] = useState(defaultPayload?.dueDate || '05/11/2026');
-  const [billingMonth, setBillingMonth] = useState(defaultPayload?.billingMonth || '11/2026');
+  const [tenantName, setTenantName] = useState(defaultPayload?.tenantName ?? '');
+  const [tenantPhone, setTenantPhone] = useState(defaultPayload?.tenantPhone ?? '');
+  const [roomNumber, setRoomNumber] = useState(defaultPayload?.roomNumber ?? '');
+  const [buildingName, setBuildingName] = useState(defaultPayload?.buildingName ?? '');
+  const [totalAmount, setTotalAmount] = useState<number>(defaultPayload?.totalAmount ?? 0);
+  const [dueDate, setDueDate] = useState(defaultPayload?.dueDate ?? '');
+  const [billingMonth, setBillingMonth] = useState(defaultPayload?.billingMonth ?? '');
 
   useEffect(() => {
     if (isOpen) {
@@ -219,7 +219,7 @@ export const ZnsNotificationModal: React.FC<ZnsNotificationModalProps> = ({
                       <label className="text-[11px] font-bold text-slate-600 block mb-1">Tổng tiền (VNĐ)</label>
                       <input
                         type="number"
-                        value={totalAmount}
+                        value={totalAmount || ''}
                         onChange={(e) => setTotalAmount(Number(e.target.value))}
                         className="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white font-bold"
                       />

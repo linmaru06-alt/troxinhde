@@ -39,7 +39,7 @@ export const TieredTariffConfigModal: React.FC<TieredTariffConfigModalProps> = (
   buildingName = 'Tòa Nhà Xanh Trọ Xinh',
   onSave,
 }) => {
-  const [effectiveFrom, setEffectiveFrom] = useState<string>('2026-11-01');
+  const [effectiveFrom, setEffectiveFrom] = useState<string>(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }));
   const [selectedPreset, setSelectedPreset] = useState<'landlord' | 'evn' | 'custom'>('landlord');
   const [tiers, setTiers] = useState<TariffTier[]>(LANDLORD_TIERED_PRESET);
   const [testUsage, setTestUsage] = useState<number>(245);

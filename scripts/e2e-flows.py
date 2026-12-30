@@ -168,6 +168,34 @@ with sync_playwright() as p:
     t.close()
     print("PASS guest")
     t = page("Người thuê")
+    go(t, "/dang-ky-chu-tro")
+    for attempt in range(2):
+        identity = t.get_by_placeholder("Nhập số CCCD", exact=True)
+        expect(identity).to_have_count(2)
+        expect(identity.first).to_have_value("")
+        expect(identity.last).to_have_value("")
+        expect(t.locator('img[alt*="CCCD"]')).to_have_count(0)
+        expect(t.get_by_placeholder("Nhập số điện thoại", exact=True).first).not_to_have_value("")
+        if not attempt:
+            identity.first.fill("123")
+            t.reload()
+    print("PASS registration identity is blank after reload, contact retained")
+    for path, label, field in [
+        ("/cho-do-cu", "Đăng Tin Thanh Lý", t.get_by_placeholder(re.compile("Bàn học gấp")).first),
+        ("/tim-ban-cung-phong", "Đăng Tin Tìm Bạn Ghép", t.locator("textarea:visible").first),
+    ]:
+        go(t, path)
+        open_post = t.get_by_text(label, exact=True).first
+        open_post.click()
+        expect(field).to_have_value("")
+        field.fill("QA draft")
+        t.wait_for_timeout(1100)
+        for restore in (False, True):
+            t.reload()
+            t.once("dialog", lambda d: d.accept() if restore else d.dismiss())
+            open_post.click()
+            expect(field).to_have_value("QA draft" if restore else "")
+        print("PASS draft consent", path)
     go(t, "/admin")
     expect(t.get_by_text("Không có quyền truy cập", exact=True)).to_be_visible()
     go(t, "/tim-kiem")
@@ -191,14 +219,18 @@ with sync_playwright() as p:
     go(t, "/dat-lich/" + room_id)
     # 10:00 in Vietnam regardless of the browser timezone.
     import datetime
-    day = t.locator('input[type=date]:visible').first.input_value()
-    today = (datetime.date.fromisoformat(day) - datetime.timedelta(days=1)).isoformat()
+    date_field = t.locator('input[type=date]:visible').first
+    expect(date_field).to_have_value("")
+    today = date_field.get_attribute("min")
+    day = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
     t.clock.set_fixed_time(today + "T03:00:00Z")
     t.reload()
     date_input = t.locator('input[type=date]:visible').first
     date_input.fill(today)
     expect(t.get_by_role("button", name=re.compile("08:30"))).to_be_disabled()
+    t.get_by_role("button", name=re.compile("14:00")).click()
     date_input.fill(day)
+    expect(t.locator("button[type=submit]:visible").last).to_be_disabled()
     expect(t.get_by_role("button", name=re.compile("08:30"))).to_be_enabled()
     t.get_by_role("button", name=re.compile("14:00")).click()
     t.evaluate("""() => { window.successSeen=false; new MutationObserver(()=>{
@@ -234,6 +266,19 @@ with sync_playwright() as p:
     expect(t.get_by_role("heading", name=re.compile("Xin chào"))).to_be_visible()
     expect(t).to_have_url(base + "/chu-tro")
     print("PASS owner direct entry and reload")
+    go(t, "/chu-tro/toa-nha/tao-moi")
+    expect(t.get_by_placeholder(re.compile("Ví dụ: Tòa Nhà")).first).to_have_value("")
+    go(t, "/chu-tro/phong/tao-moi")
+    room_number = t.get_by_placeholder(re.compile("Ví dụ: P.305")).first
+    expect(room_number).to_have_value("")
+    room_number.fill("QA999")
+    t.once("dialog", lambda dialog: dialog.dismiss())
+    t.reload()
+    expect(room_number).to_have_value("")
+    t.once("dialog", lambda dialog: dialog.accept())
+    t.reload()
+    expect(room_number).to_have_value("QA999")
+    print("PASS empty building, room, decline and accept saved draft")
     go(t, "/chu-tro/hop-dong")
     expect(t.get_by_text("Đã xảy ra sự cố", exact=True)).to_have_count(0)
     # Demo records are intentionally isolated from the simulated REST database.

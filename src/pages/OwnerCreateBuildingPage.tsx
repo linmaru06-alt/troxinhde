@@ -39,24 +39,16 @@ export const OwnerCreateBuildingPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Form State
-  const [name, setName] = useState<string>('Tòa Nhà Xanh Trọ Xinh - Cơ Sở 3');
-  const [address, setAddress] = useState<string>('Số 18 Ngõ 165 Cầu Giấy, P. Dịch Vọng');
-  const [district, setDistrict] = useState<string>('Quận Cầu Giấy');
-  const [totalRooms, setTotalRooms] = useState<number>(20);
-  const [description, setDescription] = useState<string>(
-    'Tòa nhà mới xây 100%, trang bị đầy đủ PCCC và camera an ninh 24/7. Giờ giấc tự do.'
-  );
+  const [name, setName] = useState<string>('');
+  const [address, setAddress] = useState<string>('');
+  const [district, setDistrict] = useState<string>('');
+  const [totalRooms, setTotalRooms] = useState<number>(0);
+  const [description, setDescription] = useState<string>('');
   const [images, setImages] = useState<string[]>([]);
   const [geo, setGeo] = useState<{ lat: number; lng: number }>({ lat: 21.0338, lng: 105.7982 });
   const [hasPinnedManually, setHasPinnedManually] = useState<boolean>(false);
   const [isLocatingAddress, setIsLocatingAddress] = useState<boolean>(false);
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
-    'Wifi tốc độ cao',
-    'Bảo vệ 24/7',
-    'Khóa vân tay',
-    'Thang máy',
-    'Nhà để xe rộng',
-  ]);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
 
   const allAmenities = [
     'Wifi tốc độ cao',
@@ -122,7 +114,8 @@ export const OwnerCreateBuildingPage: React.FC = () => {
       let finalGeo = geo;
       if (!hasPinnedManually && address.trim()) {
         const resolved = await geocodeAddressCached(address.trim(), district.trim());
-        if (resolved) finalGeo = resolved;
+        if (!resolved) throw new Error('Vui lòng ghim vị trí tòa nhà trên bản đồ.');
+        finalGeo = resolved;
       }
 
       const createdBuilding = portfolio ? null : await createBuilding({
@@ -135,7 +128,7 @@ export const OwnerCreateBuildingPage: React.FC = () => {
         lng: finalGeo.lng,
         description: description.trim(),
         amenities: selectedAmenities,
-        cover_image_url: images.length > 0 ? images[0] : '/images/hero-banner.webp',
+        cover_image_url: images[0] || undefined,
       });
 
       const id = addBuilding({
@@ -151,13 +144,13 @@ export const OwnerCreateBuildingPage: React.FC = () => {
         totalRooms,
         availableRooms: totalRooms,
         amenities: selectedAmenities,
-        images: images.length > 0 ? images : ['/images/hero-banner.webp'],
+        images,
         verifiedBadge: false,
-        rating: 5.0,
+        rating: 0,
         reviewCount: 0,
         description,
         geo: finalGeo,
-        nearbyUniversities: [{ name: 'ĐH Quốc Gia Hà Nội', distanceKm: 0.5 }],
+        nearbyUniversities: [],
       });
 
       queryClient.invalidateQueries({ queryKey: ['k23-building-count'] });
@@ -291,6 +284,7 @@ export const OwnerCreateBuildingPage: React.FC = () => {
                     onChange={(e) => setDistrict(e.target.value)}
                     className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm"
                   >
+                    <option value="" disabled>Chọn quận</option>
                     <option value="Quận Cầu Giấy">Quận Cầu Giấy</option>
                     <option value="Quận Đống Đa">Quận Đống Đa</option>
                     <option value="Quận Hai Bà Trưng">Quận Hai Bà Trưng</option>
@@ -306,7 +300,7 @@ export const OwnerCreateBuildingPage: React.FC = () => {
                 label="Tổng số lượng phòng trong tòa nhà"
                 type="number"
                 required
-                value={totalRooms}
+                value={totalRooms || ''}
                 onChange={(e) => setTotalRooms(Number(e.target.value))}
                 placeholder="20"
               />
@@ -334,7 +328,13 @@ export const OwnerCreateBuildingPage: React.FC = () => {
               </div>
 
               <div className="flex justify-end pt-4">
-                <Button variant="primary" size="md" onClick={() => setStep(2)} rightIcon={<ArrowRight className="w-4 h-4" />}>
+                <Button variant="primary" size="md" onClick={() => {
+                  if (!name.trim() || !address.trim() || !district || !Number.isInteger(totalRooms) || totalRooms < 1) {
+                    showToast('Thiếu thông tin', 'Nhập tên, địa chỉ, quận và số phòng hợp lệ.', 'warning');
+                    return;
+                  }
+                  setStep(2);
+                }} rightIcon={<ArrowRight className="w-4 h-4" />}>
                   Tiếp Tục Chọn Tiện Ích
                 </Button>
               </div>

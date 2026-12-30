@@ -903,7 +903,7 @@ export const OwnerDashboardPage: React.FC = () => {
       <ZnsNotificationModal
         isOpen={isZnsOpen}
         onClose={() => setIsZnsOpen(false)}
-        defaultPayload={{
+        defaultPayload={isDemo ? {
           tenantName: 'Lê Hoàng Nam',
           tenantPhone: '0988123456',
           roomNumber: 'P.101',
@@ -911,14 +911,15 @@ export const OwnerDashboardPage: React.FC = () => {
           totalAmount: 3620000,
           billingMonth: '11/2026',
           dueDate: '05/11/2026',
-        }}
+        } : undefined}
       />
 
       <VneidDeclarationModal
         isOpen={isVneidModalOpen}
         onClose={() => setIsVneidModalOpen(false)}
-        buildingName="Tòa Nhà Xanh Trọ Xinh"
-        buildingAddress="Số 12 Ngõ 68 Triều Khúc, Thanh Xuân, Hà Nội"
+        demo={isDemo}
+        buildingName={buildings.find(b => b.id === selectedBuildingId)?.name}
+        buildingAddress={buildings.find(b => b.id === selectedBuildingId)?.address}
       />
 
       {/* 🌟 MODAL ĐĂNG LẠI TIN 1 CHẠM (0 XU / CÓ PHÍ) */}

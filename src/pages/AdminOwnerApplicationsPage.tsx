@@ -51,9 +51,16 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
   // Rejection & Supplement Form state
   const [isRejectFormOpen, setIsRejectFormOpen] = useState<boolean>(false);
   const [isRequestInfoFormOpen, setIsRequestInfoFormOpen] = useState<boolean>(false);
-  const [rejectReason, setRejectReason] = useState<string>('Ảnh CCCD không rõ hoặc không hợp lệ');
+  useEffect(() => {
+    setRejectReason('');
+    setRequestInfoReason('');
+    setCustomRejectNote('');
+    setCustomRequestInfoNote('');
+  }, [selectedApp?.id]);
+
+  const [rejectReason, setRejectReason] = useState<string>('');
   const [customRejectNote, setCustomRejectNote] = useState<string>('');
-  const [requestInfoReason, setRequestInfoReason] = useState<string>('Ảnh CCCD mờ, lóa hoặc mất 4 góc');
+  const [requestInfoReason, setRequestInfoReason] = useState<string>('');
   const [customRequestInfoNote, setCustomRequestInfoNote] = useState<string>('');
   const [showConfirmApprove, setShowConfirmApprove] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -140,6 +147,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
   const handleReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedApp) return;
+    if (!rejectReason) return showToast('Vui lòng chọn lý do', '', 'warning');
     const finalReason = customRejectNote ? `${rejectReason}: ${customRejectNote}` : rejectReason;
 
     setIsProcessing(true);
@@ -174,6 +182,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
   const handleRequestInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedApp) return;
+    if (!requestInfoReason) return showToast('Vui lòng chọn lý do', '', 'warning');
     const finalReason = customRequestInfoNote ? `${requestInfoReason}: ${customRequestInfoNote}` : requestInfoReason;
 
     setIsProcessing(true);
@@ -424,14 +433,14 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                   <div className="flex justify-between">
                     <span className="text-gray-500">Số CCCD / CMND / MST:</span>
                     <span className="font-mono font-bold text-gray-900">
-                      {selectedApp.taxOrCccdNumber || selectedApp.cccdNumber || '079098001234'}
+                      {selectedApp.taxOrCccdNumber || selectedApp.cccdNumber || 'Chưa cung cấp'}
                     </span>
                   </div>
                   {(selectedApp.cccdIssueDate || selectedApp.cccdIssuePlace) && (
                     <div className="flex justify-between">
                       <span className="text-gray-500">Ngày & Nơi cấp:</span>
                       <span className="font-medium text-gray-800 text-right">
-                        {selectedApp.cccdIssueDate || '15/08/2021'} • {selectedApp.cccdIssuePlace || 'Cục Cảnh sát QLHC'}
+                        {selectedApp.cccdIssueDate || 'Chưa cung cấp'} • {selectedApp.cccdIssuePlace || 'Chưa cung cấp'}
                       </span>
                     </div>
                   )}
@@ -464,23 +473,23 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold text-gray-500 block">Mặt trước CCCD:</span>
                       <div className="h-28 rounded-xl overflow-hidden border border-gray-200 bg-white">
-                        <img
-                          src={selectedApp.cccdFrontUrl || selectedApp.cccdImageUrl || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80'}
+                        {(selectedApp.cccdFrontUrl || selectedApp.cccdImageUrl) ? (<img
+                          src={selectedApp.cccdFrontUrl || selectedApp.cccdImageUrl}
                           alt="Mặt trước CCCD"
                           className="w-full h-full object-cover hover:scale-105 transition cursor-pointer"
-                          onClick={() => window.open(selectedApp.cccdFrontUrl || selectedApp.cccdImageUrl || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80', '_blank')}
-                        />
+                          onClick={() => window.open(selectedApp.cccdFrontUrl || selectedApp.cccdImageUrl, '_blank')}
+                        />) : 'Chưa cung cấp'}
                       </div>
                     </div>
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold text-gray-500 block">Mặt sau CCCD:</span>
                       <div className="h-28 rounded-xl overflow-hidden border border-gray-200 bg-white">
-                        <img
-                          src={selectedApp.cccdBackUrl || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80'}
+                        {(selectedApp.cccdBackUrl) ? (<img
+                          src={selectedApp.cccdBackUrl}
                           alt="Mặt sau CCCD"
                           className="w-full h-full object-cover hover:scale-105 transition cursor-pointer"
-                          onClick={() => window.open(selectedApp.cccdBackUrl || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80', '_blank')}
-                        />
+                          onClick={() => window.open(selectedApp.cccdBackUrl, '_blank')}
+                        />) : 'Chưa cung cấp'}
                       </div>
                     </div>
                   </div>
@@ -523,15 +532,15 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                 <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
                   <div className="flex justify-between">
                     <span className="text-gray-500">Ngân hàng:</span>
-                    <span className="font-bold text-gray-900">{selectedApp.bankName || 'Vietcombank'}</span>
+                    <span className="font-bold text-gray-900">{selectedApp.bankName || 'Chưa cung cấp'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">Số tài khoản:</span>
-                    <span className="font-mono font-bold text-emerald-800">{selectedApp.bankAccountNumber || '0011004328999'}</span>
+                    <span className="font-mono font-bold text-emerald-800">{selectedApp.bankAccountNumber || 'Chưa cung cấp'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">Chủ tài khoản:</span>
-                    <span className="font-mono font-bold text-gray-900">{selectedApp.bankAccountName || selectedApp.userName.toUpperCase()}</span>
+                    <span className="font-mono font-bold text-gray-900">{selectedApp.bankAccountName || 'Chưa cung cấp'}</span>
                   </div>
                 </div>
               </div>
@@ -678,6 +687,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                       onChange={(e) => setRequestInfoReason(e.target.value)}
                       className="w-full bg-white border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-500"
                     >
+                      <option value="" disabled>Chọn lý do</option>
                       <option value="Ảnh CCCD mờ, lóa hoặc mất 4 góc">Ảnh CCCD mờ, lóa hoặc mất 4 góc</option>
                       <option value="Cần bổ sung giấy chứng nhận PCCC / Giấy phép kinh doanh">Cần bổ sung giấy chứng nhận PCCC / Giấy phép kinh doanh</option>
                       <option value="Thông tin tài khoản ngân hàng chưa khớp với CCCD">Thông tin tài khoản ngân hàng chưa khớp với CCCD</option>
@@ -732,6 +742,7 @@ export const AdminOwnerApplicationsPage: React.FC = () => {
                       onChange={(e) => setRejectReason(e.target.value)}
                       className="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"
                     >
+                      <option value="" disabled>Chọn lý do</option>
                       <option value="Ảnh CCCD không rõ hoặc không hợp lệ">Ảnh CCCD không rõ hoặc không hợp lệ</option>
                       <option value="Thông tin cơ sở nhà trọ không đầy đủ">Thông tin cơ sở nhà trọ không đầy đủ</option>
                       <option value="Khu vực chưa được hỗ trợ thẩm định">Khu vực chưa được hỗ trợ thẩm định</option>

@@ -35,6 +35,7 @@ import {
 interface VneidDeclarationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  demo?: boolean;
   buildingName?: string;
   buildingAddress?: string;
   tenants?: Array<{
@@ -54,7 +55,7 @@ const DEFAULT_DEMO_RECORDS: VneidTenantStayRecord[] = [
     id: 'st_1',
     roomNumber: 'P.101',
     contractCode: 'HD-2026-P101',
-    cccdNumber: '001202018899',
+    cccdNumber: '',
     fullName: 'Lê Hoàng Nam',
     dateOfBirth: '15/08/2002',
     gender: 'Nam',
@@ -72,7 +73,7 @@ const DEFAULT_DEMO_RECORDS: VneidTenantStayRecord[] = [
     id: 'st_2',
     roomNumber: 'P.202',
     contractCode: 'HD-2026-P202',
-    cccdNumber: '038301019922',
+    cccdNumber: '',
     fullName: 'Nguyễn Thị Mai',
     dateOfBirth: '20/11/2001',
     gender: 'Nữ',
@@ -90,7 +91,7 @@ const DEFAULT_DEMO_RECORDS: VneidTenantStayRecord[] = [
     id: 'st_3',
     roomNumber: 'P.304',
     contractCode: 'HD-2026-P304',
-    cccdNumber: '022203001122',
+    cccdNumber: '',
     fullName: 'Trần Minh Đức',
     dateOfBirth: '10/05/2003',
     gender: 'Nam',
@@ -109,10 +110,11 @@ const DEFAULT_DEMO_RECORDS: VneidTenantStayRecord[] = [
 export const VneidDeclarationModal: React.FC<VneidDeclarationModalProps> = ({
   isOpen,
   onClose,
-  buildingName = 'Tòa Nhà Xanh Trọ Xinh',
-  buildingAddress = 'Số 12 Ngõ 68 Triều Khúc, Thanh Xuân, Hà Nội',
+  demo = false,
+  buildingName = '',
+  buildingAddress = '',
 }) => {
-  const [records, setRecords] = useState<VneidTenantStayRecord[]>(DEFAULT_DEMO_RECORDS);
+  const records = demo ? DEFAULT_DEMO_RECORDS : [];
   const [selectedFormat, setSelectedFormat] = useState<'xml' | 'json' | 'csv'>('xml');
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
 
@@ -146,12 +148,12 @@ export const VneidDeclarationModal: React.FC<VneidDeclarationModalProps> = ({
     exportId: `EXP_VNEID_${Date.now()}`,
     buildingName,
     buildingAddress,
-    ward: 'Phường Thanh Xuân Nam',
-    district: 'Quận Thanh Xuân',
-    city: 'Thành phố Hà Nội',
-    landlordName: 'Trần Quốc Tuấn',
-    landlordPhone: '0999000002',
-    landlordCccd: '001085002234',
+    ward: demo ? 'Phường Thanh Xuân Nam' : '',
+    district: demo ? 'Quận Thanh Xuân' : '',
+    city: demo ? 'Thành phố Hà Nội' : '',
+    landlordName: demo ? 'Trần Quốc Tuấn' : '',
+    landlordPhone: demo ? '0999000002' : '',
+    landlordCccd: '',
     createdDate: new Date().toISOString().split('T')[0],
     totalRecords: records.length,
     records,
@@ -360,6 +362,7 @@ export const VneidDeclarationModal: React.FC<VneidDeclarationModalProps> = ({
               variant="primary"
               size="md"
               className="w-full bg-red-700 hover:bg-red-800 text-white font-bold"
+              disabled={!auditResults.validCount}
               onClick={handleDownload}
               leftIcon={<Download className="w-4 h-4" />}
             >

@@ -87,18 +87,22 @@ export const CreateRoommateModal: React.FC<CreateRoommateModalProps> = ({ isOpen
   const [isUploadingImg, setIsUploadingImg] = useState<boolean>(false);
 
   // Quản lý lưu nháp
-  const DRAFT_KEY = 'troxinh_draft_roommate';
+  const DRAFT_KEY = `troxinh_roommate_v2:${currentUser?.id}`;
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [hasDraft, setHasDraft] = useState<boolean>(false);
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const opened = React.useRef('');
   // Tải nháp khi mở modal
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) { opened.current = ''; return; }
+    if (opened.current === DRAFT_KEY) return;
+    opened.current = DRAFT_KEY;
+    resetFields();
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
-      if (saved) {
+      if (saved && window.confirm('Khôi phục bản nháp tìm bạn ở ghép?')) {
         const d = JSON.parse(saved);
         if (d.userName) setUserName(d.userName);
         if (d.userGender) setUserGender(d.userGender);
@@ -125,13 +129,13 @@ export const CreateRoommateModal: React.FC<CreateRoommateModalProps> = ({ isOpen
     } catch (e) {
       console.error('Lỗi nạp nháp roommate:', e);
     }
-  }, [isOpen, currentUser]);
+  }, [isOpen, DRAFT_KEY]);
 
   // Tự động lưu nháp
   useEffect(() => {
     if (!isOpen) return;
     // Chỉ lưu nếu có ít nhất 1 thông tin
-    if (userName || userSchool || district || intro || uploadedImages.length > 0) {
+    if ((userName && userName !== currentUser?.name) || userSchool || userGender || userAge || desiredAddress || roomAddress || budgetShare || district || intro || uploadedImages.length > 0) {
       const timer = setTimeout(() => {
         const draftData = {
           userName,
@@ -207,9 +211,8 @@ export const CreateRoommateModal: React.FC<CreateRoommateModalProps> = ({ isOpen
     showToast('Đã lưu bản nháp', `Bản nháp đã lưu lúc ${draftData.savedAt}. Bạn có thể tiếp tục chỉnh sửa bất kỳ lúc nào.`, 'success');
   };
 
-  const handleClearDraft = () => {
-    localStorage.removeItem(DRAFT_KEY);
-    setUserName('');
+  function resetFields() {
+    setUserName(currentUser?.name || '');
     setUserGender('');
     setUserAge('');
     setUserSchool('');
@@ -230,6 +233,11 @@ export const CreateRoommateModal: React.FC<CreateRoommateModalProps> = ({ isOpen
     setHasDraft(false);
     setLastSavedTime(null);
     setSubmitError(null);
+  }
+
+  const handleClearDraft = () => {
+    localStorage.removeItem(DRAFT_KEY);
+    resetFields();
     showToast('Đã xóa bản nháp', 'Form đã được làm mới hoàn toàn', 'info');
   };
 

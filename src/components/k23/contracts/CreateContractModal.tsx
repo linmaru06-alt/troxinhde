@@ -49,17 +49,13 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
   ).values()), [rooms, ownerId]);
 
   const [selectedRoomId, setSelectedRoomId] = useState<string>(
-    preselectedRoomId || availableRooms[0]?.id || ''
+    preselectedRoomId || ''
   );
 
   // Cập nhật selectedRoomId khi preselectedRoomId thay đổi
   useEffect(() => {
-    if (preselectedRoomId) {
-      setSelectedRoomId(preselectedRoomId);
-    } else if (availableRooms.length > 0 && !selectedRoomId) {
-      setSelectedRoomId(availableRooms[0].id);
-    }
-  }, [preselectedRoomId, availableRooms]);
+    setSelectedRoomId(preselectedRoomId || '');
+  }, [preselectedRoomId, isOpen]);
 
   // Thông tin cơ bản của thành viên
   const [dob,setDob]=useState("");
@@ -93,6 +89,17 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
     if (!isOpen) {
       setErrorMsg(null);
       setCopiedLink(false);
+      setDob('');
+      setTenantName('');
+      setTenantPhone('');
+      setTenantEmail('');
+      setTenantHometown('');
+      setHasVehicle(false);
+      setVehiclePlate('');
+      setVehicleModel('');
+      setTenantIdCard('');
+      setIdCardFrontUrl('');
+      setIdCardBackUrl('');
     }
   }, [isOpen]);
 
@@ -130,7 +137,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedRoomId) {
+    if (!selectedRoom || !selectedRoomId || !(selectedRoom.price > 0)) {
       setErrorMsg('Vui lòng chọn phòng cư trú.');
       return;
     }
@@ -153,8 +160,8 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
     oneYearLater.setFullYear(oneYearLater.getFullYear() + 1);
     const oneYearLaterStr = oneYearLater.toISOString().split('T')[0];
 
-    const rentPrice = selectedRoom?.price || 3500000;
-    const depositPrice = selectedRoom?.deposit || selectedRoom?.price || 3500000;
+    const rentPrice = selectedRoom.price;
+    const depositPrice = selectedRoom.deposit ?? 0;
 
     const fullVehicleInfo = hasVehicle && vehiclePlate.trim()
       ? `${vehiclePlate.trim().toUpperCase()}${vehicleModel.trim() ? ` (${vehicleModel.trim()})` : ''}`
@@ -255,6 +262,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
                     onChange={(e) => setSelectedRoomId(e.target.value)}
                     className="mt-0.5 px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                   >
+                    <option value="" disabled>Chọn phòng</option>
                     {availableRooms.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.roomNumber} - {r.title} · {r.id.slice(-6)}
@@ -464,7 +472,7 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({
                   <input
                     type="text"
                     maxLength={12}
-                    placeholder="VD: 001201012345 (Nếu có)"
+                    placeholder="Nhập CCCD (nếu có)"
                     value={tenantIdCard}
                     onChange={(e) => setTenantIdCard(e.target.value.replace(/\D/g, ''))}
                     className="w-full sm:w-64 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"

@@ -62,6 +62,14 @@ const COMMON_AMENITIES = [
 ];
 
 export const OwnerCreateRoomPage: React.FC = () => {
+  const { id, buildingId } = useParams();
+  const { currentUser, rooms } = useOwnerData();
+  const ready = !id || rooms.some(room => room.id === id);
+  if (!ready) return <p>Chưa tìm thấy thông tin phòng. <a href="/chu-tro/phong">Quay lại danh sách</a></p>;
+  return <RoomForm key={JSON.stringify([currentUser?.id, id, buildingId])} />;
+};
+
+const RoomForm: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id, buildingId: routeBuildingId } = useParams<{ id?: string; buildingId?: string }>();
@@ -108,9 +116,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Key lưu trữ bản nháp trong localStorage
-  const draftStorageKey = isEditMode
-    ? `troxinh_draft_room_edit_${id}`
-    : 'troxinh_draft_room_create';
+  const draftStorageKey = `troxinh_room_v2:${currentUser?.id}:${id || 'new'}:${routeBuildingId || ''}`;
 
   // Lấy dữ liệu nháp nếu có
   const getInitialDraft = () => {
@@ -123,7 +129,11 @@ export const OwnerCreateRoomPage: React.FC = () => {
     return null;
   };
 
-  const initialDraft = getInitialDraft();
+  const [initialDraft] = useState(() => {
+    const draft = getInitialDraft();
+    return draft && window.confirm('Khôi phục bản nháp phòng đã lưu?') ? draft : null;
+  });
+  const dirty = React.useRef(false);
   const [hasRestoredDraft, setHasRestoredDraft] = useState<boolean>(Boolean(initialDraft));
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
@@ -140,28 +150,28 @@ export const OwnerCreateRoomPage: React.FC = () => {
       }
     }
     if (editingRoom?.buildingId) return editingRoom.buildingId;
-    if (routeBuildingId && buildings.some((b) => b.id === routeBuildingId)) return routeBuildingId;
-    return uuidBuildings[0]?.id || buildings[0]?.id || '';
+    if (routeBuildingId) return routeBuildingId;
+    return '';
   });
 
   const [roomNumber, setRoomNumber] = useState<string>(() => {
-    return initialDraft?.roomNumber ?? (editingRoom?.roomNumber || 'P.305');
+    return initialDraft?.roomNumber ?? (editingRoom?.roomNumber || '');
   });
 
   const [title, setTitle] = useState<string>(() => {
-    return initialDraft?.title ?? (editingRoom?.title || 'Phòng Studio Ban Công Đầy Đủ Tiện Nghi');
+    return initialDraft?.title ?? (editingRoom?.title || '');
   });
 
   const [price, setPrice] = useState<number>(() => {
-    return initialDraft?.price ?? (editingRoom?.price || 3800000);
+    return initialDraft?.price ?? (editingRoom?.price ?? 0);
   });
 
-  const [deposit, setDeposit] = useState<number>(() => {
-    return initialDraft?.deposit ?? (editingRoom?.deposit || 3800000);
+  const [deposit, setDeposit] = useState<number | ''>(() => {
+    return initialDraft?.deposit ?? editingRoom?.deposit ?? '';
   });
 
   const [area, setArea] = useState<number>(() => {
-    return initialDraft?.area ?? (editingRoom?.area || 24);
+    return initialDraft?.area ?? (editingRoom?.area ?? 0);
   });
 
   const [type, setType] = useState<Room['type']>(() => {
@@ -169,13 +179,13 @@ export const OwnerCreateRoomPage: React.FC = () => {
   });
 
   const [images, setImages] = useState<string[]>(() => {
-    if (initialDraft?.images && Array.isArray(initialDraft.images) && initialDraft.images.length > 0) {
+    if (initialDraft?.images && Array.isArray(initialDraft.images)) {
       return initialDraft.images;
     }
     if (editingRoom?.images && editingRoom.images.length > 0) {
       return editingRoom.images;
     }
-    return ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800'];
+    return [];
   });
 
   const [amenities, setAmenities] = useState<string[]>(() => {
@@ -185,14 +195,13 @@ export const OwnerCreateRoomPage: React.FC = () => {
     if (editingRoom?.amenities) {
       return editingRoom.amenities;
     }
-    return ['Máy lạnh', 'Tủ lạnh', 'Ban công', 'Bếp nấu ăn', 'Wifi tốc độ cao'];
+    return [];
   });
 
   const [description, setDescription] = useState<string>(() => {
     return (
       initialDraft?.description ??
-      (editingRoom?.description ||
-        'Phòng mới tinh có máy lạnh, ban công riêng đón gió, giờ giấc tự do không chung chủ. Khóa vân tay an ninh 24/7.')
+      (editingRoom?.description || '')
     );
   });
 
@@ -209,7 +218,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
     return initialDraft?.customAddress ?? (editingRoom?.address || selectedBuilding?.address || '');
   });
   const [customDistrict, setCustomDistrict] = useState<string>(() => {
-    return initialDraft?.customDistrict ?? (editingRoom?.district || selectedBuilding?.district || 'Quận Cầu Giấy');
+    return initialDraft?.customDistrict ?? (editingRoom?.district || selectedBuilding?.district || '');
   });
   const [roomGeo, setRoomGeo] = useState<{ lat: number; lng: number }>(() => {
     if (initialDraft?.roomGeo?.lat && initialDraft?.roomGeo?.lng) return initialDraft.roomGeo;
@@ -265,6 +274,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
 
   // Auto-save draft effect
   useEffect(() => {
+    if (!dirty.current) return;
     const draftData = {
       buildingId,
       roomNumber,
@@ -307,6 +317,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
       images,
       amenities,
       description,
+      useCustomLocation, customAddress, customDistrict, roomGeo,
       savedAt: new Date().toISOString(),
     };
     try {
@@ -321,16 +332,21 @@ export const OwnerCreateRoomPage: React.FC = () => {
   const handleClearDraft = () => {
     try {
       localStorage.removeItem(draftStorageKey);
+      dirty.current = false;
       setHasRestoredDraft(false);
       if (!isEditMode) {
         setRoomNumber('');
         setTitle('');
-        setPrice(3000000);
-        setDeposit(3000000);
-        setArea(20);
+        setPrice(0);
+        setDeposit('');
+        setArea(0);
         setDescription('');
         setImages([]);
-        setAmenities(['Máy lạnh', 'Wifi tốc độ cao']);
+        setAmenities([]);
+        setBuildingId(routeBuildingId || '');
+        setCustomAddress('');
+        setCustomDistrict('');
+        setUseCustomLocation(false);
       }
       showToast('Đã xóa bản nháp', 'Form đã được làm mới', 'info');
     } catch (e) {
@@ -357,18 +373,18 @@ export const OwnerCreateRoomPage: React.FC = () => {
     roomNumber: roomNumber || 'P.101',
     price: Number(price) || 0,
     deposit: Number(deposit) || 0,
-    electricityPrice: selectedBuilding?.electricityPrice || 3800,
-    waterPrice: selectedBuilding?.waterPrice || 100000,
+    electricityPrice: selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
+    waterPrice: selectedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
     area: Number(area) || 20,
     type,
     status: editingRoom?.status || 'Chờ duyệt',
     verified: editingRoom?.verified || false,
     amenities: amenities.length > 0 ? amenities : ['Máy lạnh', 'Wifi tốc độ cao'],
-    images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800'],
+    images,
     distanceToSchoolKm: 0.5,
-    nearestSchool: 'ĐH Quốc Gia Hà Nội (500m)',
-    address: (useCustomLocation && customAddress.trim()) ? customAddress.trim() : (selectedBuilding?.address || 'Hà Nội'),
-    district: (useCustomLocation && customDistrict.trim()) ? customDistrict.trim() : (selectedBuilding?.district || 'Quận Cầu Giấy'),
+    nearestSchool: editingRoom?.nearestSchool || '',
+    address: (useCustomLocation && customAddress.trim()) ? customAddress.trim() : (selectedBuilding?.address || ''),
+    district: (useCustomLocation && customDistrict.trim()) ? customDistrict.trim() : (selectedBuilding?.district || ''),
     lat: roomGeo.lat,
     lng: roomGeo.lng,
     description: description || 'Chưa có mô tả chi tiết.',
@@ -390,6 +406,10 @@ export const OwnerCreateRoomPage: React.FC = () => {
       showToast('Thiếu số phòng', 'Vui lòng nhập số hoặc mã phòng', 'warning');
       return;
     }
+    if (!(price > 0 && area > 0 && deposit !== '' && deposit >= 0) || (useCustomLocation && (!customAddress.trim() || !customDistrict))) {
+      showToast('Kiểm tra thông tin phòng', 'Nhập giá, diện tích và địa chỉ hợp lệ.', 'warning');
+      return;
+    }
     if (images.length === 0) {
       showToast('Thiếu ảnh phòng', 'Vui lòng tải lên ít nhất 1 ảnh phòng trọ thực tế', 'warning');
       return;
@@ -406,7 +426,8 @@ export const OwnerCreateRoomPage: React.FC = () => {
       return;
     }
 
-    const ownerId = currentUser?.id || '00000000-0000-0000-0000-000000000001';
+    if (!currentUser?.id) return;
+    const ownerId = currentUser.id;
     if (!selectedBuilding) {
       setSubmitError('Vui lòng chọn tòa nhà của bạn trước khi lưu phòng.');
       return;
@@ -426,7 +447,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
             name: selectedBuilding.name,
             address: selectedBuilding.address,
             district: selectedBuilding.district,
-            city: selectedBuilding.city || 'Hà Nội',
+            city: selectedBuilding.city || '',
             lat: selectedBuilding.geo?.lat,
             lng: selectedBuilding.geo?.lng,
             description: selectedBuilding.description,
@@ -447,10 +468,10 @@ export const OwnerCreateRoomPage: React.FC = () => {
     try {
       const finalAddress = (useCustomLocation && customAddress.trim())
         ? customAddress.trim()
-        : (selectedBuilding?.address || editingRoom?.address || 'Hà Nội');
+        : (selectedBuilding?.address || editingRoom?.address || '');
       const finalDistrict = (useCustomLocation && customDistrict.trim())
         ? customDistrict.trim()
-        : (selectedBuilding?.district || editingRoom?.district || 'Quận Cầu Giấy');
+        : (selectedBuilding?.district || editingRoom?.district || '');
 
       let finalCoords = roomGeo;
       if (useCustomLocation && !showRoomMapPicker && finalAddress) {
@@ -518,13 +539,13 @@ export const OwnerCreateRoomPage: React.FC = () => {
           room_number: roomNumber.trim(),
           price: Number(price),
           deposit: Number(deposit),
-          electricity_price: selectedBuilding?.electricityPrice || 3800,
-          water_price: selectedBuilding?.waterPrice || 100000,
+          electricity_price: selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
+          water_price: selectedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
           area: Number(area),
           room_type: type,
           amenities,
           description: description.trim(),
-          images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800'],
+          images,
           address: finalAddress,
           district: finalDistrict,
           lat: finalCoords.lat,
@@ -551,16 +572,16 @@ export const OwnerCreateRoomPage: React.FC = () => {
           roomNumber: roomNumber.trim(),
           price: Number(price),
           deposit: Number(deposit),
-          electricityPrice: selectedBuilding?.electricityPrice || 3500,
-          waterPrice: selectedBuilding?.waterPrice || 100000,
+          electricityPrice: selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0,
+          waterPrice: selectedBuilding?.waterPrice ?? editingRoom?.waterPrice ?? 0,
           area: Number(area),
           type,
           status: 'Chờ duyệt',
           verified: false,
           amenities,
-          images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800'],
+          images,
           distanceToSchoolKm: 0.5,
-          nearestSchool: 'ĐH Quốc Gia Hà Nội (500m)',
+          nearestSchool: editingRoom?.nearestSchool || '',
           address: finalAddress,
           district: finalDistrict,
           lat: finalCoords.lat,
@@ -584,7 +605,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
     }
   };
 
-  const estimatedElectricity = 80 * (selectedBuilding?.electricityPrice || 3500);
+  const estimatedElectricity = 80 * (selectedBuilding?.electricityPrice ?? editingRoom?.electricityPrice ?? 0);
   const estimatedWater = 100000;
   const estimatedInternet = 100000;
   const estimatedServices = 150000;
@@ -595,7 +616,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
     <div className="flex bg-gray-50 min-h-[calc(100vh-4rem)]">
       <DashboardSidebar role="owner" />
 
-      <main className="flex-1 p-4 sm:p-8 max-w-6xl space-y-6 overflow-y-auto">
+      <main onChangeCapture={() => { dirty.current = true; }} onClickCapture={() => { dirty.current = true; }} className="flex-1 p-4 sm:p-8 max-w-6xl space-y-6 overflow-y-auto">
         {/* Free / Plan Quota Banner */}
         {quotaUnavailable && (
           <div role="status">
@@ -814,7 +835,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                     <p className="text-[11px] text-gray-600 mt-0.5">
                       {useCustomLocation
                         ? [customAddress, customDistrict].filter(Boolean).join(', ') || 'Nhập địa chỉ riêng cho phòng'
-                        : `${selectedBuilding?.address || 'Hà Nội'} (${selectedBuilding?.district || 'Quận Cầu Giấy'})`}
+                        : `${selectedBuilding?.address || ''} (${selectedBuilding?.district || ''})`}
                     </p>
                   </div>
 
@@ -855,6 +876,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                         onChange={(e) => setCustomDistrict(e.target.value)}
                         className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm"
                       >
+                        <option value="" disabled>Chọn quận</option>
                         <option value="Quận Cầu Giấy">Quận Cầu Giấy</option>
                         <option value="Quận Đống Đa">Quận Đống Đa</option>
                         <option value="Quận Hai Bà Trưng">Quận Hai Bà Trưng</option>
@@ -934,7 +956,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                   required
                   min={500000}
                   step={50000}
-                  value={price}
+                  value={price || ''}
                   onChange={(e) => setPrice(Number(e.target.value))}
                 />
                 <Input
@@ -944,7 +966,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                   min={0}
                   step={50000}
                   value={deposit}
-                  onChange={(e) => setDeposit(Number(e.target.value))}
+                  onChange={(e) => setDeposit(e.target.value === '' ? '' : Number(e.target.value))}
                 />
                 <Input
                   label="Diện tích (m²)"
@@ -952,7 +974,7 @@ export const OwnerCreateRoomPage: React.FC = () => {
                   required
                   min={8}
                   max={200}
-                  value={area}
+                  value={area || ''}
                   onChange={(e) => setArea(Number(e.target.value))}
                 />
               </div>

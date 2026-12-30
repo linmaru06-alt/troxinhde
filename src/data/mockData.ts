@@ -61,7 +61,7 @@ export const initialOwnerApplications: OwnerApplication[] = [
     address: '168 Đường Nguyễn Trãi, P. Thượng Đình',
     district: 'Quận Thanh Xuân',
     totalRooms: 16,
-    cccdNumber: '079098001234',
+    cccdNumber: '',
     legalDocsNote: 'Có giấy phép kinh doanh phòng trọ và chứng nhận PCCC cấp năm 2025',
     status: 'pending',
     createdAt: '2026-08-20T14:30:00Z',

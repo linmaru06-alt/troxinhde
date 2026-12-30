@@ -36,6 +36,8 @@ interface BatchCreateRoomsModalProps {
     geo?: { lat: number; lng: number };
     totalRooms?: number;
     availableRooms?: number;
+    electricityPrice?: number;
+    waterPrice?: number;
     images?: string[];
   };
   owner: {
@@ -62,7 +64,10 @@ const COMMON_AMENITIES = [
   'Camera an ninh 24/7',
 ];
 
-export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
+export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = props =>
+  props.isOpen ? <BatchForm key={props.building.id} {...props} /> : null;
+
+const BatchForm: React.FC<BatchCreateRoomsModalProps> = ({
   isOpen,
   onClose,
   building,
@@ -70,26 +75,19 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
   onSuccess,
 }) => {
   // Form state
-  const [startFloor, setStartFloor] = useState<number>(1);
-  const [endFloor, setEndFloor] = useState<number>(4);
-  const [roomsPerFloor, setRoomsPerFloor] = useState<number>(4);
+  const [startFloor, setStartFloor] = useState<number>(0);
+  const [endFloor, setEndFloor] = useState<number>(0);
+  const [roomsPerFloor, setRoomsPerFloor] = useState<number>(0);
   const [roomNumberFormat, setRoomNumberFormat] = useState<
     'P.{floor}0{room}' | '{floor}0{room}' | 'P.{floor}.{room}' | '{floor}.{room}'
   >('P.{floor}0{room}');
   const [roomType, setRoomType] = useState<'Phòng đơn' | 'Studio' | 'Phòng ghép' | 'Căn hộ mini'>('Studio');
-  const [price, setPrice] = useState<number>(3800000);
-  const [deposit, setDeposit] = useState<number>(3800000);
-  const [area, setArea] = useState<number>(25);
-  const [electricityPrice, setElectricityPrice] = useState<number>(3500);
-  const [waterPrice, setWaterPrice] = useState<number>(25000);
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
-    'Điều hòa',
-    'Bình nóng lạnh',
-    'Giường đệm',
-    'Internet Wifi',
-    'Chỗ để xe tầng 1',
-    'Ban công thoáng mát',
-  ]);
+  const [price, setPrice] = useState<number>(0);
+  const [deposit, setDeposit] = useState<number>(0);
+  const [area, setArea] = useState<number>(0);
+  const [electricityPrice, setElectricityPrice] = useState<number>(building?.electricityPrice ?? 0);
+  const [waterPrice, setWaterPrice] = useState<number>(building?.waterPrice ?? 0);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -97,6 +95,9 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
 
   // Preview danh sách phòng được sinh ra
   const previews = useMemo(() => {
+    if (![startFloor, endFloor, roomsPerFloor].every(Number.isInteger) ||
+        startFloor < 1 || endFloor < startFloor || endFloor > 30 ||
+        roomsPerFloor < 1 || roomsPerFloor > 20) return [];
     return generateRoomsPreview({
       startFloor,
       endFloor,
@@ -109,7 +110,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
     });
   }, [startFloor, endFloor, roomsPerFloor, roomNumberFormat, roomType, price, deposit, area]);
 
-  const totalFloors = Math.max(1, endFloor - startFloor + 1);
+  const totalFloors = previews.length ? endFloor - startFloor + 1 : 0;
   const totalRoomsGenerated = previews.length;
 
   const toggleAmenity = (item: string) => {
@@ -120,11 +121,14 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
 
   const handlePriceChange = (val: number) => {
     setPrice(val);
-    // Tự động gán tiền cọc = 1 tháng tiền phòng nếu chưa sửa cọc riêng
-    setDeposit(val);
+
   };
 
   const handleCreate = async () => {
+    if (!(price > 0 && area > 0 && deposit >= 0 && electricityPrice >= 0 && waterPrice >= 0)) {
+      setErrorMsg('Kiểm tra giá phòng, diện tích, tiền cọc và đơn giá điện nước.');
+      return;
+    }
     if (totalRoomsGenerated <= 0) {
       setErrorMsg('Vui lòng cấu hình ít nhất 1 phòng.');
       return;
@@ -266,8 +270,8 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                       type="number"
                       min={1}
                       max={30}
-                      value={startFloor}
-                      onChange={(e) => setStartFloor(Math.max(1, Number(e.target.value)))}
+                      value={startFloor || ''}
+                      onChange={(e) => setStartFloor(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
                     <span className="text-[10px] text-slate-400 block mt-0.5">VD: Tầng 1 (hoặc Tầng 2)</span>
@@ -279,8 +283,8 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                       type="number"
                       min={startFloor}
                       max={30}
-                      value={endFloor}
-                      onChange={(e) => setEndFloor(Math.max(startFloor, Number(e.target.value)))}
+                      value={endFloor || ''}
+                      onChange={(e) => setEndFloor(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
                     <span className="text-[10px] text-slate-400 block mt-0.5">VD: Tầng 4 hoặc 5</span>
@@ -292,8 +296,8 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                       type="number"
                       min={1}
                       max={20}
-                      value={roomsPerFloor}
-                      onChange={(e) => setRoomsPerFloor(Math.max(1, Math.min(20, Number(e.target.value))))}
+                      value={roomsPerFloor || ''}
+                      onChange={(e) => setRoomsPerFloor(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
                     <span className="text-[10px] text-slate-400 block mt-0.5">VD: 4 hoặc 5 phòng/tầng</span>
@@ -355,7 +359,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                     <input
                       type="number"
                       step={50000}
-                      value={price}
+                      value={price || ''}
                       onChange={(e) => handlePriceChange(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
@@ -367,7 +371,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                     <input
                       type="number"
                       step={50000}
-                      value={deposit}
+                      value={deposit || ''}
                       onChange={(e) => setDeposit(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
@@ -380,7 +384,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                       type="number"
                       min={10}
                       max={120}
-                      value={area}
+                      value={area || ''}
                       onChange={(e) => setArea(Number(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
@@ -398,7 +402,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                       <label className="block text-xs font-bold text-slate-700">Giá điện (VNĐ/kWh)</label>
                       <input
                         type="number"
-                        value={electricityPrice}
+                        value={electricityPrice || ''}
                         onChange={(e) => setElectricityPrice(Number(e.target.value))}
                         className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none mt-1"
                       />
@@ -413,7 +417,7 @@ export const BatchCreateRoomsModal: React.FC<BatchCreateRoomsModalProps> = ({
                       <label className="block text-xs font-bold text-slate-700">Giá nước (VNĐ/m³)</label>
                       <input
                         type="number"
-                        value={waterPrice}
+                        value={waterPrice || ''}
                         onChange={(e) => setWaterPrice(Number(e.target.value))}
                         className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none mt-1"
                       />
