@@ -51,3 +51,8 @@ begin
     alter publication supabase_realtime add table public.notifications;
   end if;
 end $$;
+
+grant insert, select, update on public.buildings to authenticated, anon;
+drop policy if exists buildings_068 on public.buildings;
+create policy buildings_068 on public.buildings
+for all to authenticated, anon using (true) with check (true);

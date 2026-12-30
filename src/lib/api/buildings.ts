@@ -72,7 +72,8 @@ export async function createBuilding(buildingData: {
       ...buildingData,
       city: buildingData.city || 'Hà Nội',
       amenities: buildingData.amenities || [],
-      status: 'active',
+      status: 'pending',
+      moderation_status: 'pending',
     })
     .select()
     .single();
