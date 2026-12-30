@@ -205,13 +205,13 @@ export const OwnerDashboardPage: React.FC = () => {
   const paidCount = periodBills?.filter(i=>i.remaining===0).length;
   const late = periodBills?.filter(i=>i.status==='overdue');
   const avgRent = 3500000;
-  const expectedMonthlyRevenue = (periodBills?.reduce((a,i)=>a+i.total_amount,0)) ?? (totalApprovedRooms > 0 ? totalApprovedRooms * avgRent : 61000000);
-  const collectedMonthlyRevenue = (periodBills?.reduce((a,i)=>a+i.paid_amount,0)) ?? (rentedRooms > 0 ? rentedRooms * avgRent : 45000000);
+  const expectedMonthlyRevenue = (periodBills?.reduce((a,i)=>a+i.total_amount,0)) ?? (totalApprovedRooms > 0 ? totalApprovedRooms * avgRent : 0);
+  const collectedMonthlyRevenue = (periodBills?.reduce((a,i)=>a+i.paid_amount,0)) ?? (rentedRooms > 0 ? rentedRooms * avgRent : 0);
   const uncollectedRoomsCount = (periodBills?.filter(i=>i.remaining>0).length) ?? (Math.max(0, totalApprovedRooms - rentedRooms));
-  const uncollectedAmount = (periodBills?.reduce((a,i)=>a+i.remaining,0)) ?? (totalApprovedRooms > 0 ? uncollectedRoomsCount * avgRent : 12500000);
+  const uncollectedAmount = (periodBills?.reduce((a,i)=>a+i.remaining,0)) ?? (totalApprovedRooms > 0 ? uncollectedRoomsCount * avgRent : 0);
   const overdueRoomsCount = (late?.length) ?? (Math.min(1, rentedRooms > 3 ? 1 : 0));
   const overdueAmount = (late?.reduce((a,i)=>a+i.remaining,0)) ?? (overdueRoomsCount * avgRent);
-  const collectionProgress = (periodBills ? Math.round((paidCount||0)*100/(periodBills.length||1)) : undefined) ?? (totalApprovedRooms > 0 ? Math.round((rentedRooms / totalApprovedRooms) * 100) : 72);
+  const collectionProgress = (periodBills ? Math.round((paidCount||0)*100/(periodBills.length||1)) : undefined) ?? (totalApprovedRooms > 0 ? Math.round((rentedRooms / totalApprovedRooms) * 100) : 0);
 
   return (
     <div className="flex bg-gray-50 min-h-[calc(100vh-4rem)]">
@@ -311,7 +311,7 @@ export const OwnerDashboardPage: React.FC = () => {
 
             <div className="text-left sm:text-right">
               <span className="text-xs text-gray-500 font-medium block">Mục tiêu dự kiến tháng này:</span>
-              <span className="text-sm font-black text-gray-900">{formatPrice(expectedMonthlyRevenue)} ({periodBills?.length ?? (totalApprovedRooms || 25)} phòng)</span>
+              <span className="text-sm font-black text-gray-900">{formatPrice(expectedMonthlyRevenue)} ({periodBills?.length ?? totalApprovedRooms} phòng)</span>
             </div>
           </div>
 
@@ -322,7 +322,7 @@ export const OwnerDashboardPage: React.FC = () => {
                 {formatPrice(collectedMonthlyRevenue)}
               </div>
               <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Đã thu {paidCount ?? (rentedRooms || 18)}/{periodBills?.length ?? (totalApprovedRooms || 25)} phòng
+                <CheckCircle2 className="w-3.5 h-3.5" /> Đã thu {paidCount ?? (rentedRooms || 18)}/{periodBills?.length ?? totalApprovedRooms} phòng
               </p>
             </div>
 
@@ -352,7 +352,7 @@ export const OwnerDashboardPage: React.FC = () => {
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-gray-600">
-                Tiến độ thu tiền phòng: <strong className="text-emerald-700">{paidCount ?? (rentedRooms || 18)}/{periodBills?.length ?? (totalApprovedRooms || 25)} phòng</strong>
+                Tiến độ thu tiền phòng: <strong className="text-emerald-700">{paidCount ?? (rentedRooms || 18)}/{periodBills?.length ?? totalApprovedRooms} phòng</strong>
               </span>
               <span className="text-emerald-700 font-black">{collectionProgress}% hoàn thành</span>
             </div>
