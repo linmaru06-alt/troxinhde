@@ -44,7 +44,7 @@ export function useK23Subscription() {
 
   const subscription = subscriptionQuery.data;
   const chainPlan = DEFAULT_K23_PLANS.find((p) => p.code === 'chain') || DEFAULT_K23_PLANS[2];
-  const currentPlan = subscription?.status === 'active' && subscription.plan ? subscription.plan : chainPlan;
+  const currentPlan = subscription?.status === 'active' && subscription.plan ? subscription.plan : null;
   const roomCount = roomCountQuery.data || 0;
   const buildingCount = buildingCountQuery.data || 0;
 
@@ -59,26 +59,23 @@ export function useK23Subscription() {
   const diffTime = periodEnd - now;
   const daysLeft = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 
-  // Mở khóa toàn bộ đặc quyền VIP K23 cho Chủ trọ kiểm thử tính năng
-  const isUnsubscribed = false;
-  const isTrial = false;
-  const isGracePeriod = false;
-  const isSuspended = false;
-  const isActive = true;
-  const isVip = true;
-  const hasUsedTrial = true;
+  const isActive = subscription?.status === 'active' && periodEnd > now;
+  const isTrial = Boolean(isActive && subscription?.is_trial);
+  const isUnsubscribed = !isActive;
+  const isGracePeriod = Boolean(subscription?.status === 'grace' && graceEnd > now);
+  const isSuspended = Boolean(subscription && !isActive && !isGracePeriod);
+  const isVip = Boolean(isActive || isGracePeriod);
+  const hasUsedTrial = Boolean(subscription?.has_used_trial || subscription?.is_trial);
 
-  // Quota phòng không giới hạn
-  const maxRooms = -1;
-  const isUnlimitedRooms = true;
-  const canAddRoom = true;
-  const roomUsagePercent = 0;
+  const maxRooms = isVip && currentPlan ? currentPlan.maxRooms : 2;
+  const isUnlimitedRooms = maxRooms === -1;
+  const canAddRoom = isUnlimitedRooms || roomCount < maxRooms;
+  const roomUsagePercent = isUnlimitedRooms || maxRooms === 0 ? 0 : Math.min(100, (roomCount / maxRooms) * 100);
 
-  // Quota tòa nhà không giới hạn
-  const maxBuildings = -1;
-  const isUnlimitedBuildings = true;
-  const canAddBuilding = true;
-  const buildingUsagePercent = 0;
+  const maxBuildings = isVip && currentPlan ? currentPlan.maxBuildings : 1;
+  const isUnlimitedBuildings = maxBuildings === -1;
+  const canAddBuilding = isUnlimitedBuildings || buildingCount < maxBuildings;
+  const buildingUsagePercent = isUnlimitedBuildings || maxBuildings === 0 ? 0 : Math.min(100, (buildingCount / maxBuildings) * 100);
 
   const activateTrialMutation = useMutation({
     mutationFn: () => activateK23Trial(ownerId),
