@@ -126,6 +126,35 @@ const AppCloudDataLoader: React.FC = () => {
   const logout = useAppStore(s => s.logout);
   const currentUser = useAppStore(s => s.currentUser);
   const fetchInitialCloudData = useAppStore(s => s.fetchInitialCloudData);
+  const { pathname } = useLocation();
+  const loadingRooms = useAppStore(s => s.roomLoadState === 'loading');
+  const deferCommunity = React.useRef(pathname === '/' && !currentUser && window.matchMedia('(max-width: 767px)').matches);
+
+  // Wait for room recommendations to establish the real position of the feed.
+  // A direct visit or navigation to any other page always loads it immediately.
+  React.useEffect(() => {
+    if (!deferCommunity.current) return;
+    const load = () => {
+      if (!deferCommunity.current) return;
+      deferCommunity.current = false;
+      void useAppStore.getState().fetchCommunity();
+    };
+    if (pathname !== '/' || currentUser || !('IntersectionObserver' in window)) {
+      load();
+      return;
+    }
+    if (loadingRooms) return;
+    const feed = document.getElementById('community-feed');
+    if (!feed) { load(); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        observer.disconnect();
+        load();
+      }
+    }, { rootMargin: '600px 0px' });
+    observer.observe(feed);
+    return () => observer.disconnect();
+  }, [pathname, currentUser, loadingRooms]);
 
   // Đồng bộ định danh và vai trò người dùng (Admin, Chủ trọ, Người thuê) lên GA4
   React.useEffect(() => {
@@ -167,7 +196,7 @@ const AppCloudDataLoader: React.FC = () => {
     }
 
     // 1. Tải dữ liệu từ Supabase Cloud khi mở web
-    fetchInitialCloudData();
+    fetchInitialCloudData(deferCommunity.current);
 
     // 2. Lắng nghe trạng thái đăng nhập Firebase Auth duy nhất
     const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {

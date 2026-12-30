@@ -85,7 +85,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 7. ROOMMATE SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <section id="community-feed" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-gray-200">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-emerald-100 text-[#00a854]">
