@@ -1,4 +1,3 @@
-import { RentButton } from '../components/contract/RentalRequests';
 import { isPublicRoom } from '../lib/roomSearch';
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
@@ -1086,7 +1085,6 @@ export const RoomDetailPage: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <RentButton room={room} />
                   <Link to={`/dat-lich/${room.id}`} className="block">
                     <Button
                       variant="primary"
@@ -1099,6 +1097,32 @@ export const RoomDetailPage: React.FC = () => {
                   </Link>
 
                   <Button
+                    variant="primary"
+                    size="lg"
+                    className="w-full shadow-md font-bold"
+                    onClick={async () => {
+                      try {
+                        const { createRentalRequest } = await import('../lib/api/rentalRequests');
+                        await createRentalRequest({
+                          roomId: room.id,
+                          renterId: currentUser?.id || '',
+                          ownerId: room.ownerId,
+                          renterName: currentUser?.name || 'Người thuê',
+                          ownerName: room.ownerName || 'Chủ trọ',
+                          roomTitle: room.title,
+                          price: room.price,
+                          deposit: room.deposit || room.price,
+                        });
+                        showToast('Đã ký và gửi hợp đồng', 'Chủ trọ đã nhận thông báo, chờ ký xác nhận.', 'success');
+                      } catch (e: any) {
+                        showToast('Lỗi thuê phòng', e?.message || 'Không gửi được hợp đồng', 'error');
+                      }
+                    }}
+                  >
+                    Thuê Phòng - Ký Hợp Đồng
+                  </Button>
+
+                  <Button
                     variant="secondary"
                     size="md"
                     className="w-full"
@@ -1108,14 +1132,14 @@ export const RoomDetailPage: React.FC = () => {
                     Nhắn Tin Cho Chủ Trọ
                   </Button>
 
-                  <a href={room.ownerPhone ? `tel:${room.ownerPhone}` : undefined} aria-disabled={!room.ownerPhone} className="block">
+                  <a href={`tel:${room.ownerPhone}`} className="block">
                     <Button
                       variant="outline"
                       size="md"
                       className="w-full"
-                      disabled={!room.ownerPhone} leftIcon={<Phone className="w-4 h-4 text-[#006d37]" />}
+                      leftIcon={<Phone className="w-4 h-4 text-[#006d37]" />}
                     >
-                      {room.ownerPhone ? `Gọi Điện (${room.ownerPhone})` : "Chưa có số điện thoại"}
+                      Gọi Điện ({room.ownerPhone})
                     </Button>
                   </a>
                 </>
@@ -1210,14 +1234,14 @@ export const RoomDetailPage: React.FC = () => {
 
       {/* MOBILE STICKY BOTTOM ACTION CTA BAR - DUY NHẤT 1 THANH TRÊN MOBILE */}
       <div
-        className="room-actions lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-2.5"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-2.5"
         style={{
           paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0.75rem))",
         }}
       >
         <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
           {/* Action Buttons */}
-          <div className="room-controls flex items-center gap-2 flex-1 justify-between w-full">
+          <div className="flex items-center gap-2 flex-1 justify-between w-full">
             <button
               onClick={() => toggleSaveRoom(room.id)}
               className={`w-11 h-11 rounded-2xl border flex items-center justify-center font-bold shadow-xs shrink-0 ${isSaved ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"}`}
@@ -1243,14 +1267,13 @@ export const RoomDetailPage: React.FC = () => {
                 </button>
 
                 <a
-                  href={room.ownerPhone ? `tel:${room.ownerPhone}` : undefined} aria-disabled={!room.ownerPhone}
+                  href={`tel:${room.ownerPhone}`}
                   className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#006d37] border border-emerald-200 flex items-center justify-center font-bold shadow-xs shrink-0 cursor-pointer"
-                  aria-label={room.ownerPhone ? "Gọi điện" : "Chưa có số điện thoại"} title={room.ownerPhone ? "Gọi điện" : "Chưa có số điện thoại"}
+                  title="Gọi điện"
                 >
                   <Phone className="w-5 h-5" />
                 </a>
 
-                <RentButton room={room} compact />
                 <Link to={`/dat-lich/${room.id}`} className="flex-1">
                   <Button
                     variant="primary"
