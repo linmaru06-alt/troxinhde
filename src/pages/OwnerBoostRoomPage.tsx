@@ -38,7 +38,8 @@ export const OwnerBoostRoomPage: React.FC = () => {
   const location = useLocation();
   const { currentUser, rooms, boostRoom, wallet, spendXu, fetchWallet, showToast } = useAppStore();
 
-  const room = rooms.find((r) => r.id === roomId);
+  const myRooms = rooms.filter((r) => currentUser?.id && r.ownerId === currentUser.id);
+  const room = rooms.find((r) => r.id === roomId) || (!roomId ? myRooms[0] : undefined);
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>('7days');
   const [paymentMethod, setPaymentMethod] = useState<'wallet_xu' | 'payos' | 'vietqr' | 'momo'>('wallet_xu');
