@@ -20,3 +20,17 @@ using (true) with check (true);
 
 notify pgrst, 'reload schema';
 select 'Tro Xinh 068 OK' as ket_qua;
+
+-- Duyet ho so: cap nhat trang thai + nang vai tro tai khoan thanh chu tro
+create or replace function public.approve_owner_056(p_application uuid, p_user text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.owner_applications
+  set status = 'approved', reviewed_at = now()
+  where id = p_application and status in ('pending','needs_info');
+  update public.profiles
+  set role = 'owner', app_role = 'owner',
+      owner_application_status = 'approved', updated_at = now()
+  where id::text = p_user or firebase_uid = p_user;
+end $$;
+grant execute on function public.approve_owner_056(uuid, text) to authenticated, anon;
