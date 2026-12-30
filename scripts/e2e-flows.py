@@ -266,6 +266,28 @@ with sync_playwright() as p:
     expect(t.get_by_role("heading", name=re.compile("Xin chào"))).to_be_visible()
     expect(t).to_have_url(base + "/chu-tro")
     print("PASS owner direct entry and reload")
+    go(t, "/tin-nhan")
+    support = t.get_by_text("Ban Quản Trị Trọ Xinh", exact=True).first
+    support.click()
+    composer = t.get_by_placeholder(re.compile("Nhập (câu hỏi|tin nhắn)")).first
+    composer.fill("QA local chat navigation")
+    composer.press("Enter")
+    expect(t.get_by_text("QA local chat navigation", exact=True).first).to_be_visible()
+    t.get_by_role("button", name="Quay lại hộp thư").first.click()
+    expect(t).to_have_url(base + "/tin-nhan")
+    support.click()
+    expect(composer).to_be_visible()
+    # Keep the destination module pending while checking the old chat has gone.
+    pending = []
+    t.route("**/SearchPage-*.js", lambda route: pending.append(route))
+    with t.expect_request("**/SearchPage-*.js"):
+        t.locator('a[href="/tim-phong"]:visible').first.click()
+    expect(t).to_have_url(base + "/tim-phong")
+    expect(t.get_by_text("Hộp Thư Tin Nhắn", exact=True)).to_have_count(0)
+    for route in pending:
+        route.continue_()
+    expect(t.get_by_text("Phòng kiểm thử", exact=True).first).to_be_visible()
+    print("PASS chat back and exit while search module is pending")
     go(t, "/chu-tro/toa-nha/tao-moi")
     expect(t.get_by_placeholder(re.compile("Ví dụ: Tòa Nhà")).first).to_have_value("")
     go(t, "/chu-tro/phong/tao-moi")

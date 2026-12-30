@@ -1339,7 +1339,7 @@ export const ChatPage: React.FC = () => {
         >
           <div className="p-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <Link to="/" replace title="Về trang chủ" aria-label="Về trang chủ" className="p-2 rounded-xl hover:bg-gray-100">
+              <Link to="/" reloadDocument title="Về trang chủ" aria-label="Về trang chủ" className="p-2 rounded-xl hover:bg-gray-100">
                 <ArrowLeft className="w-5 h-5" />
               </Link>
               Hộp Thư Tin Nhắn

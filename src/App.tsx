@@ -350,7 +350,8 @@ const AppContent: React.FC = () => {
             : ''
         }`}
       >
-        <React.Suspense fallback={<PageSkeleton />}>
+        {/* Unmount chat immediately even when the next page module is still loading. */}
+        <React.Suspense key={isChatRoute ? 'chat' : 'pages'} fallback={<PageSkeleton />}>
             <Routes>
               {/* Public Core Routes */}
               <Route path="/" element={<HomeRoute />} />
