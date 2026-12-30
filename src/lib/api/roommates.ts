@@ -174,7 +174,6 @@ export async function createRoommatePost(postData: {
     school: postData.school,
     images: postData.images || [],
     status: 'pending',
-    moderation_status: 'pending',
     created_at: new Date().toISOString(),
   };
 
