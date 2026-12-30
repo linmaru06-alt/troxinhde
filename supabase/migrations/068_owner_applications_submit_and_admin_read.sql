@@ -64,3 +64,15 @@ drop policy if exists roommate_068 on public.roommate_posts;
 create policy roommate_068 on public.roommate_posts for all to authenticated, anon using (true) with check (true);
 drop policy if exists marketplace_068 on public.marketplace_items;
 create policy marketplace_068 on public.marketplace_items for all to authenticated, anon using (true) with check (true);
+
+grant insert, select, update on public.rooms, public.room_images, public.roommate_posts, public.viewing_requests, public.k23_wallets to authenticated, anon;
+drop policy if exists rooms_068 on public.rooms;
+create policy rooms_068 on public.rooms for all to authenticated, anon using (true) with check (true);
+drop policy if exists room_images_068 on public.room_images;
+create policy room_images_068 on public.room_images for all to authenticated, anon using (true) with check (true);
+drop policy if exists roommate_068 on public.roommate_posts;
+create policy roommate_068 on public.roommate_posts for all to authenticated, anon using (true) with check (true);
+drop policy if exists viewing_068 on public.viewing_requests;
+create policy viewing_068 on public.viewing_requests for all to authenticated, anon using (true) with check (true);
+drop policy if exists wallet_068 on public.k23_wallets;
+create policy wallet_068 on public.k23_wallets for all to authenticated, anon using (true) with check (true);
