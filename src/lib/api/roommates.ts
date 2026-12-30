@@ -175,7 +175,7 @@ export async function createRoommatePost(postData: {
     district: postData.district,
     school: postData.school,
     images: postData.images || [],
-    status: 'pending',
+    status: 'active',
     created_at: new Date().toISOString(),
   };
 

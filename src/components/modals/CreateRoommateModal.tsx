@@ -465,7 +465,7 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
           linkedRoomArea: finalLinkedArea,
           linkedRoomImage: finalImages[0],
           images: finalImages,
-          status: 'Chờ duyệt',
+          status: 'Đang tìm',
         },
         { skipRemoteSync: true }
       );
@@ -481,7 +481,7 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
       setIntro('');
       setUploadedImages([]);
 
-      showToast('Đã gửi tin chờ duyệt', 'Tin chỉ hiển thị công khai sau khi quản trị viên phê duyệt.', 'success');
+      showToast('Đăng tin tìm bạn thành công!', 'Tin đã hiển thị công khai cho mọi người.', 'success');
       onClose();
     } catch (err: any) {
       console.error('[Roommate] Lỗi đăng bài:', err);
@@ -576,7 +576,7 @@ const RoommateForm: React.FC<CreateRoommateModalProps> = ({ isOpen, onClose }) =
     linkedRoomPrice: hasRoom ? (Number(roomPrice) || 4000000) : undefined,
     linkedRoomImage: uploadedImages[0],
     images: uploadedImages,
-    status: 'Chờ duyệt',
+    status: 'Đang tìm',
     createdAt: new Date().toISOString(),
   };
 
