@@ -34,3 +34,8 @@ begin
   where id::text = p_user or firebase_uid = p_user;
 end $$;
 grant execute on function public.approve_owner_056(uuid, text) to authenticated, anon;
+
+grant insert, select, update on public.notifications to authenticated, anon;
+drop policy if exists notice_068 on public.notifications;
+create policy notice_068 on public.notifications
+for all to authenticated, anon using (true) with check (true);

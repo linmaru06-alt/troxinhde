@@ -112,6 +112,28 @@ export async function submitOwnerApplicationApi(
       }
     }
 
+    // 2b. Thong bao cho admin co ho so chu tro moi cho duyet
+    try {
+      const { data: admins } = await supabase
+        .from('profiles').select('id')
+        .or('role.eq.admin,app_role.eq.admin');
+      if (admins && admins.length > 0) {
+        await supabase.from('notifications').insert(
+          admins.map((a: any) => ({
+            user_id: a.id,
+            type: 'owner_application_submitted',
+            title: 'Có hồ sơ đăng ký chủ trọ mới',
+            body: `${user.name || 'Người dùng Trọ Xinh'} vừa gửi hồ sơ đăng ký chủ trọ, đang chờ duyệt.`,
+            cta_url: '/admin/don-chu-tro',
+            cta_label: 'Xem hồ sơ',
+            is_read: false,
+          }))
+        );
+      }
+    } catch (notifErr) {
+      console.warn('[OwnerUpgrade API] Lỗi gửi thông báo cho admin:', notifErr);
+    }
+
     // 3. Ghi Audit Log lên Supabase
     try {
       await logAdminAudit({
