@@ -2,7 +2,7 @@ import { ChatImage } from '../components/ChatImage';
 import { supabase } from '../lib/supabase';
 import { demoChat, isSameUserId } from '../lib/api/messages';
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { useRealtimeChat } from '../hooks/useRealtimeChat';
@@ -10,6 +10,7 @@ import { getConversations, markConversationAsRead } from '../lib/api/messages';
 import { Conversation } from '../types';
 import { Button } from '../components/ui/Button';
 import {
+  ArrowLeft,
   MessageSquare,
   Send,
   CheckCheck,
@@ -94,8 +95,8 @@ export const OwnerChatPage: React.FC = () => {
   const [isConvLoading,setIsConvLoading] = useState(true);
   const [inputText,setInputText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [selected,setSelected] = useState('');
-  const activeConversationId = conversations.find(c => c.id === (conversationId || selected))?.id || '';
+  const location = useLocation();
+  const activeConversationId = conversations.find(c => c.id === conversationId)?.id || '';
   const activeConversation = conversations.find(c => c.id===activeConversationId);
   const demo = demoChat();
   useEffect(() => {
@@ -106,7 +107,6 @@ export const OwnerChatPage: React.FC = () => {
     let alive=true;
     let sequence=0;
     setConversations([]);
-    setSelected('');
     setIsConvLoading(true);
     const refresh=async () => {
       const version=++sequence;
@@ -115,7 +115,6 @@ export const OwnerChatPage: React.FC = () => {
         if (!alive || version!==sequence) return;
         const list=demo ? [...data,...FALLBACK_OWNER_CONVERSATIONS] : data;
         setConversations(list);
-        setSelected(old => old || list[0]?.id || '');
       } catch {
         if (alive) showToast('Không tải được hộp thư','Vui lòng kiểm tra kết nối.','error');
       } finally {
@@ -262,7 +261,7 @@ export const OwnerChatPage: React.FC = () => {
         {/* Chat Layout Container */}
         <div className="bg-white rounded-3xl border border-gray-200 shadow-md overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-14rem)] min-h-[500px]">
           {/* Left: Conversations List (4 cols) */}
-          <div className="md:col-span-5 lg:col-span-4 border-r border-gray-200 flex flex-col h-full bg-gray-50/50">
+          <div className={`${conversationId ? 'hidden md:flex' : 'flex'} md:col-span-5 lg:col-span-4 border-r border-gray-200 flex-col min-h-0 h-full bg-gray-50/50`}>
             <div className="p-3.5 border-b border-gray-200 bg-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#006d37]" />
@@ -293,7 +292,7 @@ export const OwnerChatPage: React.FC = () => {
                   return (
                     <div
                       key={c.id}
-                      onClick={() => navigate('/chu-tro/tin-nhan/'+c.id)}
+                      onClick={() => navigate('/chu-tro/tin-nhan/'+c.id, {replace: Boolean(conversationId), state: {fromInbox: !conversationId || location.state?.fromInbox}})}
                       className={`p-3 flex items-center gap-3 transition cursor-pointer hover:bg-white ${
                         isSelected ? 'bg-emerald-50/80 border-l-4 border-[#006d37]' : ''
                       }`}
@@ -327,8 +326,13 @@ export const OwnerChatPage: React.FC = () => {
           </div>
 
           {/* Right: Message Window (8 cols) */}
-          <div className="md:col-span-7 lg:col-span-8 flex flex-col h-full bg-white">
-            {!activeConversation ? <div className="m-auto text-sm text-gray-500">{isConvLoading ? 'Đang tải…' : conversationId ? 'Không tìm thấy hội thoại này.' : 'Chưa có cuộc trò chuyện.'}</div> : <>
+          <div className={`${conversationId ? 'flex' : 'hidden md:flex'} md:col-span-7 lg:col-span-8 flex-col min-h-0 h-full bg-white`}>
+            {conversationId && <button type="button" aria-label="Quay lại hộp thư"
+              onClick={() => location.state?.fromInbox ? navigate(-1) : navigate('/chu-tro/tin-nhan',{replace:true})}
+              className="flex items-center gap-2 px-4 py-2 text-sm text-[#006d37] hover:bg-gray-50">
+              <ArrowLeft className="w-5 h-5" /> Hộp thư
+            </button>}
+            {!activeConversation ? <div className="m-auto text-sm text-gray-500">{isConvLoading ? 'Đang tải…' : conversationId ? 'Không tìm thấy hội thoại này.' : 'Chọn cuộc trò chuyện trong danh sách.'}</div> : <>
             {/* Chat Header */}
             <div className="p-3.5 border-b border-gray-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-3">

@@ -132,7 +132,7 @@ export const ChatPage: React.FC = () => {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [isConvLoading, setIsConvLoading] = useState<boolean>(true);
-  const [activeConversationId, setActiveConversationId] = useState<string>(conversationId || '');
+  const activeConversationId = conversationId || '';
   const [inputText, setInputText] = useState<string>('');
   const [convSearch, setConvSearch] = useState<string>('');
   const [showReportModal, setShowReportModal] = useState<boolean>(false);
@@ -260,7 +260,6 @@ export const ChatPage: React.FC = () => {
         const updatedList = await getConversations(currentUser.id);
         if (isMounted) {
           setConversations(updatedList);
-          setActiveConversationId(result.conversationId);
           navigate(`/tin-nhan/${result.conversationId}`, { replace: true });
         }
       } catch (convErr: any) {
@@ -317,16 +316,6 @@ export const ChatPage: React.FC = () => {
       .then((data) => {
         if (!isMounted) return;
         setConversations(data);
-        if (!activeConversationId && !hasDeepLinkParams) {
-          const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
-          if (conversationId) {
-            setActiveConversationId(conversationId);
-          } else if (data.length > 0) {
-            if (isDesktop) {
-              setActiveConversationId(data[0].id);
-            }
-          }
-        }
       })
       .catch((err) => {
         console.error('[ChatPage] Lỗi tải conversations:', err);
@@ -436,18 +425,6 @@ export const ChatPage: React.FC = () => {
       ),
     }));
   }, [activeConversationId, currentUser?.id]);
-
-  // Đồng bộ activeConversationId từ URL param
-  useEffect(() => {
-    if (conversationId) {
-      setActiveConversationId(conversationId);
-    } else {
-      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-      if (isMobile) {
-        setActiveConversationId('');
-      }
-    }
-  }, [conversationId]);
 
   const activeConversation = useMemo(() => {
     if (!activeConversationId) return null;
@@ -1253,8 +1230,7 @@ export const ChatPage: React.FC = () => {
   };
 
   const handleSelectConversation = (id: string) => {
-    setActiveConversationId(id);
-    navigate(`/tin-nhan/${id}`);
+    navigate(`/tin-nhan/${id}`, { replace: Boolean(conversationId), state: { fromInbox: !conversationId || location.state?.fromInbox } });
 
     // Xóa ngay trạng thái chưa đọc trong UI cho cuộc hội thoại này
     setConversations((prev) =>
@@ -1340,6 +1316,18 @@ export const ChatPage: React.FC = () => {
     return adminConversation.unread_count ?? (isMe ? (adminConversation.unread_count_p1 || 0) : (adminConversation.unread_count_p2 || 0));
   }, [adminConversation, currentUser?.id]);
 
+  const closeThread = () => {
+    setDeepLinkState({ isLoading: false, error: null });
+    if (location.state?.fromInbox) navigate(-1);
+    else navigate('/tin-nhan', { replace: true });
+  };
+  const backButton = (
+    <button type="button" onClick={closeThread} aria-label="Quay lại hộp thư" title="Quay lại hộp thư"
+      className="p-2 shrink-0 rounded-xl hover:bg-gray-100 text-gray-600 min-h-[40px] min-w-[40px] flex items-center justify-center">
+      <ArrowLeft className="w-5 h-5" />
+    </button>
+  );
+
   const chatMainContent = (
     <div style={{ maxHeight: viewportHeight ?? '100dvh' }} className="w-full h-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6 py-2 sm:py-3 flex flex-col min-h-0 overflow-hidden flex-1">
       <div className="bg-white rounded-2xl md:rounded-3xl border border-gray-200 shadow-md flex overflow-hidden w-full h-full flex-1 min-h-0">
@@ -1351,7 +1339,9 @@ export const ChatPage: React.FC = () => {
         >
           <div className="p-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-[#006d37]" />
+              <Link to="/" replace title="Về trang chủ" aria-label="Về trang chủ" className="p-2 rounded-xl hover:bg-gray-100">
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
               Hộp Thư Tin Nhắn
             </h2>
             {isReconnecting && (
@@ -1619,6 +1609,9 @@ export const ChatPage: React.FC = () => {
 
         {/* Cột phải: Vùng trò chuyện chi tiết */}
         <main className={`flex-1 flex flex-col bg-gray-50/50 h-full min-h-0 overflow-hidden ${(!conversationId && !hasDeepLinkParams) ? 'hidden md:flex' : 'flex'}`}>
+          {(conversationId || hasDeepLinkParams) && (!activeConversation || deepLinkState.isLoading || deepLinkState.error) && (
+            <div className="flex items-center gap-2 p-2 bg-white border-b text-sm">{backButton} Hộp thư</div>
+          )}
           {deepLinkState.isLoading ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-gray-50/50">
               <div className="bg-white p-6 sm:p-8 rounded-3xl border border-emerald-100 shadow-md max-w-sm w-full space-y-4 text-center animate-scaleUp">
@@ -1667,12 +1660,7 @@ export const ChatPage: React.FC = () => {
               {/* Header của đoạn chat */}
               <div className="p-3 bg-white border-b border-gray-200 flex items-center justify-between z-10 shadow-2xs shrink-0">
                 <div className="flex items-center gap-3">
-                  <Link
-                    to="/tin-nhan"
-                    className="md:hidden p-2 rounded-xl hover:bg-gray-100 text-gray-600 tap-bounce min-h-[40px] min-w-[40px] flex items-center justify-center"
-                  >
-                    <ArrowLeft className="w-5 h-5" />
-                  </Link>
+                  {backButton}
                   <div className="relative">
                     <img
                       src={otherAvatar}
@@ -2508,6 +2496,8 @@ export const ChatPage: React.FC = () => {
                 </>
               )}
             </>
+          ) : activeConversationId && !isConvLoading ? (
+            <div className="m-auto text-center text-sm text-gray-600">Không tìm thấy cuộc trò chuyện hoặc bạn không có quyền xem.</div>
           ) : activeConversationId ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-gray-50/50">
               <div className="bg-white p-6 sm:p-8 rounded-3xl border border-emerald-100 shadow-md max-w-sm w-full space-y-4 text-center animate-scaleUp">
